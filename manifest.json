@@ -1,0 +1,83 @@
+{
+    "manifest_version": 3,
+    "name": "PersonaSync AI",
+    "version": "1.0.0",
+    "description": "AI-powered persona synchronization across messaging platforms",
+    "permissions": [
+        "storage",
+        "scripting",
+        "activeTab"
+    ],
+    "host_permissions": [
+        "https://web.whatsapp.com/*",
+        "https://discord.com/*",
+        "https://chat.google.com/*",
+        "https://www.instagram.com/*"
+    ],
+    "background": {
+        "service_worker": "background/serviceWorker.js"
+    },
+    "content_scripts": [
+        {
+            "matches": [
+                "https://web.whatsapp.com/*"
+            ],
+            "js": [
+                "content/platformDetector.js",
+                "content/observer.js",
+                "content/whatsapp.js"
+            ],
+            "run_at": "document_idle"
+        },
+        {
+            "matches": [
+                "https://discord.com/*"
+            ],
+            "js": [
+                "content/platformDetector.js",
+                "content/observer.js",
+                "content/discord.js"
+            ],
+            "run_at": "document_idle"
+        },
+        {
+            "matches": [
+                "https://chat.google.com/*"
+            ],
+            "js": [
+                "content/platformDetector.js",
+                "content/observer.js",
+                "content/googleChat.js"
+            ],
+            "run_at": "document_idle"
+        },
+        {
+            "matches": [
+                "https://www.instagram.com/*"
+            ],
+            "js": [
+                "content/platformDetector.js",
+                "content/observer.js",
+                "content/instagram.js"
+            ],
+            "run_at": "document_idle"
+        }
+    ],
+    "action": {
+        "default_popup": "popup-ui/popup.html",
+        "default_title": "PersonaSync AI"
+    },
+    "web_accessible_resources": [
+        {
+            "resources": [
+                "utils/*"
+            ],
+            "matches": [
+                "https://web.whatsapp.com/*",
+                "https://discord.com/*",
+                "https://chat.google.com/*",
+                "https://www.instagram.com/*"
+            ]
+        }
+    ]
+}

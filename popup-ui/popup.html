@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PersonaSync AI</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-content">
+        <div class="logo">
+          <span class="logo-icon">🎭</span>
+          <h1 class="logo-text">PersonaSync AI</h1>
+        </div>
+        <div class="status-indicator" id="statusIndicator">
+          <span class="status-dot"></span>
+          <span class="status-text">Active</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Platform Status -->
+    <section class="platforms-section">
+      <h2 class="section-title">Supported Platforms</h2>
+      <div class="platforms-grid" id="platformsGrid">
+        <div class="platform-card" data-platform="whatsapp">
+          <div class="platform-header">
+            <span class="platform-icon">💬</span>
+            <h3 class="platform-name">WhatsApp</h3>
+          </div>
+          <div class="platform-status">
+            <span class="status-badge inactive">Inactive</span>
+          </div>
+          <div class="platform-toggle">
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggleWhatsApp" checked>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="platform-card" data-platform="discord">
+          <div class="platform-header">
+            <span class="platform-icon">🎮</span>
+            <h3 class="platform-name">Discord</h3>
+          </div>
+          <div class="platform-status">
+            <span class="status-badge inactive">Inactive</span>
+          </div>
+          <div class="platform-toggle">
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggleDiscord" checked>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="platform-card" data-platform="googleChat">
+          <div class="platform-header">
+            <span class="platform-icon">💼</span>
+            <h3 class="platform-name">Google Chat</h3>
+          </div>
+          <div class="platform-status">
+            <span class="status-badge inactive">Inactive</span>
+          </div>
+          <div class="platform-toggle">
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggleGoogleChat" checked>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="platform-card" data-platform="instagram">
+          <div class="platform-header">
+            <span class="platform-icon">📸</span>
+            <h3 class="platform-name">Instagram</h3>
+          </div>
+          <div class="platform-status">
+            <span class="status-badge inactive">Inactive</span>
+          </div>
+          <div class="platform-toggle">
+            <label class="toggle-switch">
+              <input type="checkbox" id="toggleInstagram" checked>
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="settings-section">
+      <h2 class="section-title">Settings</h2>
+      <div class="settings-list">
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Auto Sync</span>
+            <span class="setting-description">Automatically sync personas across platforms</span>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggleAutoSync" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Notifications</span>
+            <span class="setting-description">Show notifications for sync events</span>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggleNotifications" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Actions -->
+    <section class="actions-section">
+      <button class="btn btn-primary" id="syncNowBtn">
+        <span class="btn-icon">🔄</span>
+        Sync Now
+      </button>
+      <button class="btn btn-secondary" id="clearDataBtn">
+        <span class="btn-icon">🗑️</span>
+        Clear Data
+      </button>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <p class="footer-text">PersonaSync AI v1.0.0</p>
+      <p class="footer-subtext">Powered by AI</p>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
