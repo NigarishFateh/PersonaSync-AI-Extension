@@ -24,22 +24,14 @@
 
     <!-- Platform Status -->
     <section class="platforms-section">
-      <h2 class="section-title">Supported Platforms</h2>
+      <h2 class="section-title">SUPPORTED PLATFORMS</h2>
       <div class="platforms-grid" id="platformsGrid">
         <div class="platform-card" data-platform="whatsapp">
           <div class="platform-header">
             <span class="platform-icon">💬</span>
             <h3 class="platform-name">WhatsApp</h3>
           </div>
-          <div class="platform-status">
-            <span class="status-badge inactive">Inactive</span>
-          </div>
-          <div class="platform-toggle">
-            <label class="toggle-switch">
-              <input type="checkbox" id="toggleWhatsApp" checked>
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
+          <button class="platform-status-btn active">Active</button>
         </div>
 
         <div class="platform-card" data-platform="discord">
@@ -47,54 +39,30 @@
             <span class="platform-icon">🎮</span>
             <h3 class="platform-name">Discord</h3>
           </div>
-          <div class="platform-status">
-            <span class="status-badge inactive">Inactive</span>
-          </div>
-          <div class="platform-toggle">
-            <label class="toggle-switch">
-              <input type="checkbox" id="toggleDiscord" checked>
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
+          <button class="platform-status-btn active">Active</button>
         </div>
 
         <div class="platform-card" data-platform="googleChat">
           <div class="platform-header">
-            <span class="platform-icon">💼</span>
+            <span class="platform-icon">�</span>
             <h3 class="platform-name">Google Chat</h3>
           </div>
-          <div class="platform-status">
-            <span class="status-badge inactive">Inactive</span>
-          </div>
-          <div class="platform-toggle">
-            <label class="toggle-switch">
-              <input type="checkbox" id="toggleGoogleChat" checked>
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
+          <button class="platform-status-btn active">Active</button>
         </div>
 
         <div class="platform-card" data-platform="instagram">
           <div class="platform-header">
-            <span class="platform-icon">📸</span>
+            <span class="platform-icon">�</span>
             <h3 class="platform-name">Instagram</h3>
           </div>
-          <div class="platform-status">
-            <span class="status-badge inactive">Inactive</span>
-          </div>
-          <div class="platform-toggle">
-            <label class="toggle-switch">
-              <input type="checkbox" id="toggleInstagram" checked>
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
+          <button class="platform-status-btn active">Active</button>
         </div>
       </div>
     </section>
 
     <!-- Settings -->
     <section class="settings-section">
-      <h2 class="section-title">Settings</h2>
+      <h2 class="section-title">SETTINGS</h2>
       <div class="settings-list">
         <div class="setting-item">
           <div class="setting-info">
@@ -110,10 +78,10 @@
         <div class="setting-item">
           <div class="setting-info">
             <span class="setting-label">Notifications</span>
-            <span class="setting-description">Show notifications for sync events</span>
+            <span class="setting-description">Get notifications for sync events</span>
           </div>
           <label class="toggle-switch">
-            <input type="checkbox" id="toggleNotifications" checked>
+            <input type="checkbox" id="toggleNotifications">
             <span class="toggle-slider"></span>
           </label>
         </div>
@@ -126,19 +94,20 @@
         <span class="btn-icon">🔄</span>
         Sync Now
       </button>
-      <div style="display:flex;gap:8px;width:100%;justify-content:flex-end">
-        <button class="btn btn-secondary" id="openDashboardBtn" aria-label="Open Dashboard">Open Dashboard</button>
-        <button class="btn btn-secondary" id="clearDataBtn">
-          <span class="btn-icon">🗑️</span>
-          Clear Data
-        </button>
-      </div>
+      <button class="btn btn-secondary" id="openDashboardBtn">
+        <span class="btn-icon">📊</span>
+        Dashboard
+      </button>
+      <button class="btn btn-secondary" id="clearDataBtn">
+        <span class="btn-icon">🗑️</span>
+        Clear Data
+      </button>
     </section>
 
     <!-- Footer -->
     <footer class="footer">
       <p class="footer-text">PersonaSync AI v1.0.0</p>
-      <p class="footer-subtext">Powered by AI</p>
+      <p class="footer-subtext">Powered by AI ⚡</p>
     </footer>
   </div>
 
