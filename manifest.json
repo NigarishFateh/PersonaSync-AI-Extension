@@ -47,7 +47,7 @@
             "js": [
                 "content/platformDetector.js",
                 "content/observer.js",
-                "content/googleChat.js"
+                "content/google_chat.js"
             ],
             "run_at": "document_idle"
         },

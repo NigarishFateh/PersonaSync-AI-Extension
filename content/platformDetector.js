@@ -7,7 +7,7 @@
     const PLATFORMS = {
         WHATSAPP: 'whatsapp',
         DISCORD: 'discord',
-        GOOGLE_CHAT: 'googleChat',
+        GOOGLE_CHAT: 'google_chat',
         INSTAGRAM: 'instagram'
     };
 
@@ -16,17 +16,20 @@
      * @returns {string|null} Platform identifier or null if not supported
      */
     function detectPlatform() {
-        const hostname = window.location.hostname;
-        const pathname = window.location.pathname;
+        const hostname = window.location.hostname.toLowerCase();
+        const pathname = window.location.pathname.toLowerCase();
 
-        if (hostname === 'web.whatsapp.com') {
+        if (hostname.includes('whatsapp.com')) {
             return PLATFORMS.WHATSAPP;
-        } else if (hostname === 'discord.com' || hostname.endsWith('.discord.com')) {
+        } else if (hostname.includes('discord.com')) {
             return PLATFORMS.DISCORD;
-        } else if (hostname === 'chat.google.com') {
+        } else if (hostname.includes('chat.google.com')) {
             return PLATFORMS.GOOGLE_CHAT;
-        } else if (hostname === 'www.instagram.com' && pathname.includes('/direct')) {
-            return PLATFORMS.INSTAGRAM;
+        } else if (hostname.includes('instagram.com')) {
+            // Instagram is only relevant in the direct messages section
+            if (pathname.startsWith('/direct')) {
+                return PLATFORMS.INSTAGRAM;
+            }
         }
 
         return null;

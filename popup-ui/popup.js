@@ -1,6 +1,6 @@
 document.addEventListener('DOMContentLoaded', () => {
 	const ids = [
-		'toggleAutoSync','toggleNotifications','syncNowBtn','clearDataBtn','openDashboardBtn'
+		'toggleAutoSync', 'toggleNotifications', 'syncNowBtn', 'clearDataBtn', 'openDashboardBtn'
 	];
 
 	const els = {};
@@ -17,18 +17,18 @@ document.addEventListener('DOMContentLoaded', () => {
 		platforms: {
 			whatsapp: true,
 			discord: true,
-			googleChat: true,
+			google_chat: true,
 			instagram: true
 		}
 	};
 
-	function loadSettings(){
+	function loadSettings() {
 		chrome.storage.sync.get(['uiPrefs'], (res) => {
 			const prefs = res.uiPrefs || DEFAULTS;
 			els.toggleAutoSync.checked = !!prefs.autoSync;
 			els.toggleNotifications.checked = !!prefs.notifications;
 			document.querySelector('.status-text').textContent = prefs.status || DEFAULTS.status;
-			
+
 			// Update platform status buttons
 			platformButtons.forEach(btn => {
 				const platform = btn.closest('.platform-card').dataset.platform;
@@ -44,27 +44,27 @@ document.addEventListener('DOMContentLoaded', () => {
 		});
 	}
 
-	function saveSettings(){
+	function saveSettings() {
 		const prefs = {
 			autoSync: !!els.toggleAutoSync.checked,
 			notifications: !!els.toggleNotifications.checked,
 			status: document.querySelector('.status-text').textContent,
 			platforms: {}
 		};
-		
+
 		// Save platform states
 		platformButtons.forEach(btn => {
 			const platform = btn.closest('.platform-card').dataset.platform;
 			prefs.platforms[platform] = btn.classList.contains('active');
 		});
-		
+
 		chrome.storage.sync.set({ uiPrefs: prefs });
 	}
 
 	// Wire settings toggles
-	['toggleAutoSync','toggleNotifications']
+	['toggleAutoSync', 'toggleNotifications']
 		.forEach(k => {
-			const el = els[k]; if(!el) return;
+			const el = els[k]; if (!el) return;
 			el.addEventListener('change', () => { saveSettings(); });
 		});
 

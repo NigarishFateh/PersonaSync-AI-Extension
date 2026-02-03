@@ -76,7 +76,7 @@
             chrome.runtime.sendMessage({
                 type: 'CHAT_CHANGED',
                 data: {
-                    platform: 'googleChat',
+                    platform: 'google_chat',
                     chat: chatName,
                     timestamp: Date.now()
                 }
@@ -93,7 +93,7 @@
                 chrome.runtime.sendMessage({
                     type: 'MESSAGE_DETECTED',
                     data: {
-                        platform: 'googleChat',
+                        platform: 'google_chat',
                         chat: this.currentChat,
                         sender: senderName,
                         message: messageContent,
@@ -144,7 +144,7 @@
     }
 
     // Initialize when platform is detected
-    if (window.PersonaSyncDetector?.currentPlatform?.platform === 'googleChat') {
+    if (window.PersonaSyncDetector?.currentPlatform?.platform === 'google_chat') {
         window.PersonaSyncGoogleChat = new GoogleChatIntegration();
     }
 })();

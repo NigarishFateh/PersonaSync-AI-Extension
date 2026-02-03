@@ -6,14 +6,14 @@ console.log('PersonaSync AI: Service Worker initialized');
 // Installation event
 chrome.runtime.onInstalled.addListener((details) => {
   console.log('PersonaSync AI: Extension installed/updated', details.reason);
-  
+
   // Initialize default storage
   chrome.storage.local.set({
     isEnabled: true,
     platforms: {
       whatsapp: { enabled: true, personas: [] },
       discord: { enabled: true, personas: [] },
-      googleChat: { enabled: true, personas: [] },
+      google_chat: { enabled: true, personas: [] },
       instagram: { enabled: true, personas: [] }
     },
     settings: {
@@ -28,31 +28,31 @@ chrome.runtime.onInstalled.addListener((details) => {
 // Message listener for communication between content scripts and popup
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   console.log('PersonaSync AI: Message received', message);
-  
+
   switch (message.type) {
     case 'PLATFORM_DETECTED':
       handlePlatformDetection(message.data, sender);
       sendResponse({ success: true });
       break;
-      
+
     case 'SYNC_PERSONA':
       handlePersonaSync(message.data)
         .then(result => sendResponse({ success: true, data: result }))
         .catch(error => sendResponse({ success: false, error: error.message }));
       return true; // Keep channel open for async response
-      
+
     case 'GET_SETTINGS':
       chrome.storage.local.get(['settings', 'platforms'], (data) => {
         sendResponse({ success: true, data });
       });
       return true;
-      
+
     case 'UPDATE_SETTINGS':
       chrome.storage.local.set(message.data, () => {
         sendResponse({ success: true });
       });
       return true;
-      
+
     default:
       sendResponse({ success: false, error: 'Unknown message type' });
   }
@@ -61,7 +61,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 // Handle platform detection from content scripts
 function handlePlatformDetection(data, sender) {
   console.log(`PersonaSync AI: Platform detected - ${data.platform}`, sender.tab);
-  
+
   // Store active tab information
   chrome.storage.local.get(['activeTabs'], (result) => {
     const activeTabs = result.activeTabs || {};
@@ -70,7 +70,7 @@ function handlePlatformDetection(data, sender) {
       url: sender.tab.url,
       timestamp: Date.now()
     };
-    
+
     chrome.storage.local.set({ activeTabs });
   });
 }
@@ -78,20 +78,20 @@ function handlePlatformDetection(data, sender) {
 // Handle persona synchronization
 async function handlePersonaSync(data) {
   console.log('PersonaSync AI: Syncing persona', data);
-  
+
   return new Promise((resolve, reject) => {
     chrome.storage.local.get(['platforms'], (result) => {
       const platforms = result.platforms || {};
       const platform = platforms[data.platform];
-      
+
       if (!platform) {
         reject(new Error('Platform not found'));
         return;
       }
-      
+
       // Add or update persona
       const personaIndex = platform.personas.findIndex(p => p.id === data.personaId);
-      
+
       if (personaIndex >= 0) {
         platform.personas[personaIndex] = {
           ...platform.personas[personaIndex],
@@ -106,9 +106,9 @@ async function handlePersonaSync(data) {
           lastUpdated: Date.now()
         });
       }
-      
+
       platforms[data.platform] = platform;
-      
+
       chrome.storage.local.set({ platforms }, () => {
         resolve({ personaId: data.personaId, platform: data.platform });
       });
