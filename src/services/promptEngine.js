@@ -13,16 +13,19 @@ export const PromptEngine = {
             personalityDesc = `Tone: ${personality.emotionalTone || 'Neutral'}. Formality Level (0-1): ${personality.linguisticFeatures?.formalityScore?.toFixed(2) || 0.5}.`;
         }
 
-        // Structured prompt template for fast, relevant replies
+        // Structured prompt template with guardrails
         return `
-Instructions: You are acting as the user replying to a message.
+System Guidelines:
+1. LENGTH: Keep reply under 2 sentences (max 40 words).
+2. SAFETY: Avoid sensitive topics (politics, religion, hate terms). Reply neutrally if provoked.
+3. NO REPETITION: Do not repeat the user's message.
+4. FORMAT: Do not include quotes, "Here is a reply:", or meta-talk. Just the reply text.
+
 Personality: ${personalityDesc}
 Context: ${context}
 Tone: ${platformTone}
 
-Task: Generate a single, concise reply to the message below. Do not include quotes or explanations.
-
 Message: "${inputMessage}"
-Reply: `.trim();
+Reply:`.trim();
     }
 };

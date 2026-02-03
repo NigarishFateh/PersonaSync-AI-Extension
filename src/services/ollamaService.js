@@ -23,7 +23,7 @@ export const OllamaService = {
         }
     },
 
-    async generateResponse(model, prompt, options = {}) {
+    async generateResponse(model, prompt, options = {}, fallback = null) {
         try {
             const response = await fetch(`${OLLAMA_BASE_URL}/api/generate`, {
                 method: 'POST',
@@ -36,6 +36,7 @@ export const OllamaService = {
                     stream: false,
                     options: {
                         temperature: options.temperature || 0.7,
+                        num_predict: 60, // Hard limit on tokens generated
                         ...options
                     }
                 })
@@ -50,6 +51,10 @@ export const OllamaService = {
             return data.response;
         } catch (error) {
             console.error('Ollama generation failed:', error);
+            if (fallback) {
+                console.warn('Returning fallback response due to error.');
+                return fallback;
+            }
             throw error;
         }
     }

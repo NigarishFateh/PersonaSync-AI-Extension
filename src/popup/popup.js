@@ -173,7 +173,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 				inputMessage: promptText
 			});
 
-			const reply = await OllamaService.generateResponse(model, fullPrompt);
+			const reply = await OllamaService.generateResponse(
+				model,
+				fullPrompt,
+				{},
+				"I couldn't generate a reply at this time."
+			);
 			const duration = Date.now() - start;
 
 			els.testOutput.innerHTML = `${reply}<br><br><small style="color:var(--text-secondary)">Generated in ${duration}ms</small>`;
