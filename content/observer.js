@@ -12,33 +12,59 @@
 
         /**
          * Observe a specific element for changes
-         * @param {string} selector - CSS selector for the element to observe
-         * @param {function} callback - Callback function when changes occur
-         * @param {object} options - MutationObserver options
+         * @param {string|string[]|Function} selector - CSS selector(s) or function to find the element
+         * @param {Function} callback - Callback function when changes occur
+         * @param {Object} options - MutationObserver options + timeout
          * @returns {string} Observer ID
          */
         observe(selector, callback, options = {}) {
             const observerId = `observer_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
-            const defaultOptions = {
+            // Default settings
+            const { timeout = 10000, ...moOptions } = options;
+            const moConfig = {
                 childList: true,
                 subtree: true,
                 attributes: false,
                 characterData: false,
-                ...options
+                ...moOptions
             };
 
-            // Wait for element to exist
-            this.waitForElement(selector).then(element => {
-                const observer = new MutationObserver((mutations) => {
-                    callback(mutations, element);
+            // Start waiting for the element
+            this.waitForElement(selector, timeout)
+                .then(element => {
+                    // Check if we were disconnected while waiting
+                    if (this.observers.has(observerId)) {
+                        // This shouldn't happen as we haven't set it yet, but just in case
+                        this.disconnect(observerId);
+                    }
+
+                    const observer = new MutationObserver((mutations) => {
+                        try {
+                            callback(mutations, element);
+                        } catch (err) {
+                            console.error(`PersonaSync AI: Callback error for ${selector}:`, err);
+                        }
+                    });
+
+                    observer.observe(element, moConfig);
+                    this.observers.set(observerId, observer);
+                    this.callbacks.set(observerId, { selector, callback, options: moConfig });
+
+                    console.log(`PersonaSync AI: Started observing ${selector}`, observerId);
+                })
+                .catch(err => {
+                    // This is expected if the element isn't found, e.g., on different pages
+                    console.debug(`PersonaSync AI: Skipping observer for ${selector} - ${err.message}`);
                 });
 
-                observer.observe(element, defaultOptions);
-                this.observers.set(observerId, observer);
-                this.callbacks.set(observerId, { selector, callback, options: defaultOptions });
-
-                console.log(`PersonaSync AI Observer: Started observing ${selector}`, observerId);
+            // Return a placeholder so it can be disconnected even before it starts
+            // We set a "pending" flag or just let disconnect handle it
+            this.observers.set(observerId, {
+                disconnect: () => {
+                    // This will be replaced by the real MutationObserver once it's ready
+                    this.observers.delete(observerId);
+                }
             });
 
             return observerId;
@@ -51,10 +77,12 @@
         disconnect(observerId) {
             const observer = this.observers.get(observerId);
             if (observer) {
-                observer.disconnect();
+                if (typeof observer.disconnect === 'function') {
+                    observer.disconnect();
+                }
                 this.observers.delete(observerId);
                 this.callbacks.delete(observerId);
-                console.log(`PersonaSync AI Observer: Stopped observer ${observerId}`);
+                console.log(`PersonaSync AI: Disconnected observer ${observerId}`);
             }
         }
 
@@ -62,35 +90,49 @@
          * Disconnect all observers
          */
         disconnectAll() {
-            this.observers.forEach((observer, id) => {
-                observer.disconnect();
-                console.log(`PersonaSync AI Observer: Stopped observer ${id}`);
-            });
-            this.observers.clear();
-            this.callbacks.clear();
+            for (const id of this.observers.keys()) {
+                this.disconnect(id);
+            }
         }
 
         /**
          * Wait for an element to appear in the DOM
-         * @param {string} selector - CSS selector
+         * @param {string|string[]|Function} selector - CSS selector(s) or function to find the element
          * @param {number} timeout - Maximum wait time in ms
          * @returns {Promise<Element>}
          */
         waitForElement(selector, timeout = 10000) {
             return new Promise((resolve, reject) => {
-                const element = document.querySelector(selector);
+                let timeoutId = null;
 
+                const find = () => {
+                    if (typeof selector === 'function') {
+                        try { return selector(); } catch (e) { return null; }
+                    }
+                    if (Array.isArray(selector)) {
+                        for (const s of selector) {
+                            const el = document.querySelector(s);
+                            if (el) return el;
+                        }
+                        return null;
+                    }
+                    return document.querySelector(selector);
+                };
+
+                // Check immediately
+                const element = find();
                 if (element) {
                     resolve(element);
                     return;
                 }
 
+                // If not found, observe DOM for it
                 const observer = new MutationObserver(() => {
-                    const element = document.querySelector(selector);
-                    if (element) {
+                    const el = find();
+                    if (el) {
+                        if (timeoutId) clearTimeout(timeoutId);
                         observer.disconnect();
-                        clearTimeout(timeoutId);
-                        resolve(element);
+                        resolve(el);
                     }
                 });
 
@@ -99,9 +141,10 @@
                     subtree: true
                 });
 
-                const timeoutId = setTimeout(() => {
+                timeoutId = setTimeout(() => {
                     observer.disconnect();
-                    reject(new Error(`Element ${selector} not found within ${timeout}ms`));
+                    const selectorStr = typeof selector === 'function' ? 'custom function' : (Array.isArray(selector) ? selector.join(', ') : selector);
+                    reject(new Error(`Element "${selectorStr}" not found within ${timeout}ms`));
                 }, timeout);
             });
         }
@@ -113,7 +156,7 @@
          * @returns {Promise<Element[]>}
          */
         waitForElements(selectors, timeout = 10000) {
-            return Promise.all(selectors.map(selector => this.waitForElement(selector, timeout)));
+            return Promise.all(selectors.map(s => this.waitForElement(s, timeout).catch(() => null)));
         }
 
         /**
@@ -129,12 +172,16 @@
                 mutations.forEach(mutation => {
                     mutation.addedNodes.forEach(node => {
                         if (node.nodeType === Node.ELEMENT_NODE) {
-                            if (node.matches(selector)) {
-                                callback(node);
+                            try {
+                                if (node.matches(selector)) {
+                                    callback(node);
+                                }
+                                // Check children
+                                const matches = node.querySelectorAll(selector);
+                                matches.forEach(match => callback(match));
+                            } catch (err) {
+                                // node.matches might fail on some elements
                             }
-                            // Check children
-                            const matches = node.querySelectorAll(selector);
-                            matches.forEach(match => callback(match));
                         }
                     });
                 });
@@ -146,14 +193,11 @@
             });
 
             this.observers.set(observerId, observer);
-            console.log(`PersonaSync AI Observer: Watching for additions of ${selector}`, observerId);
-
             return observerId;
         }
     }
 
     // Create global instance
     window.PersonaSyncObserver = new DOMObserver();
-
-    console.log('PersonaSync AI: DOM Observer initialized');
 })();
+

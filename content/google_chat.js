@@ -34,8 +34,18 @@
                 // Monitor chat changes
                 this.observeChatChanges();
 
-                // Monitor new messages
-                this.observeMessages();
+                // Initialize Generic Message Observer
+                this.messageObserver = new window.PersonaSyncMessageObserver({
+                    platform: 'google_chat',
+                    selectors: {
+                        messageList: SELECTORS.messageList,
+                        messageItem: SELECTORS.messageItem
+                    },
+                    parser: (messageElement) => this.parseMessage(messageElement),
+                    onMessage: (data) => this.handleIncomingMessage(data)
+                });
+
+                await this.messageObserver.start();
 
                 console.log('PersonaSync AI: Google Chat integration ready');
             } catch (error) {
@@ -59,16 +69,6 @@
             this.titleObserver = titleObserver;
         }
 
-        observeMessages() {
-            // Watch for new messages
-            this.messageObserverId = window.PersonaSyncObserver.observeAdditions(
-                SELECTORS.messageItem,
-                (messageElement) => {
-                    this.handleNewMessage(messageElement);
-                }
-            );
-        }
-
         handleChatChange(chatName) {
             this.currentChat = chatName;
             console.log(`PersonaSync AI: Switched to Google Chat conversation: ${chatName}`);
@@ -83,34 +83,44 @@
             });
         }
 
-        handleNewMessage(messageElement) {
-            const messageContent = this.extractMessageContent(messageElement);
-            const senderName = this.extractSenderName(messageElement);
-
-            if (messageContent) {
-                console.log(`PersonaSync AI: New Google Chat message from ${senderName || 'unknown'}:`, messageContent.substring(0, 50));
-
-                chrome.runtime.sendMessage({
-                    type: 'MESSAGE_DETECTED',
-                    data: {
-                        platform: 'google_chat',
-                        chat: this.currentChat,
-                        sender: senderName,
-                        message: messageContent,
-                        timestamp: Date.now()
-                    }
-                });
-            }
-        }
-
-        extractMessageContent(messageElement) {
+        parseMessage(messageElement) {
+            // Extract message content
             const contentElement = messageElement.querySelector(SELECTORS.messageContent);
-            return contentElement ? contentElement.textContent.trim() : null;
+            if (!contentElement) return null;
+
+            const text = contentElement.textContent.trim();
+            if (!text) return null;
+
+            // Extract sender
+            const senderElement = messageElement.querySelector(SELECTORS.senderName);
+            const sender = senderElement ? senderElement.getAttribute('data-sender-name') : 'Unknown';
+
+            // Detect if outgoing: Google Chat often has specific attributes or classes for own messages
+            // Alternatively, check if sender is 'Me' or similar. 
+            // Often, own messages are marked with specific classes.
+            const isOutgoing = messageElement.classList.contains('own-message'); // placeholder heuristic
+
+            return {
+                text,
+                sender,
+                isOutgoing,
+                timestamp: Date.now()
+            };
         }
 
-        extractSenderName(messageElement) {
-            const senderElement = messageElement.querySelector(SELECTORS.senderName);
-            return senderElement ? senderElement.getAttribute('data-sender-name') : null;
+        handleIncomingMessage(data) {
+            console.log(`PersonaSync AI: Incoming Google Chat message from ${data.sender}:`, data.text.substring(0, 50));
+
+            chrome.runtime.sendMessage({
+                type: 'MESSAGE_DETECTED',
+                data: {
+                    platform: 'google_chat',
+                    chat: this.currentChat,
+                    sender: data.sender,
+                    message: data.text,
+                    timestamp: data.timestamp
+                }
+            });
         }
 
         /**

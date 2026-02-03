@@ -25,6 +25,7 @@
             "js": [
                 "content/platformDetector.js",
                 "content/observer.js",
+                "content/messageObserver.js",
                 "content/whatsapp.js"
             ],
             "run_at": "document_idle"
@@ -36,6 +37,7 @@
             "js": [
                 "content/platformDetector.js",
                 "content/observer.js",
+                "content/messageObserver.js",
                 "content/discord.js"
             ],
             "run_at": "document_idle"
@@ -47,6 +49,7 @@
             "js": [
                 "content/platformDetector.js",
                 "content/observer.js",
+                "content/messageObserver.js",
                 "content/google_chat.js"
             ],
             "run_at": "document_idle"
@@ -58,6 +61,7 @@
             "js": [
                 "content/platformDetector.js",
                 "content/observer.js",
+                "content/messageObserver.js",
                 "content/instagram.js"
             ],
             "run_at": "document_idle"

@@ -34,8 +34,18 @@
                 // Monitor chat changes
                 this.observeChatChanges();
 
-                // Monitor new messages
-                this.observeMessages();
+                // Initialize Generic Message Observer
+                this.messageObserver = new window.PersonaSyncMessageObserver({
+                    platform: 'whatsapp',
+                    selectors: {
+                        messageList: SELECTORS.messageList,
+                        messageItem: SELECTORS.messageItem
+                    },
+                    parser: (messageElement) => this.parseMessage(messageElement),
+                    onMessage: (data) => this.handleIncomingMessage(data)
+                });
+
+                await this.messageObserver.start();
 
                 console.log('PersonaSync AI: WhatsApp integration ready');
             } catch (error) {
@@ -54,14 +64,54 @@
             );
         }
 
-        observeMessages() {
-            // Watch for new messages in the conversation
-            this.messageObserverId = window.PersonaSyncObserver.observeAdditions(
-                SELECTORS.messageItem,
-                (messageElement) => {
-                    this.handleNewMessage(messageElement);
+        parseMessage(messageElement) {
+            // Extract message text
+            const textElement = messageElement.querySelector('[class*="copyable-text"]');
+            if (!textElement) return null;
+
+            const text = textElement.textContent.trim();
+            if (!text) return null;
+
+            // Detect if outgoing
+            const isOutgoing = messageElement.classList.contains('message-out') ||
+                messageElement.querySelector('[data-testid="msg-meta"]')?.closest('[class*="message-out"]');
+
+            // Extract sender (WhatsApp identifies sender in the meta text for groups)
+            let sender = this.currentChat; // Default to current chat name (DM)
+            const metaElement = textElement.closest('[data-pre-plain-text]');
+            if (metaElement) {
+                const metaText = metaElement.getAttribute('data-pre-plain-text');
+                // Format is usually "[HH:mm, DD/MM/YYYY] Sender Name: "
+                const match = metaText.match(/\] (.*?):/);
+                if (match && match[1]) {
+                    sender = match[1];
                 }
-            );
+            }
+
+            // Extract timestamp if possible
+            let timestamp = Date.now();
+            const timeElement = messageElement.querySelector('[data-testid="msg-meta"]');
+            if (timeElement) {
+                // This is harder to parse into a real Date without more logic, 
+                // but we have a placeholder for now
+            }
+
+            return { text, sender, isOutgoing, timestamp };
+        }
+
+        handleIncomingMessage(data) {
+            console.log(`PersonaSync AI: Incoming WhatsApp message from ${data.sender}:`, data.text.substring(0, 50));
+
+            chrome.runtime.sendMessage({
+                type: 'MESSAGE_DETECTED',
+                data: {
+                    platform: 'whatsapp',
+                    contact: data.sender,
+                    message: data.text,
+                    direction: 'incoming',
+                    timestamp: data.timestamp
+                }
+            });
         }
 
         handleChatChange(headerElement) {
@@ -84,35 +134,6 @@
                     });
                 }
             }
-        }
-
-        handleNewMessage(messageElement) {
-            // Extract message data
-            const isOutgoing = messageElement.classList.contains('message-out') ||
-                messageElement.querySelector('[data-testid="msg-meta"]')?.closest('[class*="message-out"]');
-
-            const messageText = this.extractMessageText(messageElement);
-
-            if (messageText) {
-                console.log(`PersonaSync AI: New message detected (${isOutgoing ? 'sent' : 'received'}):`, messageText.substring(0, 50));
-
-                // Send to background for processing
-                chrome.runtime.sendMessage({
-                    type: 'MESSAGE_DETECTED',
-                    data: {
-                        platform: 'whatsapp',
-                        contact: this.currentChat,
-                        message: messageText,
-                        direction: isOutgoing ? 'outgoing' : 'incoming',
-                        timestamp: Date.now()
-                    }
-                });
-            }
-        }
-
-        extractMessageText(messageElement) {
-            const textElement = messageElement.querySelector('[class*="copyable-text"]');
-            return textElement ? textElement.textContent.trim() : null;
         }
 
         /**

@@ -40,8 +40,18 @@
                 // Monitor thread changes
                 this.observeThreadChanges();
 
-                // Monitor new messages
-                this.observeMessages();
+                // Initialize Generic Message Observer
+                this.messageObserver = new window.PersonaSyncMessageObserver({
+                    platform: 'instagram',
+                    selectors: {
+                        messageList: SELECTORS.messageList,
+                        messageItem: SELECTORS.messageItem
+                    },
+                    parser: (messageElement) => this.parseMessage(messageElement),
+                    onMessage: (data) => this.handleIncomingMessage(data)
+                });
+
+                await this.messageObserver.start();
 
                 console.log('PersonaSync AI: Instagram integration ready');
             } catch (error) {
@@ -62,16 +72,6 @@
             }, 500);
 
             this.urlObserver = urlObserver;
-        }
-
-        observeMessages() {
-            // Watch for new messages
-            this.messageObserverId = window.PersonaSyncObserver.observeAdditions(
-                SELECTORS.messageItem,
-                (messageElement) => {
-                    this.handleNewMessage(messageElement);
-                }
-            );
         }
 
         handleThreadChange() {
@@ -97,36 +97,46 @@
             return match ? match[1] : null;
         }
 
-        handleNewMessage(messageElement) {
-            const messageContent = this.extractMessageContent(messageElement);
-
-            if (messageContent) {
-                console.log(`PersonaSync AI: New Instagram message:`, messageContent.substring(0, 50));
-
-                chrome.runtime.sendMessage({
-                    type: 'MESSAGE_DETECTED',
-                    data: {
-                        platform: 'instagram',
-                        threadId: this.currentThread,
-                        message: messageContent,
-                        timestamp: Date.now()
-                    }
-                });
-            }
-        }
-
-        extractMessageContent(messageElement) {
+        parseMessage(messageElement) {
+            // Extract message content
             const contentElements = messageElement.querySelectorAll(SELECTORS.messageContent);
+            let text = null;
 
             // Filter out non-message content and get the actual message text
             for (const element of contentElements) {
-                const text = element.textContent.trim();
-                if (text && text.length > 0 && !text.includes('•')) {
-                    return text;
+                const t = element.textContent.trim();
+                if (t && t.length > 0 && !t.includes('•')) {
+                    text = t;
+                    break;
                 }
             }
 
-            return null;
+            if (!text) return null;
+
+            // Detect if outgoing: Instagram identifies user's own messages often by specific CSS classes
+            // or by checking the parent's alignment/styling.
+            const isOutgoing = messageElement.querySelector('[class*="xat24cr"]') !== null; // placeholder heuristic
+
+            return {
+                text,
+                sender: 'Instagram User', // Sender name extraction on IG is tricky as it's often not in the message row
+                isOutgoing,
+                timestamp: Date.now()
+            };
+        }
+
+        handleIncomingMessage(data) {
+            console.log(`PersonaSync AI: Incoming Instagram message:`, data.text.substring(0, 50));
+
+            chrome.runtime.sendMessage({
+                type: 'MESSAGE_DETECTED',
+                data: {
+                    platform: 'instagram',
+                    threadId: this.currentThread,
+                    message: data.text,
+                    timestamp: data.timestamp
+                }
+            });
         }
 
         /**
