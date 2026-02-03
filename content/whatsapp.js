@@ -65,38 +65,81 @@
         }
 
         parseMessage(messageElement) {
-            // Extract message text
-            const textElement = messageElement.querySelector('[class*="copyable-text"]');
-            if (!textElement) return null;
+            // 1. Identify Content Container
+            // WhatsApp uses 'copyable-text' for the main text area
+            const textContainer = messageElement.querySelector('.copyable-text');
+            if (!textContainer) return null;
 
-            const text = textElement.textContent.trim();
-            if (!text) return null;
+            // 2. Handle Emojis & Multiline
+            // WhatsApp renders emojis as <img> tags and lines as <span> or <br>
+            // Using a recursive text extractor to handle these
+            const extractRichText = (node) => {
+                let text = '';
+                node.childNodes.forEach(child => {
+                    if (child.nodeType === Node.TEXT_NODE) {
+                        text += child.textContent;
+                    } else if (child.nodeName === 'BR') {
+                        text += '\n';
+                    } else if (child.nodeName === 'IMG' && child.hasAttribute('alt')) {
+                        // WhatsApp emojis have alt text
+                        text += child.getAttribute('alt');
+                    } else if (child.nodeType === Node.ELEMENT_NODE) {
+                        text += extractRichText(child);
+                    }
+                });
+                return text;
+            };
 
-            // Detect if outgoing
-            const isOutgoing = messageElement.classList.contains('message-out') ||
-                messageElement.querySelector('[data-testid="msg-meta"]')?.closest('[class*="message-out"]');
+            const fullText = extractRichText(textContainer).trim();
+            if (!fullText) return null;
 
-            // Extract sender (WhatsApp identifies sender in the meta text for groups)
-            let sender = this.currentChat; // Default to current chat name (DM)
-            const metaElement = textElement.closest('[data-pre-plain-text]');
-            if (metaElement) {
-                const metaText = metaElement.getAttribute('data-pre-plain-text');
-                // Format is usually "[HH:mm, DD/MM/YYYY] Sender Name: "
-                const match = metaText.match(/\] (.*?):/);
-                if (match && match[1]) {
-                    sender = match[1];
+            // 3. Detect Sender vs Self
+            // WhatsApp uses specific classes on the message shell (the element above msg-container often)
+            // or we can check the color/alignment classes on msg-container itself.
+            const messageWrapper = messageElement.closest('.message-in, .message-out');
+            const isOutgoing = messageWrapper ?
+                messageWrapper.classList.contains('message-out') :
+                messageElement.querySelector('.message-out') !== null;
+
+            // 4. Extract Sender Name
+            let sender = this.currentChat || 'Unknown';
+
+            // For groups, the sender name is often in a specific div with a unique color
+            const senderNameElement = messageElement.querySelector('[class*="color-"] span[dir="auto"]');
+            if (senderNameElement) {
+                sender = senderNameElement.textContent.trim();
+            } else {
+                // Fallback to data-pre-plain-text which is used in copy-paste metadata
+                const metaText = textContainer.getAttribute('data-pre-plain-text');
+                if (metaText) {
+                    const match = metaText.match(/\] (.*?):/);
+                    if (match && match[1]) {
+                        sender = match[1];
+                    }
                 }
             }
 
-            // Extract timestamp if possible
+            // 5. Extract Timestamp
             let timestamp = Date.now();
             const timeElement = messageElement.querySelector('[data-testid="msg-meta"]');
             if (timeElement) {
-                // This is harder to parse into a real Date without more logic, 
-                // but we have a placeholder for now
+                const timeText = timeElement.textContent.trim();
+                // Simple parser for "HH:mm" formatted strings (heuristic)
+                const now = new Date();
+                const timeMatch = timeText.match(/(\d{1,2}):(\d{2})/);
+                if (timeMatch) {
+                    now.setHours(parseInt(timeMatch[1], 10));
+                    now.setMinutes(parseInt(timeMatch[2], 10));
+                    timestamp = now.getTime();
+                }
             }
 
-            return { text, sender, isOutgoing, timestamp };
+            return {
+                text: fullText,
+                sender,
+                isOutgoing,
+                timestamp
+            };
         }
 
         handleIncomingMessage(data) {
