@@ -1,15 +1,19 @@
-// PersonaSync AI - Background Service Worker
-// Handles extension lifecycle, message passing, and background tasks
-
-console.log('PersonaSync AI: Service Worker initialized');
+// Import database service
+importScripts('db.js');
 
 // Installation event
 chrome.runtime.onInstalled.addListener((details) => {
   console.log('PersonaSync AI: Extension installed/updated', details.reason);
 
+  // Initialize database
+  personaSyncDB.init()
+    .then(() => console.log('PersonaSync AI: Database initialized during installation'))
+    .catch(err => console.error('PersonaSync AI: Database initialization failed', err));
+
   // Initialize default storage
   chrome.storage.local.set({
     isEnabled: true,
+    activeTabs: {},
     platforms: {
       whatsapp: { enabled: true, personas: [] },
       discord: { enabled: true, personas: [] },
@@ -27,7 +31,7 @@ chrome.runtime.onInstalled.addListener((details) => {
 
 // Message listener for communication between content scripts and popup
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  console.log('PersonaSync AI: Message received', message);
+  console.log('PersonaSync AI: Message received', message.type);
 
   switch (message.type) {
     case 'PLATFORM_DETECTED':
@@ -35,11 +39,26 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ success: true });
       break;
 
+    case 'MESSAGE_DETECTED':
+      handleMessageDetected(message.data)
+        .then(() => sendResponse({ success: true }))
+        .catch(error => {
+          console.error('PersonaSync AI: Error saving message', error);
+          sendResponse({ success: false, error: error.message });
+        });
+      return true; // Keep channel open
+
     case 'SYNC_PERSONA':
       handlePersonaSync(message.data)
         .then(result => sendResponse({ success: true, data: result }))
         .catch(error => sendResponse({ success: false, error: error.message }));
-      return true; // Keep channel open for async response
+      return true;
+
+    case 'GET_CHAT_HISTORY':
+      personaSyncDB.getMessages(message.platform, message.conversationId, message.limit)
+        .then(messages => sendResponse({ success: true, data: messages }))
+        .catch(error => sendResponse({ success: false, error: error.message }));
+      return true;
 
     case 'GET_SETTINGS':
       chrome.storage.local.get(['settings', 'platforms'], (data) => {
@@ -57,6 +76,44 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       sendResponse({ success: false, error: 'Unknown message type' });
   }
 });
+
+/**
+ * Handle detected messages and store them
+ */
+async function handleMessageDetected(data) {
+  // Normalize conversation ID and sender based on platform
+  let conversation_id = '';
+  let sender = data.sender || data.username || data.contact || 'Unknown';
+
+  switch (data.platform) {
+    case 'whatsapp':
+      conversation_id = data.contact;
+      break;
+    case 'discord':
+      conversation_id = data.channel;
+      break;
+    case 'instagram':
+      conversation_id = data.threadId;
+      break;
+    case 'google_chat':
+      conversation_id = data.chat;
+      break;
+    default:
+      conversation_id = 'default';
+  }
+
+  const messageRecord = {
+    platform: data.platform,
+    conversation_id: conversation_id,
+    sender: sender,
+    message: data.message,
+    timestamp: data.timestamp || Date.now(),
+    isOutgoing: data.direction === 'outgoing' || data.isOutgoing === true
+  };
+
+  console.log(`PersonaSync AI: Persisting message for ${data.platform}/${conversation_id}`);
+  return personaSyncDB.saveMessage(messageRecord);
+}
 
 // Handle platform detection from content scripts
 function handlePlatformDetection(data, sender) {
