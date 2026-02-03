@@ -98,14 +98,16 @@
         }
 
         parseMessage(messageElement) {
-            // Extract message content
+            // 1. Extract Message Content
+            // Instagram messages are often deeply nested. We look for elements with dir="auto" 
+            // but filtered to be actual message bubbles.
             const contentElements = messageElement.querySelectorAll(SELECTORS.messageContent);
-            let text = null;
+            let text = '';
 
-            // Filter out non-message content and get the actual message text
             for (const element of contentElements) {
-                const t = element.textContent.trim();
-                if (t && t.length > 0 && !t.includes('•')) {
+                // Heuristic: Message text usually doesn't have many children and is long enough
+                const t = element.innerText.trim();
+                if (t && !t.includes('\n') && t.length > 0) {
                     text = t;
                     break;
                 }
@@ -113,26 +115,49 @@
 
             if (!text) return null;
 
-            // Detect if outgoing: Instagram identifies user's own messages often by specific CSS classes
-            // or by checking the parent's alignment/styling.
-            const isOutgoing = messageElement.querySelector('[class*="xat24cr"]') !== null; // placeholder heuristic
+            // 2. Identify Outgoing vs Incoming
+            // In Instagram DM, incoming messages usually have a specific background or alignment.
+            // Often, outgoing messages are wrapped in a container with a class like 'xat24cr' (alignment) 
+            // or have a specific background color logic.
+            // A more reliable way is checking the transform or flex alignment of the bubble's parent.
+            const isOutgoing = messageElement.innerText.includes('You sent') ||
+                messageElement.querySelector('[style*="align-items: flex-end"]') !== null ||
+                messageElement.querySelector('.xat24cr') !== null;
+
+            // 3. Extract Sender
+            let sender = 'Instagram User';
+            if (isOutgoing) {
+                sender = 'Me';
+            } else {
+                // Try to find the username in the header if we're in a single chat
+                const headerUsername = document.querySelector('header span[role="link"]');
+                if (headerUsername) {
+                    sender = headerUsername.textContent.trim();
+                }
+            }
+
+            // 4. Extract Timestamp
+            // Instagram usually shows timestamps on hover or as small text between groups.
+            // For a single message item, it might not be present.
+            let timestamp = Date.now();
 
             return {
                 text,
-                sender: 'Instagram User', // Sender name extraction on IG is tricky as it's often not in the message row
+                sender,
                 isOutgoing,
-                timestamp: Date.now()
+                timestamp
             };
         }
 
         handleIncomingMessage(data) {
-            console.log(`PersonaSync AI: Incoming Instagram message:`, data.text.substring(0, 50));
+            console.log(`PersonaSync AI: Incoming Instagram message from ${data.sender}:`, data.text.substring(0, 50));
 
             chrome.runtime.sendMessage({
                 type: 'MESSAGE_DETECTED',
                 data: {
                     platform: 'instagram',
                     threadId: this.currentThread,
+                    sender: data.sender,
                     message: data.text,
                     timestamp: data.timestamp
                 }
