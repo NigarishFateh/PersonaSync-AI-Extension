@@ -98,7 +98,7 @@ document.addEventListener('DOMContentLoaded', () => {
 	});
 
 	els.openDashboardBtn.addEventListener('click', () => {
-		const url = chrome.runtime.getURL('popup-ui/dashboard.html');
+		const url = chrome.runtime.getURL('src/popup/dashboard.html');
 		chrome.tabs.create({ url });
 	});
 
