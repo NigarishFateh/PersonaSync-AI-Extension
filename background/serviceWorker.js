@@ -66,6 +66,66 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
       return true;
 
+    case 'EXPORT_HISTORY':
+      (async () => {
+        try {
+          const { platform, conversationId, encrypt = false, password } = message;
+
+          let messages = [];
+          if (conversationId && platform) {
+            messages = await personaSyncDB.getMessages(platform, conversationId, message.limit || 10000);
+          } else if (platform) {
+            messages = await personaSyncDB.getAllMessages(platform);
+          } else {
+            messages = await personaSyncDB.getAllMessages();
+          }
+
+          const json = JSON.stringify(messages);
+
+          if (encrypt) {
+            if (!password) {
+              sendResponse({ success: false, error: 'Password required for encrypted export' });
+              return;
+            }
+            const encrypted = await encryptText(password, json);
+            sendResponse({ success: true, data: encrypted, encrypted: true });
+          } else {
+            sendResponse({ success: true, data: json, encrypted: false });
+          }
+        } catch (err) {
+          sendResponse({ success: false, error: err.message });
+        }
+      })();
+      return true;
+
+    case 'IMPORT_HISTORY':
+      (async () => {
+        try {
+          const { payload, encrypted = false, password } = message;
+          let json = payload;
+
+          if (encrypted) {
+            if (!password) {
+              sendResponse({ success: false, error: 'Password required for encrypted import' });
+              return;
+            }
+            json = await decryptText(password, payload);
+          }
+
+          const data = JSON.parse(json);
+          if (!Array.isArray(data)) {
+            sendResponse({ success: false, error: 'Imported data must be an array of messages' });
+            return;
+          }
+
+          const result = await personaSyncDB.importMessages(data);
+          sendResponse({ success: true, added: result.added });
+        } catch (err) {
+          sendResponse({ success: false, error: err.message });
+        }
+      })();
+      return true;
+
     case 'UPDATE_SETTINGS':
       chrome.storage.local.set(message.data, () => {
         sendResponse({ success: true });
@@ -193,3 +253,60 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 chrome.runtime.onStartup.addListener(() => {
   console.log('PersonaSync AI: Browser started, service worker active');
 });
+
+// --- Encryption helpers for optional export/import ---
+function arrayBufferToBase64(buffer) {
+  let binary = '';
+  const bytes = new Uint8Array(buffer);
+  const len = bytes.byteLength;
+  for (let i = 0; i < len; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function base64ToArrayBuffer(base64) {
+  const binary = atob(base64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes.buffer;
+}
+
+async function deriveKey(password, saltBuffer) {
+  const enc = new TextEncoder();
+  const baseKey = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'PBKDF2', salt: saltBuffer, iterations: 100000, hash: 'SHA-256' },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+async function encryptText(password, text) {
+  const enc = new TextEncoder();
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt.buffer);
+  const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(text));
+
+  return JSON.stringify({
+    salt: arrayBufferToBase64(salt.buffer),
+    iv: arrayBufferToBase64(iv.buffer),
+    ciphertext: arrayBufferToBase64(ciphertext)
+  });
+}
+
+async function decryptText(password, payload) {
+  const obj = typeof payload === 'string' ? JSON.parse(payload) : payload;
+  const saltBuf = base64ToArrayBuffer(obj.salt);
+  const ivBuf = base64ToArrayBuffer(obj.iv);
+  const ctBuf = base64ToArrayBuffer(obj.ciphertext);
+  const key = await deriveKey(password, saltBuf);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: new Uint8Array(ivBuf) }, key, ctBuf);
+  return new TextDecoder().decode(plain);
+}

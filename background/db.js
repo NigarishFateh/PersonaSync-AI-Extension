@@ -146,6 +146,73 @@ class ChatDatabase {
             }
         };
     }
+
+    /**
+     * Get all messages optionally filtered by platform
+     * @param {string|null} platform
+     */
+    async getAllMessages(platform = null) {
+        if (!this.db) await this.init();
+
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([STORE_NAME], 'readonly');
+            const store = transaction.objectStore(STORE_NAME);
+            let request;
+
+            const results = [];
+
+            if (platform) {
+                const index = store.index('platform');
+                const range = IDBKeyRange.only(platform);
+                request = index.openCursor(range, 'next');
+            } else {
+                request = store.openCursor(null, 'next');
+            }
+
+            request.onsuccess = (event) => {
+                const cursor = event.target.result;
+                if (cursor) {
+                    results.push(cursor.value);
+                    cursor.continue();
+                } else {
+                    resolve(results);
+                }
+            };
+
+            request.onerror = (event) => reject(event.target.error);
+        });
+    }
+
+    /**
+     * Import an array of message objects into the DB
+     * @param {Array<Object>} messages
+     */
+    async importMessages(messages = []) {
+        if (!this.db) await this.init();
+
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([STORE_NAME], 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+
+            let added = 0;
+            transaction.oncomplete = () => resolve({ added });
+            transaction.onerror = (event) => reject(event.target.error);
+
+            for (const msg of messages) {
+                const data = {
+                    platform: msg.platform || msg.platform,
+                    conversation_id: msg.conversation_id || msg.conversationId || msg.conversation || 'default',
+                    sender: msg.sender || 'Unknown',
+                    message: msg.message || msg.text || '',
+                    timestamp: msg.timestamp || msg.createdAt || Date.now(),
+                    isOutgoing: !!msg.isOutgoing
+                };
+
+                const req = store.add(data);
+                req.onsuccess = () => { added++; };
+            }
+        });
+    }
 }
 
 // Global instance
