@@ -1,5 +1,6 @@
 // Import services
 importScripts('db.js');
+importScripts('helpers.js');
 importScripts('personalityEngine.js');
 
 // Installation event
@@ -121,6 +122,43 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
           const result = await personaSyncDB.importMessages(data);
           sendResponse({ success: true, added: result.added });
+        } catch (err) {
+          sendResponse({ success: false, error: err.message });
+        }
+      })();
+      return true;
+
+    case 'GET_CONTEXT':
+      (async () => {
+        try {
+          const { platform, conversationId, limit = 50, includeEmotions = true } = message;
+
+          if (!platform || !conversationId) {
+            sendResponse({ success: false, error: 'platform and conversationId required' });
+            return;
+          }
+
+          // Retrieve last N messages (fetch extra to allow dedupe trimming)
+          const raw = await personaSyncDB.getMessages(platform, conversationId, Math.max(limit, 100));
+
+          // Messages are returned chronological; keep last `limit` after processing
+          let messages = raw.slice(-Math.max(limit, raw.length));
+
+          // Deduplicate repeated phrases
+          messages = ConversationHelpers.dedupeMessages(messages);
+
+          // Trim to requested limit after dedupe
+          if (messages.length > limit) messages = messages.slice(-limit);
+
+          // Attach emotional context per message if requested
+          if (includeEmotions) {
+            messages = messages.map(m => ({ ...m, __emotion: ConversationHelpers.analyzeEmotion(m.message || '') }));
+          }
+
+          // Aggregate emotional tone
+          const tone = includeEmotions ? ConversationHelpers.aggregateEmotion(messages) : null;
+
+          sendResponse({ success: true, data: { messages, tone } });
         } catch (err) {
           sendResponse({ success: false, error: err.message });
         }
