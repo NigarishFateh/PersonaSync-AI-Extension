@@ -75,37 +75,64 @@
         }
 
         parseMessage(messageElement) {
-            // Extract message content
+            // 1. Filter System Messages
+            // Discord system messages (joins, boosts, etc.) often have specific classes
+            const isSystem = messageElement.classList.contains('systemMessage-') ||
+                messageElement.querySelector('[class*="isSystemMessage"]') !== null ||
+                messageElement.getAttribute('aria-roledescription') === 'System Message';
+
+            if (isSystem) return null;
+
+            // 2. Extract Message Content
             const contentElement = messageElement.querySelector(SELECTORS.messageContent);
             if (!contentElement) return null;
 
-            const text = contentElement.textContent.trim();
+            // Use innerText to handle nested elements and line breaks correctly
+            const text = contentElement.innerText.trim();
             if (!text) return null;
 
-            // Extract username
-            const usernameElement = messageElement.querySelector(SELECTORS.username);
-            const sender = usernameElement ? usernameElement.textContent.trim() : 'Unknown';
+            // 3. Extract Username (Handle Continuations)
+            // Discord groups consecutive messages from the same user.
+            // Only the first message in the group usually has the username.
+            let sender = 'Unknown';
+            let usernameElement = messageElement.querySelector(SELECTORS.username);
 
-            // Detect if outgoing (Discord doesn't have a simple "message-out" class, 
-            // usually you'd check if the username matches the current user or check specific classes)
-            // For now, we'll assume a specific class if possible or just check context.
-            // A common way in Discord is checking if the message has certain classes like "isLocalBot" or similar, 
-            // but for real users it's often about the author ID which requires more complex logic.
-            // Let's use a heuristic: if it's the current user, it often has specific styling.
-            const isOutgoing = messageElement.classList.contains('mentioned') || // Not reliable for self
-                messageElement.querySelector('[class*="groupStart-"]') === null; // Also not reliable
+            if (!usernameElement) {
+                // If not found, look at previous siblings to find the start of the message group
+                let prev = messageElement.previousElementSibling;
+                while (prev && !usernameElement) {
+                    usernameElement = prev.querySelector(SELECTORS.username);
+                    if (!usernameElement && !prev.classList.contains('message-')) break; // Stop if we hit a non-message
+                    prev = prev.previousElementSibling;
+                }
+            }
 
-            // Simple heuristic for now: check if there's an author name and it's not the user's name
-            // (Requires user's name to be known, but we can at least filter by detecting specific "own message" indicators if they exist)
-            // Discord actually makes it hard without checking the internal state.
-            // Let's assume for now that we want all messages unless they are clearly "local".
-            const isLocal = messageElement.querySelector('[class*="localBot-"]');
+            if (usernameElement) {
+                sender = usernameElement.textContent.trim();
+            }
+
+            // 4. Detect if Outgoing
+            // Heuristic: Messages that are "isLocalBot" are local echoes.
+            // Also, Discord often has specific attributes for the current user's messages in some views.
+            const isLocal = messageElement.querySelector('[class*="localBot-"]') !== null ||
+                messageElement.classList.contains('isSending-');
+
+            // 5. Extract Timestamp
+            let timestamp = Date.now();
+            const timeTag = messageElement.querySelector('time');
+            if (timeTag && timeTag.hasAttribute('datetime')) {
+                const dateStr = timeTag.getAttribute('datetime');
+                const date = new Date(dateStr);
+                if (!isNaN(date.getTime())) {
+                    timestamp = date.getTime();
+                }
+            }
 
             return {
                 text,
                 sender,
-                isOutgoing: !!isLocal, // placeholder logic
-                timestamp: Date.now()
+                isOutgoing: isLocal,
+                timestamp
             };
         }
 
