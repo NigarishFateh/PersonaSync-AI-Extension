@@ -1,5 +1,6 @@
 import { OllamaService } from '../services/ollamaService.js';
 import { PromptEngine } from '../services/promptEngine.js';
+import { TypingSimulator } from '../services/typingSimulator.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
 	const ids = [
@@ -181,7 +182,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 			);
 			const duration = Date.now() - start;
 
-			els.testOutput.innerHTML = `${reply}<br><br><small style="color:var(--text-secondary)">Generated in ${duration}ms</small>`;
+			// Clear thinking message
+			els.testOutput.innerHTML = '';
+
+			// Simulate typing
+			await TypingSimulator.type(els.testOutput, reply);
+
+			// Append meta info after typing
+			const meta = document.createElement('div');
+			meta.innerHTML = `<br><br><small style="color:var(--text-secondary)">Generated in ${duration}ms</small>`;
+			els.testOutput.appendChild(meta);
 
 		} catch (error) {
 			els.testOutput.textContent = "Error generating reply: " + error.message;
