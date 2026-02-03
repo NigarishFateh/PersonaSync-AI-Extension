@@ -1,6 +1,10 @@
-document.addEventListener('DOMContentLoaded', () => {
+import { OllamaService } from '../services/ollamaService.js';
+import { PromptEngine } from '../services/promptEngine.js';
+
+document.addEventListener('DOMContentLoaded', async () => {
 	const ids = [
-		'toggleAutoSync', 'toggleNotifications', 'syncNowBtn', 'clearDataBtn', 'openDashboardBtn'
+		'toggleAutoSync', 'toggleNotifications', 'syncNowBtn', 'clearDataBtn', 'openDashboardBtn',
+		'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'ollamaStatus'
 	];
 
 	const els = {};
@@ -14,6 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
 		autoSync: true,
 		notifications: false,
 		status: 'Active',
+		selectedModel: '',
 		platforms: {
 			whatsapp: true,
 			discord: true,
@@ -22,12 +27,18 @@ document.addEventListener('DOMContentLoaded', () => {
 		}
 	};
 
+	// Initialize UI
 	function loadSettings() {
 		chrome.storage.sync.get(['uiPrefs'], (res) => {
 			const prefs = res.uiPrefs || DEFAULTS;
 			els.toggleAutoSync.checked = !!prefs.autoSync;
 			els.toggleNotifications.checked = !!prefs.notifications;
 			document.querySelector('.status-text').textContent = prefs.status || DEFAULTS.status;
+
+			// Set selected model if available
+			if (prefs.selectedModel && els.modelSelect) {
+				els.modelSelect.value = prefs.selectedModel;
+			}
 
 			// Update platform status buttons
 			platformButtons.forEach(btn => {
@@ -49,6 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			autoSync: !!els.toggleAutoSync.checked,
 			notifications: !!els.toggleNotifications.checked,
 			status: document.querySelector('.status-text').textContent,
+			selectedModel: els.modelSelect.value,
 			platforms: {}
 		};
 
@@ -61,12 +73,55 @@ document.addEventListener('DOMContentLoaded', () => {
 		chrome.storage.sync.set({ uiPrefs: prefs });
 	}
 
+	// AI Initialization
+	async function initAI() {
+		const isConnected = await OllamaService.checkConnection();
+		if (isConnected) {
+			els.ollamaStatus.textContent = '✅';
+			els.ollamaStatus.title = "Ollama Connected";
+
+			// Populate models
+			try {
+				const models = await OllamaService.getModels();
+				const currentSelection = els.modelSelect.value;
+				els.modelSelect.innerHTML = '<option value="" disabled>Select Model</option>';
+
+				models.forEach(m => {
+					const opt = document.createElement('option');
+					opt.value = m.name;
+					opt.textContent = m.name;
+					els.modelSelect.appendChild(opt);
+				});
+
+				// Restore selection if valid, or default to first
+				if (currentSelection && models.some(m => m.name === currentSelection)) {
+					els.modelSelect.value = currentSelection;
+				} else if (models.length > 0) {
+					// If stored model is not found, or no model selected, try to find mistral or phi
+					const preferred = models.find(m => m.name.includes('mistral') || m.name.includes('phi'));
+					if (preferred) els.modelSelect.value = preferred.name;
+					else els.modelSelect.value = models[0].name;
+					saveSettings(); // Save the default selection
+				}
+			} catch (e) {
+				console.error("Error fetching models", e);
+			}
+		} else {
+			els.ollamaStatus.textContent = '❌';
+			els.ollamaStatus.title = "Ollama Not Found (Is it running?)";
+		}
+	}
+
 	// Wire settings toggles
 	['toggleAutoSync', 'toggleNotifications']
 		.forEach(k => {
 			const el = els[k]; if (!el) return;
 			el.addEventListener('change', () => { saveSettings(); });
 		});
+
+	if (els.modelSelect) {
+		els.modelSelect.addEventListener('change', () => saveSettings());
+	}
 
 	// Wire platform status buttons
 	platformButtons.forEach(btn => {
@@ -82,15 +137,53 @@ document.addEventListener('DOMContentLoaded', () => {
 		});
 	});
 
-	// Sync now button shows a thinking indicator briefly
+	// Sync now button behavior
 	els.syncNowBtn.addEventListener('click', async () => {
 		const original = els.syncNowBtn.innerHTML;
 		els.syncNowBtn.disabled = true;
 		els.syncNowBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Thinking';
-		// Simulate AI work (replace with real call/integration)
 		await new Promise(r => setTimeout(r, 1200));
 		els.syncNowBtn.innerHTML = original;
 		els.syncNowBtn.disabled = false;
+	});
+
+	// Test Generation Handlers
+	els.testGenerateBtn.addEventListener('click', async () => {
+		const promptText = els.testInput.value;
+		const model = els.modelSelect.value;
+
+		if (!promptText) return;
+		if (!model) {
+			els.testOutput.textContent = "Please select a model first.";
+			return;
+		}
+
+		els.testGenerateBtn.disabled = true;
+		els.testGenerateBtn.textContent = "Generating...";
+		els.testOutput.textContent = "Thinking...";
+
+		const start = Date.now();
+
+		try {
+			// Build prompt
+			const fullPrompt = PromptEngine.buildPrompt({
+				personality: "professional yet friendly", // Default for test
+				context: "Testing AI integration",
+				platformTone: "neutral",
+				inputMessage: promptText
+			});
+
+			const reply = await OllamaService.generateResponse(model, fullPrompt);
+			const duration = Date.now() - start;
+
+			els.testOutput.innerHTML = `${reply}<br><br><small style="color:var(--text-secondary)">Generated in ${duration}ms</small>`;
+
+		} catch (error) {
+			els.testOutput.textContent = "Error generating reply: " + error.message;
+		} finally {
+			els.testGenerateBtn.disabled = false;
+			els.testGenerateBtn.textContent = "Generate Reply";
+		}
 	});
 
 	els.clearDataBtn.addEventListener('click', () => {
@@ -103,4 +196,5 @@ document.addEventListener('DOMContentLoaded', () => {
 	});
 
 	loadSettings();
+	initAI();
 });

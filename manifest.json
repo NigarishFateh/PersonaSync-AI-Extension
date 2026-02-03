@@ -6,13 +6,25 @@
     "permissions": [
         "storage",
         "scripting",
-        "activeTab"
+        "activeTab",
+        "declarativeNetRequest"
     ],
+    "declarative_net_request": {
+        "rule_resources": [
+            {
+                "id": "ruleset_1",
+                "enabled": true,
+                "path": "rules.json"
+            }
+        ]
+    },
     "host_permissions": [
         "https://web.whatsapp.com/*",
         "https://discord.com/*",
         "https://chat.google.com/*",
-        "https://www.instagram.com/*"
+        "https://www.instagram.com/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
     ],
     "background": {
         "service_worker": "src/background/serviceWorker.js"

@@ -89,7 +89,7 @@ body{
 .toggle-switch input:checked + .toggle-slider{background:var(--accent)}
 .toggle-switch input:checked + .toggle-slider:after{transform:translateX(22px)}
 
-.settings-section,.actions-section{background:transparent;padding:0}
+.settings-section,.actions-section, .ai-config-section{background:transparent;padding:0}
 .settings-list{display:flex;flex-direction:column;gap:16px}
 .setting-item{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .setting-label{font-size:14px;color:var(--text-primary);font-weight:600}
@@ -118,3 +118,61 @@ body{
 
 .sr-only{position:absolute!important;height:1px;width:1px;overflow:hidden;clip:rect(1px,1px,1px,1px);white-space:nowrap}
 
+/* AI Config Section */
+.ai-config-section {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.settings-select {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    font-size: 14px;
+}
+.status-indicator-small {
+    font-size: 16px;
+    margin-left: 8px;
+}
+.test-area {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+#testInput {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 13px;
+    resize: none;
+}
+.btn-small {
+    padding: 8px 16px;
+    border-radius: 8px;
+    background: var(--accent);
+    color: white;
+    border: none;
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 12px;
+    align-self: flex-start;
+}
+.response-box {
+    padding: 10px;
+    background: var(--bg-card);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    color: var(--text-secondary);
+    font-size: 13px;
+    min-height: 40px;
+    max-height: 100px;
+    overflow-y: auto;
+    font-style: italic;
+}
