@@ -1,5 +1,6 @@
-// Import database service
+// Import services
 importScripts('db.js');
+importScripts('personalityEngine.js');
 
 // Installation event
 chrome.runtime.onInstalled.addListener((details) => {
@@ -126,6 +127,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })();
       return true;
 
+    case 'EXTRACT_PERSONALITY':
+      handlePersonalityExtraction(message.platform, message.conversationId)
+        .then(profile => sendResponse({ success: true, data: profile }))
+        .catch(error => sendResponse({ success: false, error: error.message }));
+      return true;
+
     case 'UPDATE_SETTINGS':
       chrome.storage.local.set(message.data, () => {
         sendResponse({ success: true });
@@ -172,7 +179,56 @@ async function handleMessageDetected(data) {
   };
 
   console.log(`PersonaSync AI: Persisting message for ${data.platform}/${conversation_id}`);
-  return personaSyncDB.saveMessage(messageRecord);
+
+  // Save message
+  await personaSyncDB.saveMessage(messageRecord);
+
+  // Incremental Personality Update: Trigger every 5 messages for the conversation
+  chrome.storage.local.get(['messageCounters'], (result) => {
+    const counters = result.messageCounters || {};
+    const key = `${data.platform}_${conversation_id}`;
+    counters[key] = (counters[key] || 0) + 1;
+
+    if (counters[key] % 5 === 0) {
+      console.log(`PersonaSync AI: Triggering incremental personality update for ${key}`);
+      handlePersonalityExtraction(data.platform, conversation_id);
+    }
+
+    chrome.storage.local.set({ messageCounters: counters });
+  });
+
+  return true;
+}
+
+/**
+ * Perform analysis and store the personality profile
+ */
+async function handlePersonalityExtraction(platform, conversationId) {
+  try {
+    // Get last 100 messages for balanced analysis
+    const messages = await personaSyncDB.getMessages(platform, conversationId, 100);
+
+    // Filter out incoming messages to only analyze the USER'S personality
+    // (Assuming isOutgoing = true means it's the user)
+    const outgoingMessages = messages.filter(m => m.isOutgoing);
+
+    if (outgoingMessages.length < 5) {
+      console.log('PersonaSync AI: Not enough outgoing messages for personality extraction');
+      return null;
+    }
+
+    const profile = personaSyncEngine.analyzeMessages(outgoingMessages);
+
+    // Store profile locally
+    const storageKey = `profile_${platform}_${conversationId}`;
+    await chrome.storage.local.set({ [storageKey]: profile });
+
+    console.log(`PersonaSync AI: Personality profile updated for ${platform}/${conversationId}`, profile);
+    return profile;
+  } catch (error) {
+    console.error('PersonaSync AI: Personality extraction failed', error);
+    throw error;
+  }
 }
 
 // Handle platform detection from content scripts
