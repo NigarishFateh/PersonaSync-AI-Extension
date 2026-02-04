@@ -3,12 +3,23 @@ importScripts('db.js');
 importScripts('helpers.js');
 importScripts('personalityEngine.js');
 importScripts('replyGenerationService.js');
+importScripts('privacyManager.js');
+importScripts('privacyDisclosure.js');
 
 // Initialize services
 // personaSyncEngine is initialized in personalityEngine.js
 const replyGenerator = new ReplyGenerationService();
+const privacyManager = new PrivacyManager();
+let privacyDisclosure = null;
 
-// Installation event
+// Check on startup if user has consented
+chrome.runtime.onStartup.addListener(() => {
+	privacyManager.loadSettings().then(() => {
+		if (!privacyManager.consentGiven) {
+			console.log('PersonaSync AI: User consent not yet given - will show disclosure on popup open');
+		}
+	});
+});// Installation event
 chrome.runtime.onInstalled.addListener((details) => {
   console.log('PersonaSync AI: Extension installed/updated', details.reason);
 
@@ -214,6 +225,49 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
       return true;
 
+    case 'SET_MASTER_SWITCH':
+      (async () => {
+        await privacyManager.toggleMasterSwitch(message.data.enabled);
+        sendResponse({ success: true });
+      })();
+      return true;
+
+    case 'SET_DATA_COLLECTION':
+      (async () => {
+        await privacyManager.toggleDataCollection(message.data.enabled);
+        sendResponse({ success: true });
+      })();
+      return true;
+
+    case 'GET_PRIVACY_REPORT':
+      sendResponse({ success: true, data: privacyManager.getPrivacyReport() });
+      return true;
+
+    case 'CLEAR_ALL_DATA':
+      (async () => {
+        if (!privacyManager.isEnabled) {
+          sendResponse({ success: false, error: 'Extension is disabled' });
+          return;
+        }
+        await privacyManager.clearAllData();
+        sendResponse({ success: true });
+      })();
+      return true;
+
+    case 'GET_PRIVACY_STATUS':
+      (async () => {
+        await privacyManager.loadSettings();
+        sendResponse({
+          success: true,
+          data: {
+            isEnabled: privacyManager.isEnabled,
+            consentGiven: privacyManager.consentGiven,
+            dataCollectionEnabled: privacyManager.dataCollectionEnabled
+          }
+        });
+      })();
+      return true;
+
     default:
       sendResponse({ success: false, error: 'Unknown message type' });
   }
@@ -223,6 +277,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
  * Handle detected messages and store them
  */
 async function handleMessageDetected(data) {
+  // Check privacy and consent
+  const operational = await privacyManager.isOperational();
+  if (!operational) {
+    console.log('PersonaSync AI: Extension disabled or consent not given - not processing message');
+    return;
+  }
+
+  // Check if data collection is allowed
+  if (!privacyManager.dataCollectionEnabled) {
+    console.log('PersonaSync AI: Data collection disabled - not processing message');
+    return;
+  }
+
   // Normalize conversation ID and sender based on platform
   let conversation_id = '';
   let sender = data.sender || data.username || data.contact || 'Unknown';

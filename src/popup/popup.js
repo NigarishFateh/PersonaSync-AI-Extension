@@ -4,7 +4,8 @@ import { TypingSimulator } from '../services/typingSimulator.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
 	const ids = [
-		'toggleAutoSync', 'toggleNotifications', 'approvalModeSelect', 'syncNowBtn', 'clearDataBtn', 'openDashboardBtn',
+		'toggleAutoSync', 'toggleNotifications', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
+		'syncNowBtn', 'clearDataBtn', 'openDashboardBtn', 'privacyReportBtn',
 		'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'ollamaStatus'
 	];
 
@@ -61,6 +62,16 @@ document.addEventListener('DOMContentLoaded', async () => {
 					btn.textContent = 'Inactive';
 				}
 			});
+		});
+
+		// Load privacy settings
+		chrome.storage.local.get(['privacyEnabled', 'dataCollectionEnabled'], (res) => {
+			if (els.toggleMasterSwitch) {
+				els.toggleMasterSwitch.checked = res.privacyEnabled !== false;
+			}
+			if (els.toggleDataCollection) {
+				els.toggleDataCollection.checked = res.dataCollectionEnabled !== false;
+			}
 		});
 	}
 
@@ -217,13 +228,82 @@ document.addEventListener('DOMContentLoaded', async () => {
 	});
 
 	els.clearDataBtn.addEventListener('click', () => {
-		chrome.storage.sync.remove('uiPrefs', () => { loadSettings(); });
+		if (confirm('Are you sure you want to clear all data? This cannot be undone.')) {
+			chrome.runtime.sendMessage({ type: 'CLEAR_ALL_DATA' }, (response) => {
+				if (response && response.success) {
+					alert('All data has been cleared.');
+					chrome.storage.sync.remove('uiPrefs', () => { loadSettings(); });
+				}
+			});
+		}
 	});
 
 	els.openDashboardBtn.addEventListener('click', () => {
 		const url = chrome.runtime.getURL('src/popup/dashboard.html');
 		chrome.tabs.create({ url });
 	});
+
+	// Privacy controls
+	if (els.toggleMasterSwitch) {
+		els.toggleMasterSwitch.addEventListener('change', () => {
+			const enabled = els.toggleMasterSwitch.checked;
+			chrome.runtime.sendMessage(
+				{ type: 'SET_MASTER_SWITCH', data: { enabled } },
+				() => { }
+			);
+		});
+	}
+
+	if (els.toggleDataCollection) {
+		els.toggleDataCollection.addEventListener('change', () => {
+			const enabled = els.toggleDataCollection.checked;
+			chrome.runtime.sendMessage(
+				{ type: 'SET_DATA_COLLECTION', data: { enabled } },
+				() => { }
+			);
+		});
+	}
+
+	if (els.privacyReportBtn) {
+		els.privacyReportBtn.addEventListener('click', () => {
+			chrome.runtime.sendMessage({ type: 'GET_PRIVACY_REPORT' }, (response) => {
+				if (response && response.data) {
+					const report = response.data;
+					const reportText = `
+Privacy Report
+==============
+
+Extension Enabled: ${report.extensionEnabled}
+User Consent: ${report.userConsent}
+Data Collection: ${report.dataCollection}
+
+Storage Location: ${report.storageLocation}
+External Data Leakage: ${report.externalDataLeakage}
+
+Data Types Stored:
+${report.dataTypes.map(d => `  • ${d}`).join('\n')}
+
+Data Never Collected:
+${report.neverCollected.map(d => `  • ${d}`).join('\n')}
+
+Local Servers: ${report.localServersUsed.join(', ')}
+External Servers: ${report.externalServersUsed}
+
+Generated: ${report.timestamp}
+					`.trim();
+					
+					// Create downloadable report
+					const blob = new Blob([reportText], { type: 'text/plain' });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = `PersonaSync-Privacy-Report-${Date.now()}.txt`;
+					a.click();
+					URL.revokeObjectURL(url);
+				}
+			});
+		});
+	}
 
 	loadSettings();
 	initAI();

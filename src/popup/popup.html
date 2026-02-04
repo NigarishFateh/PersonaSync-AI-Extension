@@ -123,6 +123,41 @@
       </div>
     </section>
 
+    <!-- Privacy Settings -->
+    <section class="settings-section">
+      <h2 class="section-title">PRIVACY & SECURITY</h2>
+      <div class="settings-list">
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Master Kill Switch</span>
+            <span class="setting-description">Disable all extension features instantly</span>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggleMasterSwitch" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Data Collection</span>
+            <span class="setting-description">Allow local message analysis (improves accuracy)</span>
+          </div>
+          <label class="toggle-switch">
+            <input type="checkbox" id="toggleDataCollection" checked>
+            <span class="toggle-slider"></span>
+          </label>
+        </div>
+
+        <div class="setting-item">
+          <button class="btn btn-secondary" id="privacyReportBtn" style="width: 100%; margin-top: 8px;">
+            <span class="btn-icon">📋</span>
+            Privacy Report
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- Actions -->
     <section class="actions-section">
       <button class="btn btn-primary" id="syncNowBtn">
