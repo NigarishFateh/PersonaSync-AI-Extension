@@ -4,7 +4,7 @@ import { TypingSimulator } from '../services/typingSimulator.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
 	const ids = [
-		'toggleAutoSync', 'toggleNotifications', 'syncNowBtn', 'clearDataBtn', 'openDashboardBtn',
+		'toggleAutoSync', 'toggleNotifications', 'approvalModeSelect', 'syncNowBtn', 'clearDataBtn', 'openDashboardBtn',
 		'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'ollamaStatus'
 	];
 
@@ -18,6 +18,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 	const DEFAULTS = {
 		autoSync: true,
 		notifications: false,
+		approvalMode: 'auto-send',
 		status: 'Active',
 		selectedModel: '',
 		platforms: {
@@ -30,11 +31,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	// Initialize UI
 	function loadSettings() {
-		chrome.storage.sync.get(['uiPrefs'], (res) => {
+		chrome.storage.sync.get(['uiPrefs', 'approvalMode'], (res) => {
 			const prefs = res.uiPrefs || DEFAULTS;
+			const approvalMode = res.approvalMode || DEFAULTS.approvalMode;
+			
 			els.toggleAutoSync.checked = !!prefs.autoSync;
 			els.toggleNotifications.checked = !!prefs.notifications;
 			document.querySelector('.status-text').textContent = prefs.status || DEFAULTS.status;
+
+			// Set approval mode
+			if (els.approvalModeSelect) {
+				els.approvalModeSelect.value = approvalMode;
+			}
 
 			// Set selected model if available
 			if (prefs.selectedModel && els.modelSelect) {
@@ -71,7 +79,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 			prefs.platforms[platform] = btn.classList.contains('active');
 		});
 
-		chrome.storage.sync.set({ uiPrefs: prefs });
+		// Save approval mode separately
+		const approvalMode = els.approvalModeSelect ? els.approvalModeSelect.value : 'auto-send';
+		chrome.storage.sync.set({ uiPrefs: prefs, approvalMode: approvalMode });
 	}
 
 	// AI Initialization
@@ -119,6 +129,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 			const el = els[k]; if (!el) return;
 			el.addEventListener('change', () => { saveSettings(); });
 		});
+
+	// Wire approval mode select
+	if (els.approvalModeSelect) {
+		els.approvalModeSelect.addEventListener('change', () => { saveSettings(); });
+	}
 
 	if (els.modelSelect) {
 		els.modelSelect.addEventListener('change', () => saveSettings());

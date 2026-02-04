@@ -149,6 +149,17 @@
                     timestamp: data.timestamp
                 }
             });
+
+            // Trigger reply suggestion if suggestion manager is available
+            if (window.PersonaSyncReplySuggestionManager) {
+                const suggestionManager = new window.PersonaSyncReplySuggestionManager();
+                suggestionManager.requestSuggestion({
+                    platform: 'discord',
+                    conversationId: this.currentChannel,
+                    incomingMessage: data.text,
+                    sender: data.sender
+                });
+            }
         }
 
         handleChannelChange(element) {

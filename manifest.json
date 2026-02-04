@@ -39,6 +39,9 @@
                 "src/content/observer.js",
                 "src/content/domSimulator.js",
                 "src/content/messageObserver.js",
+                "src/content/approvalModal.js",
+                "src/content/approvalService.js",
+                "src/content/replySuggestionManager.js",
                 "src/content/whatsapp.js"
             ],
             "run_at": "document_idle"
@@ -52,6 +55,9 @@
                 "src/content/observer.js",
                 "src/content/domSimulator.js",
                 "src/content/messageObserver.js",
+                "src/content/approvalModal.js",
+                "src/content/approvalService.js",
+                "src/content/replySuggestionManager.js",
                 "src/content/discord.js"
             ],
             "run_at": "document_idle"
@@ -65,6 +71,9 @@
                 "src/content/observer.js",
                 "src/content/domSimulator.js",
                 "src/content/messageObserver.js",
+                "src/content/approvalModal.js",
+                "src/content/approvalService.js",
+                "src/content/replySuggestionManager.js",
                 "src/content/google_chat.js"
             ],
             "run_at": "document_idle"
@@ -78,6 +87,9 @@
                 "src/content/observer.js",
                 "src/content/domSimulator.js",
                 "src/content/messageObserver.js",
+                "src/content/approvalModal.js",
+                "src/content/approvalService.js",
+                "src/content/replySuggestionManager.js",
                 "src/content/instagram.js"
             ],
             "run_at": "document_idle"

@@ -2,6 +2,11 @@
 importScripts('db.js');
 importScripts('helpers.js');
 importScripts('personalityEngine.js');
+importScripts('replyGenerationService.js');
+
+// Initialize services
+// personaSyncEngine is initialized in personalityEngine.js
+const replyGenerator = new ReplyGenerationService();
 
 // Installation event
 chrome.runtime.onInstalled.addListener((details) => {
@@ -24,7 +29,8 @@ chrome.runtime.onInstalled.addListener((details) => {
     },
     settings: {
       autoSync: true,
-      notifications: true
+      notifications: true,
+      approvalMode: 'auto-send'
     }
   }, () => {
     console.log('PersonaSync AI: Default settings initialized');
@@ -173,6 +179,37 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case 'UPDATE_SETTINGS':
       chrome.storage.local.set(message.data, () => {
+        sendResponse({ success: true });
+      });
+      return true;
+
+    case 'GENERATE_REPLY':
+      (async () => {
+        try {
+          const result = await replyGenerator.generateReply(message.data);
+          sendResponse({ success: true, data: result });
+        } catch (error) {
+          console.error('Reply generation error:', error);
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'APPROVE_MESSAGE':
+      (async () => {
+        try {
+          const result = await replyGenerator.handleApprovedMessage(message.data);
+          sendResponse({ success: true, data: result });
+        } catch (error) {
+          console.error('Message approval error:', error);
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'SET_APPROVAL_MODE':
+      replyGenerator.setApprovalMode(message.data.mode);
+      chrome.storage.sync.set({ approvalMode: message.data.mode }, () => {
         sendResponse({ success: true });
       });
       return true;
