@@ -4,6 +4,37 @@ export const TypingSimulator = {
         mistakeRate: 0.05,      // 5% chance of making a typo
         correctionSpeed: 1.5,   // Backspacing is faster than typing
         punctuationPause: 300,  // Pause after . ! ?
+        initialDelay: 1000,     // Time before starting to type (thinking time)
+        thinkingPauseRate: 0.02 // Chance to pause mid-sentence (searching for words)
+    },
+
+    /**
+     * Generate typing configuration based on a personality profile
+     * @param {Object} profile - The personality profile from storage
+     * @returns {Object} Config object for type()
+     */
+    getSimulationOptionsFromProfile(profile) {
+        if (!profile) return {};
+
+        const opts = {};
+
+        // Use timing stats if available
+        if (profile.timing) {
+            opts.wpm = profile.timing.estimatedWPM || 60;
+            // Use a portion of the average response time as the initial delay
+            if (profile.timing.avgResponseTimeMs) {
+                opts.initialDelay = Math.min(10000, profile.timing.avgResponseTimeMs * 0.5);
+            }
+        }
+
+        // Adjust mistakes based on formality
+        if (profile.linguisticFeatures && profile.linguisticFeatures.formalityScore) {
+            const formality = profile.linguisticFeatures.formalityScore;
+            // Formal writers make fewer typos (or correct them before sending, which we simulate as no typos)
+            opts.mistakeRate = formality > 0.8 ? 0.01 : 0.05;
+        }
+
+        return opts;
     },
 
     /**
@@ -16,22 +47,23 @@ export const TypingSimulator = {
         const config = { ...this.defaults, ...options };
 
         // Calculate base delay from WPM
-        // 5 chars per word average
-        // CPM = WPM * 5
-        // ms per char = 60000 / CPM
-        const msPerChar = 60000 / (config.wpm * 5);
+        // 5 chars per word average -> CPM = WPM * 5 -> ms per char = 60000 / CPM
+        // We add randomness to WPM per session to simulate energy levels
+        const sessionWpm = config.wpm * (0.9 + Math.random() * 0.2);
+        const msPerChar = 60000 / (sessionWpm * 5);
 
         const isInput = element.tagName === 'INPUT' || element.tagName === 'TEXTAREA';
-        let currentContent = isInput ? element.value : element.textContent;
-        // If we are "replying", usually we start fresh or append? 
-        // For the popup test, we'll clear and type. 
-        // For real use, usually we type into an empty box.
-        // Let's assume we start from what's passed, or clear if handled by caller.
-        // We will just manage the 'text' string relative to the element.
-        // Actually, easiest is to track local buffer and set element content.
 
-        // We'll clear the element for the simulation to be clean if it's the test output
+        // Clear element if not input (for divs) or if we are starting fresh
         if (!isInput) element.innerHTML = '';
+
+        // Initial "Thinking" Delay
+        if (config.initialDelay > 0) {
+            const variance = config.initialDelay * 0.3; // 30% variance
+            const startDelay = config.initialDelay + (Math.random() * variance * 2 - variance);
+            await this.wait(Math.max(200, startDelay));
+        }
+
         let buffer = '';
 
         for (let i = 0; i < text.length; i++) {
@@ -43,8 +75,8 @@ export const TypingSimulator = {
                 buffer += typo;
                 this.updateElement(element, buffer, isInput);
 
-                // Realization pause
-                await this.wait(msPerChar * 2 + Math.random() * 100);
+                // Realization pause (longer than normal keypress)
+                await this.wait(msPerChar * 2 + Math.random() * 200);
 
                 // Backspace
                 buffer = buffer.slice(0, -1);
@@ -52,23 +84,28 @@ export const TypingSimulator = {
                 await this.wait(msPerChar / config.correctionSpeed);
             }
 
-            // 2. Type correct character
+            // 2. Random Thinking Pause (mid-sentence)
+            if (i > 5 && char === ' ' && Math.random() < config.thinkingPauseRate) {
+                await this.wait(Math.random() * 600 + 200);
+            }
+
+            // 3. Type correct character
             buffer += char;
             this.updateElement(element, buffer, isInput);
 
-            // 3. Human Latency
+            // 4. Human Latency Calculation
             let delay = msPerChar;
 
             // Variance (Gaussian-ish)
-            delay += (Math.random() - 0.5) * (msPerChar * 0.5);
+            delay += (Math.random() - 0.5) * (msPerChar * 0.6);
 
             // Punctuation pauses
             if (/[!?.((,:;]/.test(char)) delay += config.punctuationPause;
 
             // Newline pauses (paragraph thinking)
-            if (char === '\n') delay += config.punctuationPause * 2;
+            if (char === '\n') delay += config.punctuationPause * 3;
 
-            await this.wait(Math.max(20, delay)); // Minimum 20ms constraint
+            await this.wait(Math.max(10, delay));
         }
     },
 

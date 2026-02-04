@@ -17,6 +17,12 @@ class PersonalityEngine {
     analyzeMessages(messages) {
         if (!messages || messages.length === 0) return null;
 
+        // Filter for outgoing messages for linguistic analysis
+        const outgoingMessages = messages.filter(m => m.isOutgoing);
+
+        // If we only have incoming messages, we can't analyze personality
+        if (outgoingMessages.length === 0) return null;
+
         let totalLength = 0;
         let emojiCount = 0;
         let exclamationCount = 0;
@@ -29,7 +35,7 @@ class PersonalityEngine {
 
         const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2700}-\u{27BF}]|[\u{1F600}-\u{1F64F}]|[\u{1F680}-\u{1F6FF}]|[\u{2600}-\u{26FF}]/gu;
 
-        messages.forEach(msg => {
+        outgoingMessages.forEach(msg => {
             const text = msg.message || '';
             totalLength += text.length;
 
@@ -56,7 +62,8 @@ class PersonalityEngine {
             });
         });
 
-        const msgCount = messages.length;
+        const msgCount = outgoingMessages.length;
+        const timingStats = this.analyzeTiming(messages);
 
         return {
             usageStats: {
@@ -75,8 +82,56 @@ class PersonalityEngine {
                 slangRate: slangCount / totalWords || 0,
                 formalityScore: this.calculateFormality(formalCount, slangCount, totalWords)
             },
-            emotionalTone: this.estimateTone(messages),
+            emotionalTone: this.estimateTone(outgoingMessages),
+            timing: timingStats,
             lastAnalyzed: Date.now()
+        };
+    }
+
+    /**
+     * Analyze response times and typing speed
+     */
+    analyzeTiming(messages) {
+        let responseTimes = [];
+        let typingIntervals = [];
+
+        // Sort by timestamp just in case
+        const sorted = [...messages].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+
+        for (let i = 1; i < sorted.length; i++) {
+            const prev = sorted[i - 1];
+            const curr = sorted[i];
+
+            // Calculate Response Time: Time from last Incoming -> First Outgoing
+            if (!prev.isOutgoing && curr.isOutgoing) {
+                const diff = curr.timestamp - prev.timestamp;
+                // Filter unreasonable times (e.g. > 1 hour) as they might simply be checking phone later
+                if (diff > 1000 && diff < 60 * 60 * 1000) {
+                    responseTimes.push(diff);
+                }
+            }
+
+            // Calculate "Burst" Speed: Time between consecutive Outgoing messages
+            // This roughly estimates typing speed if they are splitting sentences
+            if (prev.isOutgoing && curr.isOutgoing) {
+                const diff = curr.timestamp - prev.timestamp;
+                if (diff > 500 && diff < 30000) { // between 0.5s and 30s
+                    typingIntervals.push(diff);
+                }
+            }
+        }
+
+        const avgResponseTime = responseTimes.length > 0
+            ? responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length
+            : 15000; // Default 15s
+
+        // Estimate WPM based on burst intervals (very rough)
+        // If we have no burst data, default to 60 WPM
+        let estimatedWPM = 60;
+
+        return {
+            avgResponseTimeMs: Math.round(avgResponseTime),
+            estimatedWPM: estimatedWPM // Placeholder for now, hard to calc accurately without keylogs
         };
     }
 

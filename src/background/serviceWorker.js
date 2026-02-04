@@ -246,16 +246,16 @@ async function handlePersonalityExtraction(platform, conversationId) {
     // Get last 100 messages for balanced analysis
     const messages = await personaSyncDB.getMessages(platform, conversationId, 100);
 
-    // Filter out incoming messages to only analyze the USER'S personality
-    // (Assuming isOutgoing = true means it's the user)
-    const outgoingMessages = messages.filter(m => m.isOutgoing);
+    // Check if we have enough outgoing messages for a valid profile
+    const outgoingCount = messages.filter(m => m.isOutgoing).length;
 
-    if (outgoingMessages.length < 5) {
+    if (outgoingCount < 5) {
       console.log('PersonaSync AI: Not enough outgoing messages for personality extraction');
       return null;
     }
 
-    const profile = personaSyncEngine.analyzeMessages(outgoingMessages);
+    // Pass ALL messages so the engine can calculate response latency and timing
+    const profile = personaSyncEngine.analyzeMessages(messages);
 
     // Store profile locally
     const storageKey = `profile_${platform}_${conversationId}`;
