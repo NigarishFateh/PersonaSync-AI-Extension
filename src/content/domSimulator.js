@@ -110,6 +110,22 @@
         }
 
         /**
+         * Simulates human-like typing into an element
+         */
+        async typeHumanLike(element, text, options = {}) {
+            if (!element) return false;
+
+            if (window.PersonaSyncTypingSimulator) {
+                console.log('PersonaSync AI: Starting human-like typing simulation');
+                await window.PersonaSyncTypingSimulator.type(element, text, options);
+                return true;
+            } else {
+                console.warn('PersonaSync AI: Typing simulator not found, falling back to instant injection');
+                return this.insertText(element, text);
+            }
+        }
+
+        /**
          * Simulates clicking a Send button
          */
         clickSendButton(selector) {

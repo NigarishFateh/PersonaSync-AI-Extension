@@ -56,10 +56,39 @@
 
                 await this.messageObserver.start();
 
+                // Listen for messages from background
+                chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+                    if (message.type === 'SEND_MESSAGE') {
+                        this.handleSendMessage(message.data)
+                            .then(result => sendResponse({ success: true, data: result }))
+                            .catch(error => sendResponse({ success: false, error: error.message }));
+                        return true;
+                    }
+                });
+
                 console.log('PersonaSync AI: Discord integration ready');
             } catch (error) {
                 console.error('PersonaSync AI: Failed to initialize Discord integration', error);
             }
+        }
+
+        async handleSendMessage(data) {
+            const { message, conversationId } = data;
+
+            const inputElement = document.querySelector(SELECTORS.textArea);
+            if (!inputElement) throw new Error('Discord message input not found');
+
+            const profileKey = `profile_discord_${conversationId}`;
+            const profile = await new Promise(resolve => {
+                chrome.storage.local.get([profileKey], res => resolve(res[profileKey]));
+            });
+
+            const typingOptions = window.PersonaSyncTypingSimulator
+                ? window.PersonaSyncTypingSimulator.getSimulationOptionsFromProfile(profile)
+                : {};
+
+            await window.PersonaSyncDOMSimulator.typeHumanLike(inputElement, message, typingOptions);
+            return this.sendMessage();
         }
 
         observeChannelChanges() {

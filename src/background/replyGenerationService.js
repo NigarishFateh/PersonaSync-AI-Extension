@@ -33,9 +33,15 @@ class ReplyGenerationService {
             // Get conversation context
             const contextData = await this.getContextData(platform, conversationId);
 
-            // Build prompt using inline function (avoiding import issues)
+            // Get personality profile
+            const profileKey = `profile_${platform}_${conversationId}`;
+            const profile = await new Promise(resolve => {
+                chrome.storage.local.get([profileKey], res => resolve(res[profileKey]));
+            });
+
+            // Build prompt
             const prompt = this.buildPrompt({
-                personality: "helpful and concise",
+                profile: profile,
                 context: contextData.contextSummary || `Responding to ${sender}`,
                 platformTone: this.getPlatformTone(platform),
                 inputMessage: incomingMessage
@@ -74,25 +80,43 @@ class ReplyGenerationService {
      */
     buildPrompt(params) {
         const {
-            personality = "helpful and concise",
+            profile,
             context = "No previous context",
             platformTone = "casual",
             inputMessage
         } = params;
 
+        let styleInstructions = [];
+        if (profile && profile.linguisticFeatures) {
+            const { avgLength, avgWords } = profile.usageStats || {};
+            const { emojiFrequency, formalityScore, slangRate } = profile.linguisticFeatures;
+
+            if (avgWords < 10) styleInstructions.push("Keep responses very short (under 5 words).");
+            else if (avgWords > 20) styleInstructions.push("Responses can be thorough but concise.");
+
+            if (emojiFrequency > 0.5) styleInstructions.push("Use emojis frequently.");
+            else if (emojiFrequency < 0.1) styleInstructions.push("Avoid using emojis.");
+
+            if (formalityScore > 0.7) styleInstructions.push("Use formal language and proper punctuation.");
+            else if (formalityScore < 0.3) styleInstructions.push("Use casual language, slang, and relaxed punctuation (e.g. lowercase).");
+
+            if (profile.emotionalTone) styleInstructions.push(`Maintain a ${profile.emotionalTone.toLowerCase()} tone.`);
+        }
+
         return `
 System Guidelines:
-1. LENGTH: Keep reply under 2 sentences (max 40 words).
-2. SAFETY: Avoid sensitive topics (politics, religion, hate terms). Reply neutrally if provoked.
-3. NO REPETITION: Do not repeat the user's message.
-4. FORMAT: Do not include quotes, "Here is a reply:", or meta-talk. Just the reply text.
+1. ROLE: You are the user. Reply as if you are them.
+2. LIMITS: Keep reply under 2 sentences (max 40 words).
+3. SAFETY: Avoid sensitive topics (politics, religion, hate terms). Reply neutrally if provoked.
+4. NO REPETITION: Do not repeat the user's message.
+5. FORMAT: Just the reply text. No meta-talk.
+6. STYLE: ${styleInstructions.join(" ")}
 
-Personality: ${personality}
 Context: ${context}
-Tone: ${platformTone}
+Platform: ${platformTone}
 
-Message: "${inputMessage}"
-Reply:`.trim();
+User Message: "${inputMessage}"
+Your Reply:`.trim();
     }
 
     /**

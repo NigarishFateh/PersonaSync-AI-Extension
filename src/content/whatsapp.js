@@ -47,10 +47,47 @@
 
                 await this.messageObserver.start();
 
+                // Listen for messages from background
+                chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+                    if (message.type === 'SEND_MESSAGE') {
+                        this.handleSendMessage(message.data)
+                            .then(result => sendResponse({ success: true, data: result }))
+                            .catch(error => sendResponse({ success: false, error: error.message }));
+                        return true;
+                    }
+                });
+
                 console.log('PersonaSync AI: WhatsApp integration ready');
             } catch (error) {
                 console.error('PersonaSync AI: Failed to initialize WhatsApp integration', error);
             }
+        }
+
+        async handleSendMessage(data) {
+            const { message, conversationId } = data;
+
+            // 1. Ensure we are in the correct chat or switching is out of scope for now
+            // (The background script usually only triggers this for active tabs)
+
+            // 2. Find input
+            const inputElement = document.querySelector(SELECTORS.messageInput);
+            if (!inputElement) throw new Error('WhatsApp message input not found');
+
+            // 3. Get personality profile for typing simulation
+            const profileKey = `profile_whatsapp_${conversationId}`;
+            const profile = await new Promise(resolve => {
+                chrome.storage.local.get([profileKey], res => resolve(res[profileKey]));
+            });
+
+            const typingOptions = window.PersonaSyncTypingSimulator
+                ? window.PersonaSyncTypingSimulator.getSimulationOptionsFromProfile(profile)
+                : {};
+
+            // 4. Type message
+            await window.PersonaSyncDOMSimulator.typeHumanLike(inputElement, message, typingOptions);
+
+            // 5. Send message
+            return this.sendMessage();
         }
 
         observeChatChanges() {

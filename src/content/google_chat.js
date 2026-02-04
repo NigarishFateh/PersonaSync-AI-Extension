@@ -47,10 +47,39 @@
 
                 await this.messageObserver.start();
 
+                // Listen for messages from background
+                chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+                    if (message.type === 'SEND_MESSAGE') {
+                        this.handleSendMessage(message.data)
+                            .then(result => sendResponse({ success: true, data: result }))
+                            .catch(error => sendResponse({ success: false, error: error.message }));
+                        return true;
+                    }
+                });
+
                 console.log('PersonaSync AI: Google Chat integration ready');
             } catch (error) {
                 console.error('PersonaSync AI: Failed to initialize Google Chat integration', error);
             }
+        }
+
+        async handleSendMessage(data) {
+            const { message, conversationId } = data;
+
+            const inputElement = document.querySelector(SELECTORS.textInput);
+            if (!inputElement) throw new Error('Google Chat message input not found');
+
+            const profileKey = `profile_google_chat_${conversationId}`;
+            const profile = await new Promise(resolve => {
+                chrome.storage.local.get([profileKey], res => resolve(res[profileKey]));
+            });
+
+            const typingOptions = window.PersonaSyncTypingSimulator
+                ? window.PersonaSyncTypingSimulator.getSimulationOptionsFromProfile(profile)
+                : {};
+
+            await window.PersonaSyncDOMSimulator.typeHumanLike(inputElement, message, typingOptions);
+            return this.sendMessage();
         }
 
         observeChatChanges() {
@@ -96,9 +125,8 @@
             const sender = senderElement ? senderElement.getAttribute('data-sender-name') : 'Unknown';
 
             // Detect if outgoing: Google Chat often has specific attributes or classes for own messages
-            // Alternatively, check if sender is 'Me' or similar. 
-            // Often, own messages are marked with specific classes.
-            const isOutgoing = messageElement.classList.contains('own-message'); // placeholder heuristic
+            // Check if sender is 'Me' (English) or matches owner
+            const isOutgoing = sender === 'Me' || messageElement.querySelector('[jsname="Yp9DLd"]') !== null;
 
             return {
                 text,

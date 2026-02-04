@@ -17,8 +17,8 @@ class SafePlatformDetector {
 
   async initialize() {
     try {
-      if (window.PersonaSyncPlatformDetector) {
-        this.detector = new window.PersonaSyncPlatformDetector();
+      if (window.PersonaSyncDetector) {
+        this.detector = window.PersonaSyncDetector;
       }
     } catch (e) {
       console.error('Failed to initialize platform detector:', e);
@@ -44,10 +44,10 @@ class SafeMessageObserver {
     this.observer = null;
   }
 
-  async initialize() {
+  async initialize(config = {}) {
     try {
       if (window.PersonaSyncMessageObserver) {
-        this.observer = new window.PersonaSyncMessageObserver();
+        this.observer = new window.PersonaSyncMessageObserver(config);
       }
     } catch (e) {
       console.error('Failed to initialize message observer:', e);
@@ -167,7 +167,7 @@ class ContentScriptErrorBoundary {
   async healthCheck() {
     try {
       const stats = recoveryHandler?.getErrorStats();
-      
+
       if (stats && stats.disabledFeatures.length > 0) {
         console.warn('[PersonaSync] Disabled features:', stats.disabledFeatures);
       }

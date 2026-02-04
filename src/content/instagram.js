@@ -53,10 +53,39 @@
 
                 await this.messageObserver.start();
 
+                // Listen for messages from background
+                chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+                    if (message.type === 'SEND_MESSAGE') {
+                        this.handleSendMessage(message.data)
+                            .then(result => sendResponse({ success: true, data: result }))
+                            .catch(error => sendResponse({ success: false, error: error.message }));
+                        return true;
+                    }
+                });
+
                 console.log('PersonaSync AI: Instagram integration ready');
             } catch (error) {
                 console.error('PersonaSync AI: Failed to initialize Instagram integration', error);
             }
+        }
+
+        async handleSendMessage(data) {
+            const { message, threadId } = data;
+
+            const inputElement = document.querySelector(SELECTORS.textInput);
+            if (!inputElement) throw new Error('Instagram message input not found');
+
+            const profileKey = `profile_instagram_${threadId}`;
+            const profile = await new Promise(resolve => {
+                chrome.storage.local.get([profileKey], res => resolve(res[profileKey]));
+            });
+
+            const typingOptions = window.PersonaSyncTypingSimulator
+                ? window.PersonaSyncTypingSimulator.getSimulationOptionsFromProfile(profile)
+                : {};
+
+            await window.PersonaSyncDOMSimulator.typeHumanLike(inputElement, message, typingOptions);
+            return this.sendMessage();
         }
 
         observeThreadChanges() {
