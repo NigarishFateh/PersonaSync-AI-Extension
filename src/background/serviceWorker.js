@@ -5,12 +5,14 @@ importScripts('personalityEngine.js');
 importScripts('replyGenerationService.js');
 importScripts('privacyManager.js');
 importScripts('riskMitigationService.js');
+importScripts('failureRecoveryHandler.js');
 
 // Initialize services
 // personaSyncEngine is initialized in personalityEngine.js
 const replyGenerator = new ReplyGenerationService();
 const privacyManager = new PrivacyManager();
 const riskMitigation = new RiskMitigationService();
+const recoveryHandler = self.PersonaSyncRecoveryHandler;
 
 // Check on startup if user has consented
 chrome.runtime.onStartup.addListener(() => {
