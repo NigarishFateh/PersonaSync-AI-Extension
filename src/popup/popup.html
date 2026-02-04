@@ -158,6 +158,73 @@
       </div>
     </section>
 
+    <!-- Platform Risk Mitigation -->
+    <section class="settings-section">
+      <h2 class="section-title">⚠️ PLATFORM RISK MITIGATION</h2>
+      <div class="settings-list">
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Max Replies Per Hour</span>
+            <span class="setting-description">Prevent spam detection (20 recommended)</span>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input type="number" id="maxRepliesPerHour" min="1" max="100" value="20" style="width: 80px; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+            <span id="maxRepliesDisplay" style="font-size: 0.9em; color: #666;">20/hour</span>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Random Delay (Min-Max)</span>
+            <span class="setting-description">Add human-like typing delays (2-8 sec)</span>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input type="number" id="randomDelayMin" min="500" max="5000" value="2000" style="width: 70px; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+            <span style="font-size: 0.9em;">-</span>
+            <input type="number" id="randomDelayMax" min="1000" max="15000" value="8000" style="width: 70px; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+            <span style="font-size: 0.9em; color: #666;">ms</span>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Random Non-Reply Chance</span>
+            <span class="setting-description">Occasionally skip replies (10% = act human)</span>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input type="number" id="nonReplyChance" min="0" max="50" step="1" value="10" style="width: 60px; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+            <span style="font-size: 0.9em; color: #666;">%</span>
+          </div>
+        </div>
+
+        <div class="setting-item">
+          <div class="setting-info">
+            <span class="setting-label">Per-Conversation Limit</span>
+            <span class="setting-description">Max replies per conversation per hour</span>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <input type="number" id="perConversationLimit" min="1" max="20" value="5" style="width: 60px; padding: 6px; border: 1px solid #ddd; border-radius: 4px;">
+            <span style="font-size: 0.9em; color: #666;">replies</span>
+          </div>
+        </div>
+
+        <div class="setting-item" style="margin-top: 12px;">
+          <button class="btn btn-secondary" id="viewRiskStatsBtn" style="width: 48%; margin-right: 4%;">
+            <span class="btn-icon">📊</span>
+            Risk Stats
+          </button>
+          <button class="btn btn-secondary" id="resetRiskMetricsBtn" style="width: 48%;">
+            <span class="btn-icon">🔄</span>
+            Reset Metrics
+          </button>
+        </div>
+
+        <div class="setting-item" id="riskStatusBox" style="background: #f0f7ff; border: 1px solid #b3d9ff; border-radius: 6px; padding: 10px; margin-top: 8px; font-size: 0.9em;">
+          <span id="riskStatusText">Loading risk status...</span>
+        </div>
+      </div>
+    </section>
+
     <!-- Actions -->
     <section class="actions-section">
       <button class="btn btn-primary" id="syncNowBtn">

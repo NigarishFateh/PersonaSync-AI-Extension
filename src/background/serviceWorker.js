@@ -4,13 +4,13 @@ importScripts('helpers.js');
 importScripts('personalityEngine.js');
 importScripts('replyGenerationService.js');
 importScripts('privacyManager.js');
-importScripts('privacyDisclosure.js');
+importScripts('riskMitigationService.js');
 
 // Initialize services
 // personaSyncEngine is initialized in personalityEngine.js
 const replyGenerator = new ReplyGenerationService();
 const privacyManager = new PrivacyManager();
-let privacyDisclosure = null;
+const riskMitigation = new RiskMitigationService();
 
 // Check on startup if user has consented
 chrome.runtime.onStartup.addListener(() => {
@@ -197,7 +197,35 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'GENERATE_REPLY':
       (async () => {
         try {
+          // Check rate limits first
+          const { platform, conversationId } = message.data;
+          const rateCheck = await riskMitigation.checkRateLimit(platform, conversationId);
+          
+          if (!rateCheck.allowed) {
+            // Record the skip/block
+            if (rateCheck.type === 'skip') {
+              await riskMitigation.recordSkip(platform, conversationId);
+            }
+            console.log(`PersonaSync AI: Reply blocked - ${rateCheck.reason}`);
+            sendResponse({ 
+              success: false, 
+              error: rateCheck.reason,
+              type: rateCheck.type 
+            });
+            return;
+          }
+
+          // Apply delay for human-like behavior
+          if (rateCheck.delayMs > 0) {
+            await new Promise(resolve => setTimeout(resolve, rateCheck.delayMs));
+          }
+
+          // Generate reply
           const result = await replyGenerator.generateReply(message.data);
+          
+          // Record successful reply
+          await riskMitigation.recordReply(platform, conversationId, result.messageId || null);
+          
           sendResponse({ success: true, data: result });
         } catch (error) {
           console.error('Reply generation error:', error);
@@ -265,6 +293,59 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             dataCollectionEnabled: privacyManager.dataCollectionEnabled
           }
         });
+      })();
+      return true;
+
+    case 'CHECK_RATE_LIMIT':
+      (async () => {
+        const { platform, conversationId } = message.data;
+        const result = await riskMitigation.checkRateLimit(platform, conversationId);
+        sendResponse({ success: true, data: result });
+      })();
+      return true;
+
+    case 'RECORD_REPLY':
+      (async () => {
+        const { platform, conversationId, messageId } = message.data;
+        await riskMitigation.recordReply(platform, conversationId, messageId);
+        sendResponse({ success: true });
+      })();
+      return true;
+
+    case 'RECORD_SKIP':
+      (async () => {
+        const { platform, conversationId } = message.data;
+        await riskMitigation.recordSkip(platform, conversationId);
+        sendResponse({ success: true });
+      })();
+      return true;
+
+    case 'GET_RISK_STATISTICS':
+      (async () => {
+        const stats = await riskMitigation.getStatistics();
+        sendResponse({ success: true, data: stats });
+      })();
+      return true;
+
+    case 'GET_PLATFORM_RISK_METRICS':
+      (async () => {
+        const metrics = await riskMitigation.getPlatformMetrics(message.data.platform);
+        sendResponse({ success: true, data: metrics });
+      })();
+      return true;
+
+    case 'UPDATE_RISK_CONFIG':
+      (async () => {
+        const { key, value } = message.data;
+        await riskMitigation.updateConfig(key, value);
+        sendResponse({ success: true });
+      })();
+      return true;
+
+    case 'RESET_RISK_METRICS':
+      (async () => {
+        await riskMitigation.resetMetrics();
+        sendResponse({ success: true });
       })();
       return true;
 

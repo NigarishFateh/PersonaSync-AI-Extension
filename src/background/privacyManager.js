@@ -128,8 +128,14 @@ class PrivacyManager {
      */
     setupInterceptors() {
         // Monitor all fetch calls to prevent external leakage
-        const originalFetch = window.fetch;
-        window.fetch = async function (...args) {
+        const globalScope = (typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope')
+            ? self
+            : (typeof window !== 'undefined' ? window : globalThis);
+
+        if (!globalScope.fetch) return;
+
+        const originalFetch = globalScope.fetch;
+        globalScope.fetch = async function (...args) {
             const url = args[0] instanceof Request ? args[0].url : args[0];
 
             // Only allow localhost (Ollama) and chrome extension API calls
@@ -248,5 +254,13 @@ class PrivacyManager {
     }
 }
 
-// Export globally
-window.PersonaSyncPrivacyManager = PrivacyManager;
+// Export globally - detect correct global scope for service worker or content script
+(function () {
+    const globalScope = (typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope')
+        ? self
+        : (typeof window !== 'undefined' ? window : globalThis);
+
+    if (globalScope) {
+        globalScope.PersonaSyncPrivacyManager = PrivacyManager;
+    }
+})();

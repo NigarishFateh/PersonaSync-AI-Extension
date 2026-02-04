@@ -73,6 +73,30 @@ document.addEventListener('DOMContentLoaded', async () => {
 				els.toggleDataCollection.checked = res.dataCollectionEnabled !== false;
 			}
 		});
+
+		// Load risk mitigation settings
+		chrome.storage.local.get(['PersonaSyncRiskConfig'], (res) => {
+			const config = res.PersonaSyncRiskConfig || {};
+			if (document.getElementById('maxRepliesPerHour')) {
+				document.getElementById('maxRepliesPerHour').value = config.maxRepliesPerHour || 20;
+			}
+			if (document.getElementById('randomDelayMin')) {
+				document.getElementById('randomDelayMin').value = config.randomDelayMin || 2000;
+			}
+			if (document.getElementById('randomDelayMax')) {
+				document.getElementById('randomDelayMax').value = config.randomDelayMax || 8000;
+			}
+			if (document.getElementById('nonReplyChance')) {
+				document.getElementById('nonReplyChance').value = (config.nonReplyChance || 0.1) * 100;
+			}
+			if (document.getElementById('perConversationLimit')) {
+				document.getElementById('perConversationLimit').value = config.perConversationLimit || 5;
+			}
+		});
+
+		// Update risk status display
+		updateRiskStatus();
+		setInterval(updateRiskStatus, 5000); // Update every 5 seconds
 	}
 
 	function saveSettings() {
@@ -93,6 +117,24 @@ document.addEventListener('DOMContentLoaded', async () => {
 		// Save approval mode separately
 		const approvalMode = els.approvalModeSelect ? els.approvalModeSelect.value : 'auto-send';
 		chrome.storage.sync.set({ uiPrefs: prefs, approvalMode: approvalMode });
+	}
+
+	// Update risk status display
+	function updateRiskStatus() {
+		chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, (response) => {
+			if (response && response.data) {
+				const stats = response.data;
+				const totalReplies = stats.lastHour.totalReplies || 0;
+				const maxLimit = stats.config.maxRepliesPerHour || 20;
+				const percentage = Math.round((totalReplies / maxLimit) * 100);
+				const riskLevel = percentage > 90 ? 'HIGH ⚠️' : percentage > 70 ? 'MEDIUM ⚠️' : 'LOW ✅';
+				
+				const statusEl = document.getElementById('riskStatusText');
+				if (statusEl) {
+					statusEl.textContent = `Risk Level: ${riskLevel} • Replies: ${totalReplies}/${maxLimit} (${percentage}%)`;
+				}
+			}
+		});
 	}
 
 	// AI Initialization
@@ -302,6 +344,92 @@ Generated: ${report.timestamp}
 					URL.revokeObjectURL(url);
 				}
 			});
+		});
+	}
+
+	// Risk Mitigation Controls
+	const riskConfigInputs = ['maxRepliesPerHour', 'randomDelayMin', 'randomDelayMax', 'nonReplyChance', 'perConversationLimit'];
+	
+	riskConfigInputs.forEach(inputId => {
+		const inputEl = document.getElementById(inputId);
+		if (inputEl) {
+			inputEl.addEventListener('change', async () => {
+				let value = inputEl.value;
+				
+				// Convert percentage to decimal for nonReplyChance
+				if (inputId === 'nonReplyChance') {
+					value = parseFloat(value) / 100;
+				} else {
+					value = parseInt(value);
+				}
+
+				await chrome.runtime.sendMessage({
+					type: 'UPDATE_RISK_CONFIG',
+					data: { key: inputId, value }
+				});
+
+				console.log(`PersonaSync AI: Updated ${inputId} to ${value}`);
+				updateRiskStatus();
+			});
+		}
+	});
+
+	// Risk Statistics Button
+	const viewRiskStatsBtn = document.getElementById('viewRiskStatsBtn');
+	if (viewRiskStatsBtn) {
+		viewRiskStatsBtn.addEventListener('click', () => {
+			chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, (response) => {
+				if (response && response.data) {
+					const stats = response.data;
+					const reportText = `
+Platform Risk Mitigation Report
+================================
+
+Generated: ${new Date(stats.timestamp).toLocaleString()}
+
+Configuration:
+  Max Replies/Hour: ${stats.config.maxRepliesPerHour}
+  Random Delay: ${stats.config.randomDelayMin}ms - ${stats.config.randomDelayMax}ms
+  Non-Reply Chance: ${(stats.config.nonReplyChance * 100).toFixed(1)}%
+  Per-Conversation Limit: ${stats.config.perConversationLimit}
+
+Last Hour Activity:
+  Total Replies: ${stats.lastHour.totalReplies}
+  Total Skipped: ${stats.lastHour.totalSkipped}
+
+Per-Platform Breakdown:
+${Object.entries(stats.lastHour.byPlatform).map(([platform, data]) => `
+  ${platform.toUpperCase()}:
+    Replies: ${data.repliesSent}/${stats.config.maxRepliesPerHour}
+    Skipped: ${data.skipped}
+    Risk Level: ${data.riskLevel}
+`).join('')}
+					`.trim();
+
+					const blob = new Blob([reportText], { type: 'text/plain' });
+					const url = URL.createObjectURL(blob);
+					const a = document.createElement('a');
+					a.href = url;
+					a.download = `PersonaSync-Risk-Report-${Date.now()}.txt`;
+					a.click();
+					URL.revokeObjectURL(url);
+				}
+			});
+		});
+	}
+
+	// Reset Risk Metrics Button
+	const resetRiskMetricsBtn = document.getElementById('resetRiskMetricsBtn');
+	if (resetRiskMetricsBtn) {
+		resetRiskMetricsBtn.addEventListener('click', () => {
+			if (confirm('Reset all risk mitigation metrics? This will clear activity history.')) {
+				chrome.runtime.sendMessage({ type: 'RESET_RISK_METRICS' }, (response) => {
+					if (response && response.success) {
+						alert('Risk metrics have been reset.');
+						updateRiskStatus();
+					}
+				});
+			}
 		});
 	}
 

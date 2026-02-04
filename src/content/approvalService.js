@@ -1,6 +1,7 @@
 /**
  * Approval Service
  * Handles the flow of requesting user approval for AI-generated messages
+ * Integrates with RiskMitigationService for human-like behavior
  */
 
 class ApprovalService {
@@ -38,7 +39,7 @@ class ApprovalService {
     /**
      * Request user approval for a suggested message
      * @param {Object} data - { suggestion, conversationId, platform }
-     * @returns {Promise} Resolves with { approved: true, message: string } or { approved: false }
+     * @returns {Promise} Resolves with { approved: true, message: string, delayMs: number } or { approved: false }
      */
     async requestApproval(data) {
         const { suggestion, conversationId, platform } = data;
@@ -46,7 +47,9 @@ class ApprovalService {
         return new Promise((resolve) => {
             // If modal doesn't exist, just auto-approve
             if (!this.modal || this.approvalMode === 'auto-send') {
-                resolve({ approved: true, message: suggestion });
+                // Apply human-like delay even in auto-send mode
+                const delayMs = this.getHumanLikeDelay();
+                resolve({ approved: true, message: suggestion, delayMs });
                 return;
             }
 
@@ -54,13 +57,25 @@ class ApprovalService {
             this.modal.show(
                 suggestion,
                 (approvedMessage) => {
-                    resolve({ approved: true, message: approvedMessage });
+                    const delayMs = this.getHumanLikeDelay();
+                    resolve({ approved: true, message: approvedMessage, delayMs });
                 },
                 () => {
                     resolve({ approved: false });
                 }
             );
         });
+    }
+
+    /**
+     * Get a human-like random delay in milliseconds
+     * Matches behavior from RiskMitigationService
+     * @returns {number} Delay in milliseconds (2000-8000)
+     */
+    getHumanLikeDelay() {
+        const minMs = 2000;
+        const maxMs = 8000;
+        return Math.floor(Math.random() * (maxMs - minMs) + minMs);
     }
 
     /**

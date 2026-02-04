@@ -433,5 +433,7 @@ class PrivacyDisclosure {
     }
 }
 
-// Export globally
-window.PersonaSyncPrivacyDisclosure = PrivacyDisclosure;
+// Export globally - only for content script context (uses document)
+if (typeof window !== 'undefined') {
+  window.PersonaSyncPrivacyDisclosure = PrivacyDisclosure;
+}
