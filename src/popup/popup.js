@@ -35,10 +35,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 		chrome.storage.sync.get(['uiPrefs', 'approvalMode'], (res) => {
 			const prefs = res.uiPrefs || DEFAULTS;
 			const approvalMode = res.approvalMode || DEFAULTS.approvalMode;
-			
-			els.toggleAutoSync.checked = !!prefs.autoSync;
-			els.toggleNotifications.checked = !!prefs.notifications;
-			document.querySelector('.status-text').textContent = prefs.status || DEFAULTS.status;
+
+			if (els.toggleAutoSync) els.toggleAutoSync.checked = !!prefs.autoSync;
+			if (els.toggleNotifications) els.toggleNotifications.checked = !!prefs.notifications;
+			// document.querySelector('.status-text').textContent = prefs.status || DEFAULTS.status; // Removed as new UI uses different status indicator
 
 			// Set approval mode
 			if (els.approvalModeSelect) {
@@ -50,16 +50,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 				els.modelSelect.value = prefs.selectedModel;
 			}
 
-			// Update platform status buttons
-			platformButtons.forEach(btn => {
-				const platform = btn.closest('.platform-card').dataset.platform;
+			// Update platform cards
+			const platformCards = document.querySelectorAll('.platform-card');
+			platformCards.forEach(card => {
+				const platform = card.dataset.platform;
 				const isActive = prefs.platforms && prefs.platforms[platform];
+				const statusText = card.querySelector('.platform-status .status-text');
 				if (isActive) {
-					btn.classList.add('active');
-					btn.textContent = 'Active';
+					card.classList.add('active');
+					if (statusText) statusText.textContent = 'Active';
 				} else {
-					btn.classList.remove('active');
-					btn.textContent = 'Inactive';
+					card.classList.remove('active');
+					if (statusText) statusText.textContent = 'Inactive';
 				}
 			});
 		});
@@ -101,22 +103,45 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	function saveSettings() {
 		const prefs = {
-			autoSync: !!els.toggleAutoSync.checked,
-			notifications: !!els.toggleNotifications.checked,
-			status: document.querySelector('.status-text').textContent,
-			selectedModel: els.modelSelect.value,
+			autoSync: els.toggleAutoSync ? !!els.toggleAutoSync.checked : true,
+			notifications: els.toggleNotifications ? !!els.toggleNotifications.checked : false,
+			status: 'Active',
+			selectedModel: els.modelSelect ? els.modelSelect.value : '',
 			platforms: {}
 		};
 
 		// Save platform states
-		platformButtons.forEach(btn => {
-			const platform = btn.closest('.platform-card').dataset.platform;
-			prefs.platforms[platform] = btn.classList.contains('active');
+		const platformCards = document.querySelectorAll('.platform-card');
+		platformCards.forEach(card => {
+			const platform = card.dataset.platform;
+			prefs.platforms[platform] = card.classList.contains('active');
 		});
 
 		// Save approval mode separately
 		const approvalMode = els.approvalModeSelect ? els.approvalModeSelect.value : 'auto-send';
 		chrome.storage.sync.set({ uiPrefs: prefs, approvalMode: approvalMode });
+	}
+
+	// Tab Switching Logic
+	const tabHome = document.getElementById('tabHome');
+	const tabSettings = document.getElementById('tabSettings');
+	const viewHome = document.getElementById('home-view');
+	const viewSettings = document.getElementById('settings-view');
+
+	if (tabHome && tabSettings && viewHome && viewSettings) {
+		tabHome.addEventListener('click', () => {
+			tabHome.classList.add('active');
+			tabSettings.classList.remove('active');
+			viewHome.classList.add('active');
+			viewSettings.classList.remove('active');
+		});
+
+		tabSettings.addEventListener('click', () => {
+			tabSettings.classList.add('active');
+			tabHome.classList.remove('active');
+			viewSettings.classList.add('active');
+			viewHome.classList.remove('active');
+		});
 	}
 
 	// Update risk status display
@@ -128,7 +153,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				const maxLimit = stats.config.maxRepliesPerHour || 20;
 				const percentage = Math.round((totalReplies / maxLimit) * 100);
 				const riskLevel = percentage > 90 ? 'HIGH ⚠️' : percentage > 70 ? 'MEDIUM ⚠️' : 'LOW ✅';
-				
+
 				const statusEl = document.getElementById('riskStatusText');
 				if (statusEl) {
 					statusEl.textContent = `Risk Level: ${riskLevel} • Replies: ${totalReplies}/${maxLimit} (${percentage}%)`;
@@ -141,8 +166,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 	async function initAI() {
 		const isConnected = await OllamaService.checkConnection();
 		if (isConnected) {
-			els.ollamaStatus.textContent = '✅';
+			els.ollamaStatus.textContent = 'Active'; // Changed text to match UI
 			els.ollamaStatus.title = "Ollama Connected";
+			els.ollamaStatus.style.color = 'var(--accent-success)'; // Green
 
 			// Populate models
 			try {
@@ -171,8 +197,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 				console.error("Error fetching models", e);
 			}
 		} else {
-			els.ollamaStatus.textContent = '❌';
+			els.ollamaStatus.textContent = 'Inactive';
 			els.ollamaStatus.title = "Ollama Not Found (Is it running?)";
+			els.ollamaStatus.style.color = 'var(--accent-danger)'; // Red
 		}
 	}
 
@@ -192,19 +219,35 @@ document.addEventListener('DOMContentLoaded', async () => {
 		els.modelSelect.addEventListener('change', () => saveSettings());
 	}
 
-	// Wire platform status buttons
-	platformButtons.forEach(btn => {
-		btn.addEventListener('click', () => {
-			if (btn.classList.contains('active')) {
-				btn.classList.remove('active');
-				btn.textContent = 'Inactive';
+	// Wire platform cards
+	const platformCards = document.querySelectorAll('.platform-card');
+	platformCards.forEach(card => {
+		card.addEventListener('click', () => {
+			card.classList.toggle('active');
+			const statusText = card.querySelector('.platform-status .status-text');
+			if (card.classList.contains('active')) {
+				if (statusText) statusText.textContent = 'Active';
 			} else {
-				btn.classList.add('active');
-				btn.textContent = 'Active';
+				if (statusText) statusText.textContent = 'Inactive';
 			}
 			saveSettings();
 		});
 	});
+
+	// Wire secondary Sync/Dashboard buttons if they exist
+	const syncNowBtn2 = document.getElementById('syncNowBtn2');
+	if (syncNowBtn2) {
+		syncNowBtn2.addEventListener('click', () => {
+			// Re-use the click handler from the primary button if possible, or just copy login
+			if (els.syncNowBtn) els.syncNowBtn.click();
+		});
+	}
+	const openDashboardBtn2 = document.getElementById('openDashboardBtn2');
+	if (openDashboardBtn2) {
+		openDashboardBtn2.addEventListener('click', () => {
+			if (els.openDashboardBtn) els.openDashboardBtn.click();
+		});
+	}
 
 	// Sync now button behavior
 	els.syncNowBtn.addEventListener('click', async () => {
@@ -333,7 +376,7 @@ External Servers: ${report.externalServersUsed}
 
 Generated: ${report.timestamp}
 					`.trim();
-					
+
 					// Create downloadable report
 					const blob = new Blob([reportText], { type: 'text/plain' });
 					const url = URL.createObjectURL(blob);
@@ -349,13 +392,13 @@ Generated: ${report.timestamp}
 
 	// Risk Mitigation Controls
 	const riskConfigInputs = ['maxRepliesPerHour', 'randomDelayMin', 'randomDelayMax', 'nonReplyChance', 'perConversationLimit'];
-	
+
 	riskConfigInputs.forEach(inputId => {
 		const inputEl = document.getElementById(inputId);
 		if (inputEl) {
 			inputEl.addEventListener('change', async () => {
 				let value = inputEl.value;
-				
+
 				// Convert percentage to decimal for nonReplyChance
 				if (inputId === 'nonReplyChance') {
 					value = parseFloat(value) / 100;
