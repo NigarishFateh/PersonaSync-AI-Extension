@@ -175,18 +175,20 @@
          */
         insertText(text) {
             const textArea = document.querySelector(SELECTORS.textArea);
-            if (textArea) {
-                // Discord uses a contenteditable div
-                textArea.textContent = text;
+            if (textArea && window.PersonaSyncDOMSimulator) {
+                return window.PersonaSyncDOMSimulator.insertText(textArea, text);
+            }
+            return false;
+        }
 
-                // Trigger input event
-                const event = new InputEvent('input', {
-                    bubbles: true,
-                    cancelable: true,
-                });
-                textArea.dispatchEvent(event);
-
-                console.log('PersonaSync AI: Text inserted into Discord input');
+        /**
+         * Triggers the send action (Discord primarily uses Enter)
+         */
+        sendMessage() {
+            const textArea = document.querySelector(SELECTORS.textArea);
+            if (textArea && window.PersonaSyncDOMSimulator) {
+                console.log('PersonaSync AI: Simulating Enter key for Discord');
+                window.PersonaSyncDOMSimulator.simulateEnter(textArea);
                 return true;
             }
             return false;

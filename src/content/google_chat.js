@@ -129,18 +129,20 @@
          */
         insertText(text) {
             const textInput = document.querySelector(SELECTORS.textInput);
-            if (textInput) {
-                // Google Chat uses contenteditable
-                textInput.textContent = text;
+            if (textInput && window.PersonaSyncDOMSimulator) {
+                return window.PersonaSyncDOMSimulator.insertText(textInput, text);
+            }
+            return false;
+        }
 
-                // Trigger input event
-                const event = new InputEvent('input', {
-                    bubbles: true,
-                    cancelable: true,
-                });
-                textInput.dispatchEvent(event);
-
-                console.log('PersonaSync AI: Text inserted into Google Chat input');
+        /**
+         * Triggers the send action (Google Chat uses Enter)
+         */
+        sendMessage() {
+            const textInput = document.querySelector(SELECTORS.textInput);
+            if (textInput && window.PersonaSyncDOMSimulator) {
+                console.log('PersonaSync AI: Simulating Enter key for Google Chat');
+                window.PersonaSyncDOMSimulator.simulateEnter(textInput);
                 return true;
             }
             return false;

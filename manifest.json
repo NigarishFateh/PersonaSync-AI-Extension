@@ -37,6 +37,7 @@
             "js": [
                 "src/content/platformDetector.js",
                 "src/content/observer.js",
+                "src/content/domSimulator.js",
                 "src/content/messageObserver.js",
                 "src/content/whatsapp.js"
             ],
@@ -49,6 +50,7 @@
             "js": [
                 "src/content/platformDetector.js",
                 "src/content/observer.js",
+                "src/content/domSimulator.js",
                 "src/content/messageObserver.js",
                 "src/content/discord.js"
             ],
@@ -61,6 +63,7 @@
             "js": [
                 "src/content/platformDetector.js",
                 "src/content/observer.js",
+                "src/content/domSimulator.js",
                 "src/content/messageObserver.js",
                 "src/content/google_chat.js"
             ],
@@ -73,6 +76,7 @@
             "js": [
                 "src/content/platformDetector.js",
                 "src/content/observer.js",
+                "src/content/domSimulator.js",
                 "src/content/messageObserver.js",
                 "src/content/instagram.js"
             ],

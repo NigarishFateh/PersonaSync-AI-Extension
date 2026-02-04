@@ -185,19 +185,34 @@
          */
         insertText(text) {
             const inputElement = document.querySelector(SELECTORS.messageInput);
-            if (inputElement) {
-                inputElement.textContent = text;
+            if (inputElement && window.PersonaSyncDOMSimulator) {
+                return window.PersonaSyncDOMSimulator.insertText(inputElement, text);
+            }
+            return false;
+        }
 
-                // Trigger input event to notify WhatsApp
-                const event = new InputEvent('input', {
-                    bubbles: true,
-                    cancelable: true,
-                });
-                inputElement.dispatchEvent(event);
+        /**
+         * Triggers the send action
+         */
+        sendMessage() {
+            // Try specific Send button first (natural interaction)
+            const sendButton = document.querySelector('button[aria-label="Send"]') ||
+                document.querySelector('[data-testid="send"]');
 
-                console.log('PersonaSync AI: Text inserted into WhatsApp input');
+            if (sendButton) {
+                console.log('PersonaSync AI: Clicking WhatsApp send button');
+                sendButton.click();
                 return true;
             }
+
+            // Fallback to Enter key on input element
+            const inputElement = document.querySelector(SELECTORS.messageInput);
+            if (inputElement && window.PersonaSyncDOMSimulator) {
+                console.log('PersonaSync AI: Simulating Enter key for WhatsApp');
+                window.PersonaSyncDOMSimulator.simulateEnter(inputElement);
+                return true;
+            }
+
             return false;
         }
     }

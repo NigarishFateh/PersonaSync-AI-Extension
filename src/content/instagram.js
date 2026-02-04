@@ -170,21 +170,32 @@
          */
         insertText(text) {
             const textInput = document.querySelector(SELECTORS.textInput);
-            if (textInput) {
-                // Instagram uses contenteditable
-                textInput.textContent = text;
+            if (textInput && window.PersonaSyncDOMSimulator) {
+                return window.PersonaSyncDOMSimulator.insertText(textInput, text);
+            }
+            return false;
+        }
 
-                // Trigger input event
-                const event = new InputEvent('input', {
-                    bubbles: true,
-                    cancelable: true,
-                });
-                textInput.dispatchEvent(event);
+        /**
+         * Triggers the send action
+         */
+        sendMessage() {
+            // Try finding the Send button (it appears after typing)
+            // Instagram Send buttons often have role="button" and contain "Send" text
+            const buttons = Array.from(document.querySelectorAll('div[role="button"], button'));
+            const sendButton = buttons.find(b => b.textContent.trim() === 'Send');
 
-                // Focus the input
-                textInput.focus();
+            if (sendButton) {
+                console.log('PersonaSync AI: Clicking Instagram send button');
+                sendButton.click();
+                return true;
+            }
 
-                console.log('PersonaSync AI: Text inserted into Instagram input');
+            // Fallback to Enter
+            const textInput = document.querySelector(SELECTORS.textInput);
+            if (textInput && window.PersonaSyncDOMSimulator) {
+                console.log('PersonaSync AI: Simulating Enter key for Instagram');
+                window.PersonaSyncDOMSimulator.simulateEnter(textInput);
                 return true;
             }
             return false;
