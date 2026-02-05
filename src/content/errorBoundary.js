@@ -134,12 +134,6 @@ class ContentScriptErrorBoundary {
         console.warn('[PersonaSync] Platform not detected');
       }
 
-      // Start observing
-      const observing = await this.messageObserver.startObserving();
-      if (!observing) {
-        console.warn('[PersonaSync] Failed to start observing');
-      }
-
       this.initialized = true;
       console.log('[PersonaSync] Content script initialized successfully');
     } catch (e) {
@@ -173,7 +167,11 @@ class ContentScriptErrorBoundary {
       }
 
       if (stats && stats.criticalErrors > 0) {
-        console.warn('[PersonaSync] Critical errors detected:', stats.criticalErrors);
+        const components = Object.entries(stats.byComponent)
+          .filter(([_, count]) => count > 0)
+          .map(([comp, count]) => `${comp}(${count})`)
+          .join(', ');
+        console.warn(`[PersonaSync] Critical errors detected in components: ${components}`);
       }
 
       return stats;

@@ -24,6 +24,7 @@
         constructor() {
             this.currentThread = null;
             this.messageObserverId = null;
+            this.suggestionManager = window.PersonaSyncReplySuggestionManager ? new window.PersonaSyncReplySuggestionManager() : null;
             this.init();
         }
 
@@ -70,6 +71,7 @@
                 console.log('PersonaSync AI: Instagram integration ready');
             } catch (error) {
                 console.error('PersonaSync AI: Failed to initialize Instagram integration', error);
+                window.PersonaSyncRecoveryHandler?.logError('instagramInit', error, false);
             }
         }
 
@@ -113,6 +115,9 @@
             if (this.currentThread !== threadId) {
                 this.currentThread = threadId;
                 console.log(`PersonaSync AI: Switched to Instagram thread: ${threadId}`);
+
+                // Safety check for invalidated context
+                if (!chrome.runtime?.id) return;
 
                 chrome.runtime.sendMessage({
                     type: 'THREAD_CHANGED',
@@ -198,9 +203,8 @@
             });
 
             // Trigger reply suggestion if suggestion manager is available
-            if (window.PersonaSyncReplySuggestionManager) {
-                const suggestionManager = new window.PersonaSyncReplySuggestionManager();
-                suggestionManager.requestSuggestion({
+            if (this.suggestionManager) {
+                this.suggestionManager.requestSuggestion({
                     platform: 'instagram',
                     conversationId: this.currentThread,
                     incomingMessage: data.text,

@@ -24,6 +24,7 @@
         constructor() {
             this.currentChat = null;
             this.messageObserverId = null;
+            this.suggestionManager = window.PersonaSyncReplySuggestionManager ? new window.PersonaSyncReplySuggestionManager() : null;
             this.init();
         }
 
@@ -64,6 +65,7 @@
                 console.log('PersonaSync AI: WhatsApp integration ready');
             } catch (error) {
                 console.error('PersonaSync AI: Failed to initialize WhatsApp integration', error);
+                window.PersonaSyncRecoveryHandler?.logError('whatsappInit', error, false);
             }
         }
 
@@ -143,7 +145,7 @@
                 (messageElement.querySelector('.message-out') !== null || messageElement.querySelector('[aria-label*="You"]') !== null);
 
             // 4. Extract Sender Name
-            let sender = this.currentChat || 'Unknown';
+            let sender = this.currentThread || 'Unknown';
 
             // For groups, the sender name is often in a specific div with a unique color
             const senderNameElement = messageElement.querySelector('[class*="color-"] span[dir="auto"]');
@@ -198,11 +200,10 @@
             });
 
             // Trigger reply suggestion if suggestion manager is available
-            if (window.PersonaSyncReplySuggestionManager) {
-                const suggestionManager = new window.PersonaSyncReplySuggestionManager();
-                suggestionManager.requestSuggestion({
+            if (this.suggestionManager) {
+                this.suggestionManager.requestSuggestion({
                     platform: 'whatsapp',
-                    conversationId: data.sender,
+                    conversationId: data.sender || this.currentChat,
                     incomingMessage: data.text,
                     sender: data.sender
                 });
@@ -217,6 +218,9 @@
                 if (this.currentChat !== contactName) {
                     this.currentChat = contactName;
                     console.log(`PersonaSync AI: Switched to chat with ${contactName}`);
+
+                    // Safety check for invalidated context
+                    if (!chrome.runtime?.id) return;
 
                     // Notify background script of chat change
                     chrome.runtime.sendMessage({

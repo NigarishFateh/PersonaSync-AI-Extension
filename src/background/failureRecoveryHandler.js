@@ -18,7 +18,7 @@ class FailureRecoveryHandler {
     this.maxErrorsBeforeDisable = 5;
     this.logStorageKey = 'PersonaSyncErrorLog';
     this.configStorageKey = 'PersonaSyncRecoveryConfig';
-    
+
     this.initializeErrorHandlers();
     this.loadRecoveryConfig();
   }
@@ -151,13 +151,31 @@ class FailureRecoveryHandler {
     const errorMessage = error instanceof Error ? error.message : String(error);
     const errorStack = error instanceof Error ? error.stack : 'No stack trace';
 
+    // FILTER: If it's a global error, check if it's likely from our extension
+    if (component === 'globalError' || component === 'unhandledRejection') {
+      // Ignore extension context invalidated - it's a normal lifecycle event on reload
+      if (errorMessage.includes('Extension context invalidated')) {
+        return;
+      }
+
+      const isOurError = errorStack.includes('chrome-extension://') ||
+        errorMessage.includes('PersonaSync') ||
+        (error && error.filename && error.filename.includes('chrome-extension://'));
+
+      if (!isOurError) {
+        // Log as debug but don't count as critical error for our health check
+        console.debug(`[PersonaSync Bypass] External error ignored: ${errorMessage}`);
+        return;
+      }
+    }
+
     const logEntry = {
       timestamp,
       component,
       message: errorMessage,
       stack: errorStack,
       critical: isCritical,
-      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'service-worker',
       url: typeof window !== 'undefined' ? window.location.href : 'service-worker'
     };
 
@@ -220,9 +238,9 @@ class FailureRecoveryHandler {
     this.clearErrorLog();
     this.disabledFeatures.clear();
     this.featureErrorCount = {};
-    
-    const globalScope = typeof window !== 'undefined' ? window : 
-                       typeof self !== 'undefined' ? self : globalThis;
+
+    const globalScope = typeof window !== 'undefined' ? window :
+      typeof self !== 'undefined' ? self : globalThis;
     if (globalScope && globalScope.localStorage) {
       globalScope.localStorage.removeItem(this.logStorageKey);
       globalScope.localStorage.removeItem(this.configStorageKey);
@@ -232,12 +250,15 @@ class FailureRecoveryHandler {
   /**
    * Save error log to local storage
    */
-  saveErrorLog() {
+  async saveErrorLog() {
     try {
-      const globalScope = typeof window !== 'undefined' ? window : 
-                         typeof self !== 'undefined' ? self : globalThis;
+      const globalScope = typeof window !== 'undefined' ? window :
+        typeof self !== 'undefined' ? self : globalThis;
+
       if (globalScope && globalScope.localStorage) {
         globalScope.localStorage.setItem(this.logStorageKey, JSON.stringify(this.errorLog));
+      } else {
+        await chrome.storage.local.set({ [this.logStorageKey]: this.errorLog });
       }
     } catch (e) {
       console.error('Failed to save error log:', e);
@@ -247,14 +268,20 @@ class FailureRecoveryHandler {
   /**
    * Load error log from storage
    */
-  loadErrorLog() {
+  async loadErrorLog() {
     try {
-      const globalScope = typeof window !== 'undefined' ? window : 
-                         typeof self !== 'undefined' ? self : globalThis;
+      const globalScope = typeof window !== 'undefined' ? window :
+        typeof self !== 'undefined' ? self : globalThis;
+
       if (globalScope && globalScope.localStorage) {
         const stored = globalScope.localStorage.getItem(this.logStorageKey);
         if (stored) {
           this.errorLog = JSON.parse(stored);
+        }
+      } else {
+        const data = await chrome.storage.local.get([this.logStorageKey]);
+        if (data[this.logStorageKey]) {
+          this.errorLog = data[this.logStorageKey];
         }
       }
     } catch (e) {
@@ -272,8 +299,8 @@ class FailureRecoveryHandler {
         errorCounts: this.featureErrorCount,
         timestamp: new Date().toISOString()
       };
-      const globalScope = typeof window !== 'undefined' ? window : 
-                         typeof self !== 'undefined' ? self : globalThis;
+      const globalScope = typeof window !== 'undefined' ? window :
+        typeof self !== 'undefined' ? self : globalThis;
       if (globalScope && globalScope.localStorage) {
         globalScope.localStorage.setItem(this.configStorageKey, JSON.stringify(config));
       }
@@ -287,8 +314,8 @@ class FailureRecoveryHandler {
    */
   loadRecoveryConfig() {
     try {
-      const globalScope = typeof window !== 'undefined' ? window : 
-                         typeof self !== 'undefined' ? self : globalThis;
+      const globalScope = typeof window !== 'undefined' ? window :
+        typeof self !== 'undefined' ? self : globalThis;
       if (globalScope && globalScope.localStorage) {
         const stored = globalScope.localStorage.getItem(this.configStorageKey);
         if (stored) {
@@ -398,7 +425,7 @@ class DOMErrorBoundary {
    */
   addEventListener(element, event, handler, options = {}) {
     if (!element) return false;
-    
+
     const wrappedHandler = this.handler.wrapSync(
       handler,
       `event-${event}`,
@@ -472,8 +499,8 @@ class DOMErrorBoundary {
 // ============================================================================
 
 // Create global instance
-const globalScope = typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope' 
-  ? self 
+const globalScope = typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope'
+  ? self
   : (typeof window !== 'undefined' ? window : globalThis);
 
 if (globalScope && !globalScope.PersonaSyncRecoveryHandler) {

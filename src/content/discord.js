@@ -31,6 +31,7 @@
         constructor() {
             this.currentChannel = null;
             this.messageObserverId = null;
+            this.suggestionManager = window.PersonaSyncReplySuggestionManager ? new window.PersonaSyncReplySuggestionManager() : null;
             this.init();
         }
 
@@ -38,12 +39,18 @@
             console.log('PersonaSync AI: Initializing Discord integration');
 
             try {
+                // Initial identification
+                this.updateCurrentChannel();
+
                 // Wait for Discord to fully load
                 await window.PersonaSyncObserver.waitForElement(SELECTORS.messageList, 15000);
                 console.log('PersonaSync AI: Discord UI loaded');
 
-                // Monitor channel changes
+                // Monitor channel changes via mutations
                 this.observeChannelChanges();
+
+                // Periodic check for URL changes (important for SPAs like Discord)
+                setInterval(() => this.updateCurrentChannel(), 5000);
 
                 // Initialize Generic Message Observer
                 this.messageObserver = new window.PersonaSyncMessageObserver({
@@ -71,6 +78,7 @@
                 console.log('PersonaSync AI: Discord integration ready');
             } catch (error) {
                 console.error('PersonaSync AI: Failed to initialize Discord integration', error);
+                window.PersonaSyncRecoveryHandler?.logError('discordInit', error, false);
             }
         }
 
@@ -91,6 +99,20 @@
 
             await window.PersonaSyncDOMSimulator.typeHumanLike(inputElement, message, typingOptions);
             return this.sendMessage();
+        }
+
+        extractChannelId() {
+            // Extract channel ID from URL: https://discord.com/channels/GUILD_ID/CHANNEL_ID
+            const pathname = window.location.pathname;
+            const match = pathname.match(/\/channels\/(\d+|@me)\/(\d+)/);
+            if (match) return match[2];
+
+            // Fallback for thread/other views
+            const matchThread = pathname.match(/\/channels\/\d+\/\d+\/(\d+)/);
+            if (matchThread) return matchThread[1];
+
+            // If we're in a specific chat but can't get ID, use the title or a fixed label
+            return 'active_conversation';
         }
 
         observeChannelChanges() {
@@ -183,9 +205,8 @@
             });
 
             // Trigger reply suggestion if suggestion manager is available
-            if (window.PersonaSyncReplySuggestionManager) {
-                const suggestionManager = new window.PersonaSyncReplySuggestionManager();
-                suggestionManager.requestSuggestion({
+            if (this.suggestionManager) {
+                this.suggestionManager.requestSuggestion({
                     platform: 'discord',
                     conversationId: this.currentChannel,
                     incomingMessage: data.text,
@@ -194,22 +215,32 @@
             }
         }
 
-        handleChannelChange(element) {
-            const channelName = element.textContent.trim();
+        updateCurrentChannel() {
+            const channelId = this.extractChannelId();
+            if (channelId && this.currentChannel !== channelId) {
+                this.currentChannel = channelId;
+                console.log(`PersonaSync AI: Active channel detected: ${channelId}`);
 
-            if (this.currentChannel !== channelName) {
-                this.currentChannel = channelName;
-                console.log(`PersonaSync AI: Switched to channel ${channelName}`);
+                // Check if context is still valid
+                if (!chrome.runtime?.id) {
+                    console.warn('PersonaSync AI: Extension context invalidated, stopping channel updates');
+                    return;
+                }
 
                 chrome.runtime.sendMessage({
                     type: 'CHANNEL_CHANGED',
                     data: {
                         platform: 'discord',
-                        channel: channelName,
+                        channel: channelId,
                         timestamp: Date.now()
                     }
                 });
             }
+        }
+
+        handleChannelChange(element) {
+            // Channel name might have changed, but ID is more reliable
+            this.updateCurrentChannel();
         }
 
         /**

@@ -15,6 +15,7 @@ class ApprovalModal {
     init() {
         // Create modal HTML
         const style = document.createElement('style');
+        style.id = 'persona-sync-approval-styles';
         style.textContent = `
             .persona-sync-approval-overlay {
                 position: fixed;
@@ -191,7 +192,31 @@ class ApprovalModal {
                 display: none;
             }
         `;
-        document.head.appendChild(style);
+
+        // Inject styles safely
+        this.injectStyles(style);
+    }
+
+    injectStyles(styleElement) {
+        if (document.head) {
+            document.head.appendChild(styleElement);
+        } else {
+            // If head not ready, try documentElement or wait for head
+            const target = document.documentElement || document.head;
+            if (target) {
+                target.appendChild(styleElement);
+            } else {
+                // Last resort: wait for any element to append to
+                const observer = new MutationObserver(() => {
+                    const head = document.head || document.documentElement;
+                    if (head) {
+                        head.appendChild(styleElement);
+                        observer.disconnect();
+                    }
+                });
+                observer.observe(document, { childList: true, subtree: true });
+            }
+        }
     }
 
     show(suggestion, onApprove, onReject) {
@@ -319,7 +344,24 @@ class ApprovalModal {
             }
         });
 
-        document.body.appendChild(overlay);
+        // Dispatch safely
+        const appendToBody = () => {
+            if (document.body) {
+                document.body.appendChild(overlay);
+                return true;
+            }
+            return false;
+        };
+
+        if (!appendToBody()) {
+            const observer = new MutationObserver(() => {
+                if (appendToBody()) {
+                    observer.disconnect();
+                }
+            });
+            observer.observe(document.documentElement || document, { childList: true, subtree: true });
+        }
+
         this.modal = overlay;
         this.isOpen = true;
     }

@@ -205,35 +205,33 @@ User Message: "${inputMessage}"
     /**
      * Handle approved message (ready to send)
      */
-    async handleApprovedMessage(data) {
-        const { platform, conversationId, message, sender } = data;
+    async handleApprovedMessage(data, tabId) {
+        const { platform, conversationId, message } = data;
 
         return new Promise((resolve) => {
-            // Send back to content script to insert message
-            chrome.tabs.query({ url: this.getPlatformUrl(platform) }, (tabs) => {
-                if (tabs.length > 0) {
-                    chrome.tabs.sendMessage(
-                        tabs[0].id,
-                        {
-                            type: 'SEND_MESSAGE',
-                            data: {
-                                platform,
-                                conversationId,
-                                message
-                            }
-                        },
-                        (response) => {
-                            if (response && response.success) {
-                                resolve({ success: true });
-                            } else {
-                                resolve({ success: false, error: 'Failed to send message' });
-                            }
+            // Send back to the specific tab that requested it
+            if (tabId) {
+                chrome.tabs.sendMessage(
+                    tabId,
+                    {
+                        type: 'SEND_MESSAGE',
+                        data: {
+                            platform,
+                            conversationId,
+                            message
                         }
-                    );
-                } else {
-                    resolve({ success: false, error: 'Platform tab not found' });
-                }
-            });
+                    },
+                    (response) => {
+                        if (response && response.success) {
+                            resolve({ success: true });
+                        } else {
+                            resolve({ success: false, error: 'Failed to send message' });
+                        }
+                    }
+                );
+            } else {
+                resolve({ success: false, error: 'No tab ID provided' });
+            }
         });
     }
 

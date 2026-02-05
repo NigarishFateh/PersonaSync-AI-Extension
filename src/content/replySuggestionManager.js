@@ -53,6 +53,12 @@ class ReplySuggestionManager {
         chrome.storage.sync.get(['uiPrefs'], (prefs) => {
             const selectedModel = (prefs.uiPrefs && prefs.uiPrefs.selectedModel) || 'phi3';
 
+            // Safety check for invalidated context
+            if (!chrome.runtime?.id) {
+                this.hideThinkingIndicator();
+                return;
+            }
+
             chrome.runtime.sendMessage(
                 {
                     type: 'GENERATE_REPLY',
@@ -114,7 +120,30 @@ class ReplySuggestionManager {
                 @keyframes blink { 0% { opacity: 0.3; } 50% { opacity: 1; } 100% { opacity: 0.3; } }
             </style>
         `;
-        document.body.appendChild(indicator);
+        this.safeAppend(indicator, 'body');
+    }
+
+    /**
+     * Safely append an element to head or body
+     */
+    safeAppend(element, targetName = 'body') {
+        const checkAndAppend = () => {
+            const target = targetName === 'head' ? document.head : document.body;
+            if (target) {
+                target.appendChild(element);
+                return true;
+            }
+            return false;
+        };
+
+        if (!checkAndAppend()) {
+            const observer = new MutationObserver(() => {
+                if (checkAndAppend()) {
+                    observer.disconnect();
+                }
+            });
+            observer.observe(document.documentElement || document, { childList: true, subtree: true });
+        }
     }
 
     hideThinkingIndicator() {
@@ -263,8 +292,8 @@ class ReplySuggestionManager {
                 }
             }
         `;
-        document.head.appendChild(style);
-        document.body.appendChild(notification);
+        this.safeAppend(style, 'head');
+        this.safeAppend(notification, 'body');
 
         setTimeout(() => {
             notification.style.animation = 'slideIn 0.3s ease-out reverse';

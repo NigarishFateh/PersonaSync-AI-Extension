@@ -247,6 +247,25 @@ class ChatDatabase {
             request.onerror = () => reject(request.error);
         });
     }
+
+    /**
+     * Clear all data from the database
+     */
+    async clearAllData() {
+        if (!this.db) await this.init();
+
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([STORE_NAME, PROFILE_STORE], 'readwrite');
+            const messagesStore = transaction.objectStore(STORE_NAME);
+            const profilesStore = transaction.objectStore(PROFILE_STORE);
+
+            messagesStore.clear();
+            profilesStore.clear();
+
+            transaction.oncomplete = () => resolve(true);
+            transaction.onerror = (event) => reject(event.target.error);
+        });
+    }
 }
 
 // Global instance

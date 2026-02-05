@@ -16,7 +16,11 @@
         messageItem: '[data-topic-id]',
         messageContent: '[jsname="bgckF"]',
         textInput: '[aria-label*="message" i]',
-        chatTitle: '[data-member-id]',
+        chatTitle: [
+            '[data-member-id]',
+            'div[role="main"] header h1',
+            'div[role="main"] header [data-name]'
+        ],
         senderName: '[data-sender-name]'
     };
 
@@ -24,6 +28,7 @@
         constructor() {
             this.currentChat = null;
             this.messageObserverId = null;
+            this.suggestionManager = window.PersonaSyncReplySuggestionManager ? new window.PersonaSyncReplySuggestionManager() : null;
             this.init();
         }
 
@@ -31,12 +36,18 @@
             console.log('PersonaSync AI: Initializing Google Chat integration');
 
             try {
+                // Initial identification
+                this.updateCurrentChat();
+
                 // Wait for Google Chat to fully load
                 await window.PersonaSyncObserver.waitForElement(SELECTORS.messageList, 15000);
                 console.log('PersonaSync AI: Google Chat UI loaded');
 
                 // Monitor chat changes
                 this.observeChatChanges();
+
+                // Periodic check for URL changes (important for SPAs)
+                setInterval(() => this.updateCurrentChat(), 5000);
 
                 // Initialize Generic Message Observer
                 this.messageObserver = new window.PersonaSyncMessageObserver({
@@ -64,15 +75,18 @@
                 console.log('PersonaSync AI: Google Chat integration ready');
             } catch (error) {
                 console.error('PersonaSync AI: Failed to initialize Google Chat integration', error);
+                window.PersonaSyncRecoveryHandler?.logError('googleChatInit', error, false);
             }
         }
 
         async handleSendMessage(data) {
             const { message, conversationId } = data;
 
+            // 1. Find input
             const inputElement = document.querySelector(SELECTORS.textInput);
             if (!inputElement) throw new Error('Google Chat message input not found');
 
+            // 2. Get personality profile for typing simulation
             const profileKey = `profile_google_chat_${conversationId}`;
             const profile = await new Promise(resolve => {
                 chrome.storage.local.get([profileKey], res => resolve(res[profileKey]));
@@ -82,29 +96,57 @@
                 ? window.PersonaSyncTypingSimulator.getSimulationOptionsFromProfile(profile)
                 : {};
 
+            // 3. Type message
             await window.PersonaSyncDOMSimulator.typeHumanLike(inputElement, message, typingOptions);
+
+            // 4. Send message
             return this.sendMessage();
         }
 
-        observeChatChanges() {
-            // Watch for chat title changes
-            const titleObserver = setInterval(() => {
-                const titleElement = document.querySelector(SELECTORS.chatTitle);
-                if (titleElement) {
-                    const chatName = titleElement.textContent.trim();
-                    if (this.currentChat !== chatName) {
-                        this.handleChatChange(chatName);
-                    }
-                }
-            }, 1000);
+        extractChatId() {
+            // Priority 1: URL (most stable in Google Chat)
+            const url = window.location.href;
+            const dmMatch = url.match(/\/dm\/([^/?#]+)/);
+            const roomMatch = url.match(/\/room\/([^/?#]+)/);
+            const spaceMatch = url.match(/\/space\/([^/?#]+)/);
 
-            // Store interval ID for cleanup
-            this.titleObserver = titleObserver;
+            if (dmMatch) return `dm_${dmMatch[1]}`;
+            if (roomMatch) return `room_${roomMatch[1]}`;
+            if (spaceMatch) return `space_${spaceMatch[1]}`;
+
+            // Priority 2: DOM
+            for (const selector of (Array.isArray(SELECTORS.chatTitle) ? SELECTORS.chatTitle : [SELECTORS.chatTitle])) {
+                const element = document.querySelector(selector);
+                if (element && element.textContent.trim()) {
+                    return element.textContent.trim();
+                }
+            }
+
+            return null;
+        }
+
+        updateCurrentChat() {
+            const chatId = this.extractChatId();
+            if (chatId && this.currentChat !== chatId) {
+                this.handleChatChange(chatId);
+            }
+        }
+
+        observeChatChanges() {
+            // Watch for chat title changes or layout shifts
+            window.PersonaSyncObserver.observe(
+                SELECTORS.chatTitle,
+                () => this.updateCurrentChat(),
+                { childList: true, subtree: true, characterData: true }
+            );
         }
 
         handleChatChange(chatName) {
             this.currentChat = chatName;
             console.log(`PersonaSync AI: Switched to Google Chat conversation: ${chatName}`);
+
+            // Safety check for invalidated context
+            if (!chrome.runtime?.id) return;
 
             chrome.runtime.sendMessage({
                 type: 'CHAT_CHANGED',
@@ -157,9 +199,8 @@
             });
 
             // Trigger reply suggestion if suggestion manager is available
-            if (window.PersonaSyncReplySuggestionManager) {
-                const suggestionManager = new window.PersonaSyncReplySuggestionManager();
-                suggestionManager.requestSuggestion({
+            if (this.suggestionManager) {
+                this.suggestionManager.requestSuggestion({
                     platform: 'google_chat',
                     conversationId: this.currentChat,
                     incomingMessage: data.text,

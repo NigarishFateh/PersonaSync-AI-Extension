@@ -170,17 +170,34 @@
          */
         observeAdditions(selector, callback, target = document.body) {
             const observerId = `additions_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+            const effectiveTarget = target || document.body || document.documentElement;
 
+            // 1. Check existing nodes
+            try {
+                const selectorStr = Array.isArray(selector) ? selector.join(',') : selector;
+                const existing = effectiveTarget.querySelectorAll(selectorStr);
+                existing.forEach(node => callback(node));
+            } catch (err) {
+                // Selector might be invalid for this target
+            }
+
+            // 2. Setup observer for new nodes
             const observer = new MutationObserver((mutations) => {
                 mutations.forEach(mutation => {
                     mutation.addedNodes.forEach(node => {
                         if (node.nodeType === Node.ELEMENT_NODE) {
                             try {
-                                if (node.matches(selector)) {
+                                const isMatch = Array.isArray(selector)
+                                    ? selector.some(s => node.matches(s))
+                                    : node.matches(selector);
+
+                                if (isMatch) {
                                     callback(node);
                                 }
+
                                 // Check children
-                                const matches = node.querySelectorAll(selector);
+                                const selectorStr = Array.isArray(selector) ? selector.join(',') : selector;
+                                const matches = node.querySelectorAll(selectorStr);
                                 matches.forEach(match => callback(match));
                             } catch (err) {
                                 // node.matches might fail on some elements
@@ -190,7 +207,6 @@
                 });
             });
 
-            const effectiveTarget = target || document.body || document.documentElement;
             observer.observe(effectiveTarget, {
                 childList: true,
                 subtree: true

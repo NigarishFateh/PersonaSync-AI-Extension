@@ -26,7 +26,7 @@ class PrivacyManager {
             chrome.storage.local.get(
                 ['privacyConsent', 'privacyEnabled', 'dataCollectionEnabled'],
                 (data) => {
-                    this.consentGiven = data.privacyConsent || false;
+                    this.consentGiven = data.privacyConsent !== false; // Default true
                     this.isEnabled = data.privacyEnabled !== false; // Default true
                     this.dataCollectionEnabled = data.dataCollectionEnabled !== false; // Default true
                     resolve();

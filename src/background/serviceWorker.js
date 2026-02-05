@@ -239,7 +239,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'APPROVE_MESSAGE':
       (async () => {
         try {
-          const result = await replyGenerator.handleApprovedMessage(message.data);
+          const result = await replyGenerator.handleApprovedMessage(message.data, sender.tab?.id);
           sendResponse({ success: true, data: result });
         } catch (error) {
           console.error('Message approval error:', error);
@@ -275,12 +275,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case 'CLEAR_ALL_DATA':
       (async () => {
-        if (!privacyManager.isEnabled) {
-          sendResponse({ success: false, error: 'Extension is disabled' });
-          return;
+        try {
+          await privacyManager.clearAllData();
+          await personaSyncDB.clearAllData();
+          recoveryHandler?.resetRecovery();
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
         }
-        await privacyManager.clearAllData();
-        sendResponse({ success: true });
       })();
       return true;
 
@@ -363,13 +365,13 @@ async function handleMessageDetected(data) {
   // Check privacy and consent
   const operational = await privacyManager.isOperational();
   if (!operational) {
-    console.log('PersonaSync AI: Extension disabled or consent not given - not processing message');
+    console.warn(`PersonaSync AI: Message detection SKIPPED. operational=${operational}. Check Privacy Shield/Consent.`);
     return;
   }
 
   // Check if data collection is allowed
   if (!privacyManager.dataCollectionEnabled) {
-    console.log('PersonaSync AI: Data collection disabled - not processing message');
+    console.warn('PersonaSync AI: Message detection SKIPPED. Data collection is disabled in settings.');
     return;
   }
 
@@ -442,7 +444,7 @@ async function handlePersonalityExtraction(platform, conversationId) {
     }
 
     // Pass ALL messages so the engine can calculate response latency and timing
-    const profile = personaSyncEngine.analyzeMessages(messages);
+    const profile = self.personaSyncEngine?.analyzeMessages(messages);
 
     if (profile) {
       // Store profile locally (for quick access)
