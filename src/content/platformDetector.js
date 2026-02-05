@@ -23,7 +23,7 @@
             return PLATFORMS.WHATSAPP;
         } else if (hostname.includes('discord.com')) {
             return PLATFORMS.DISCORD;
-        } else if (hostname.includes('chat.google.com')) {
+        } else if (hostname.includes('chat.google.com') || (hostname.includes('mail.google.com') && window.location.hash.includes('chat'))) {
             return PLATFORMS.GOOGLE_CHAT;
         } else if (hostname.includes('instagram.com')) {
             // Instagram is only relevant in the direct messages section

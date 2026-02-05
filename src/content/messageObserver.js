@@ -34,25 +34,23 @@
             console.log(`PersonaSync AI: Starting generic message observer for ${this.config.platform}`);
 
             try {
-                // 1. Watch message container nodes (Wait for the list to appear)
-                let target = document.body || document.documentElement;
-                if (this.config.selectors.messageList) {
-                    try {
-                        target = await window.PersonaSyncObserver.waitForElement(this.config.selectors.messageList);
-                    } catch (e) {
-                        console.warn(`PersonaSync AI: Could not find specific message list for ${this.config.platform}, falling back to body`);
-                    }
-                }
+                // 1. Observe the body for maximum resilience in SPAs (where containers are replaced)
+                const target = document.body || document.documentElement;
 
                 // 2. Initialize MutationObserver (via global PersonaSyncObserver)
+                // We observe the body but use selectors to identify message items
                 this.observerId = window.PersonaSyncObserver.observeAdditions(
                     this.config.selectors.messageItem,
-                    (node) => this.handleNewNode(node),
+                    (node) => {
+                        // Extra safety check: ensure node is still in document
+                        if (!node.isConnected) return;
+                        this.handleNewNode(node);
+                    },
                     target
                 );
 
                 this.isRunning = true;
-                console.log(`PersonaSync AI: Message observer for ${this.config.platform} is active`);
+                console.log(`PersonaSync AI: Message observer for ${this.config.platform} is active (Global Body Observer)`);
                 return true;
             } catch (error) {
                 console.error(`PersonaSync AI: Failed to start message observer for ${this.config.platform}`, error);
@@ -69,16 +67,22 @@
 
             // No duplicate detections
             if (this.processedNodes.has(node)) return;
-            this.processedNodes.add(node);
 
             // Extract data
             const messageData = this.config.parser(node);
 
-            if (!messageData) return;
+            if (!messageData) {
+                // Not a valid message according to parser
+                return;
+            }
+
+            // Successfully parsed a node
+            this.processedNodes.add(node);
+            console.log(`PersonaSync AI: [${this.config.platform}] Potential message detected from ${messageData.sender || 'Unknown'}`);
 
             // 3. Filter messages not sent by the user (Self messages ignored)
             if (messageData.isOutgoing) {
-                // console.log('PersonaSync AI: Ignoring outgoing message');
+                console.log('PersonaSync AI: Ignoring outgoing message');
                 return;
             }
 
@@ -86,6 +90,7 @@
             const { text, sender, timestamp } = messageData;
 
             if (text) {
+                console.log(`PersonaSync AI: [${this.config.platform}] Dispatching incoming message: "${text.substring(0, 30)}..."`);
                 this.config.onMessage({
                     platform: this.config.platform,
                     text: text.trim(),

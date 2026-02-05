@@ -142,34 +142,36 @@ User Message: "${inputMessage}"
      * Get context data for personality and conversation
      */
     async getContextData(platform, conversationId) {
-        return new Promise((resolve) => {
-            chrome.runtime.sendMessage(
-                {
-                    type: 'GET_CONTEXT',
-                    platform,
-                    conversationId,
-                    limit: 50,
-                    includeEmotions: true
-                },
-                (response) => {
-                    if (response && response.success) {
-                        const { messages, tone } = response.data;
-                        const contextSummary = this.summarizeContext(messages, tone);
-                        resolve({
-                            messages,
-                            tone,
-                            contextSummary
-                        });
-                    } else {
-                        resolve({
-                            messages: [],
-                            tone: null,
-                            contextSummary: 'No previous context'
-                        });
-                    }
-                }
-            );
-        });
+        try {
+            // Fetch directly from DB instead of using sendMessage (recursive calls fail in MV3 background)
+            const raw = await personaSyncDB.getMessages(platform, conversationId, 50);
+
+            // Deduplicate repeated phrases
+            let messages = ConversationHelpers.dedupeMessages(raw);
+
+            // Attach emotional context per message
+            messages = messages.map(m => ({
+                ...m,
+                __emotion: ConversationHelpers.analyzeEmotion(m.message || '')
+            }));
+
+            // Aggregate emotional tone
+            const tone = ConversationHelpers.aggregateEmotion(messages);
+            const contextSummary = this.summarizeContext(messages, tone);
+
+            return {
+                messages,
+                tone,
+                contextSummary
+            };
+        } catch (error) {
+            console.error('Error fetching context:', error);
+            return {
+                messages: [],
+                tone: null,
+                contextSummary: 'No previous context'
+            };
+        }
     }
 
     /**

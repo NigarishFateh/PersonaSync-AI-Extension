@@ -15,7 +15,11 @@
             '[class*="scrollerInner-"]',
             '[role="list"][class*="scrollerBase-"]'
         ],
-        messageItem: '[class*="message-"]',
+        messageItem: [
+            '[class*="message-"]',
+            '[id^="chat-messages-"]',
+            '[role="listitem"]'
+        ],
         messageContent: '[class*="messageContent"]',
         textArea: '[class*="textArea"]',
         channelName: [
@@ -102,17 +106,19 @@
         }
 
         extractChannelId() {
-            // Extract channel ID from URL: https://discord.com/channels/GUILD_ID/CHANNEL_ID
-            const pathname = window.location.pathname;
-            const match = pathname.match(/\/channels\/(\d+|@me)\/(\d+)/);
+            // Priority 1: URL match (Server or DM)
+            // https://discord.com/channels/GUILD_ID/CHANNEL_ID
+            // https://discord.com/channels/@me/CHANNEL_ID
+            const href = window.location.href;
+            const match = href.match(/\/channels\/([\d@me]+)\/(\d+)/);
             if (match) return match[2];
 
-            // Fallback for thread/other views
-            const matchThread = pathname.match(/\/channels\/\d+\/\d+\/(\d+)/);
-            if (matchThread) return matchThread[1];
+            // Priority 2: Thread match
+            const threadMatch = href.match(/\/channels\/[\d@me]+\/\d+\/(\d+)/);
+            if (threadMatch) return threadMatch[1];
 
-            // If we're in a specific chat but can't get ID, use the title or a fixed label
-            return 'active_conversation';
+            // Priority 3: Try to find from aria-label or other DOM hints if URL fails
+            return this.currentChannel || 'active_conversation';
         }
 
         observeChannelChanges() {

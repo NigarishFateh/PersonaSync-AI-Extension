@@ -13,7 +13,11 @@
             '[role="log"]',
             '[role="list"]'
         ],
-        messageItem: '[data-topic-id]',
+        messageItem: [
+            '[data-topic-id]',
+            '[role="row"]',
+            '[data-id*="msg-"]'
+        ],
         messageContent: '[jsname="bgckF"]',
         textInput: '[aria-label*="message" i]',
         chatTitle: [
@@ -110,15 +114,23 @@
             const roomMatch = url.match(/\/room\/([^/?#]+)/);
             const spaceMatch = url.match(/\/space\/([^/?#]+)/);
 
-            if (dmMatch) return `dm_${dmMatch[1]}`;
-            if (roomMatch) return `room_${roomMatch[1]}`;
-            if (spaceMatch) return `space_${spaceMatch[1]}`;
+            let id = null;
+            if (dmMatch) id = `dm_${dmMatch[1]}`;
+            else if (roomMatch) id = `room_${roomMatch[1]}`;
+            else if (spaceMatch) id = `space_${spaceMatch[1]}`;
+
+            if (id) {
+                console.log(`PersonaSync AI: Extracted Google Chat ID from URL: ${id}`);
+                return id;
+            }
 
             // Priority 2: DOM
             for (const selector of (Array.isArray(SELECTORS.chatTitle) ? SELECTORS.chatTitle : [SELECTORS.chatTitle])) {
                 const element = document.querySelector(selector);
                 if (element && element.textContent.trim()) {
-                    return element.textContent.trim();
+                    id = element.textContent.trim();
+                    console.log(`PersonaSync AI: Extracted Google Chat ID from DOM (${selector}): ${id}`);
+                    return id;
                 }
             }
 
@@ -129,6 +141,8 @@
             const chatId = this.extractChatId();
             if (chatId && this.currentChat !== chatId) {
                 this.handleChatChange(chatId);
+            } else if (!chatId) {
+                console.warn('PersonaSync AI: Could not identify current Google Chat conversation');
             }
         }
 
