@@ -72,11 +72,14 @@ class ReplySuggestionManager {
 
                     if (response && response.success) {
                         const replyData = response.data;
-                        if (replyData.success) {
+                        if (replyData && replyData.success) {
+                            console.log('PersonaSync AI: Reply generated successfully, showing suggestion.');
                             this.showSuggestion(replyData);
                         } else {
-                            console.error('Reply generation failed:', replyData.error);
+                            console.error('PersonaSync AI: Reply generation failed in background:', replyData?.error || 'Unknown error');
                         }
+                    } else {
+                        console.error('PersonaSync AI: Service worker failed to respond or returned error:', response?.error || 'Unknown error');
                     }
                 }
             );
@@ -149,11 +152,52 @@ class ReplySuggestionManager {
     hideThinkingIndicator() {
         const indicator = document.getElementById('persona-sync-thinking');
         if (indicator) {
-            indicator.style.opacity = '0';
-            indicator.style.transform = 'translateY(10px)';
-            indicator.style.transition = 'all 0.3s ease';
-            setTimeout(() => indicator.remove(), 300);
+            indicator.innerHTML = `
+                <span style="font-size: 16px;">✅</span>
+                <span>Persona Synced!</span>
+            `;
+            const dots = indicator.querySelector('.persona-dots');
+            if (dots) dots.remove();
+
+            setTimeout(() => {
+                indicator.style.opacity = '0';
+                indicator.style.transform = 'translateY(10px)';
+                indicator.style.transition = 'all 0.3s ease';
+                setTimeout(() => indicator.remove(), 300);
+            }, 2000);
         }
+    }
+
+    showErrorIndicator(message) {
+        this.hideThinkingIndicator();
+        const error = document.createElement('div');
+        error.id = 'persona-sync-error';
+        error.style.cssText = `
+            position: fixed;
+            bottom: 80px;
+            right: 20px;
+            background: #d93025;
+            color: white;
+            padding: 10px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            animation: fadeIn 0.3s ease;
+        `;
+        error.innerHTML = `
+            <span style="font-size: 16px;">⚠️</span>
+            <span>${message}</span>
+        `;
+        this.safeAppend(error, 'body');
+        setTimeout(() => {
+            error.style.opacity = '0';
+            setTimeout(() => error.remove(), 300);
+        }, 5000);
     }
 
     /**
@@ -161,42 +205,54 @@ class ReplySuggestionManager {
      * @param {Object} data - { suggestion, platform, conversationId, sender }
      */
     async showSuggestion(data) {
-        const { suggestion, platform, conversationId, sender, requiresApproval } = data;
+        const { suggestion, platform, conversationId, sender } = data;
+        console.log(`PersonaSync AI: Processing suggestion for ${platform}: "${suggestion.substring(0, 30)}..."`);
 
-        // Reload approval mode in case it changed
-        chrome.storage.sync.get(['approvalMode'], (storageData) => {
-            this.approvalMode = storageData.approvalMode || 'auto-send';
-        });
+        // Get approval mode - wait simple way to avoid callback hell if not needed
+        const storage = await new Promise(resolve => chrome.storage.sync.get(['approvalMode'], resolve));
+        this.approvalMode = storage.approvalMode || 'auto-send';
+
+        console.log(`PersonaSync AI: Current approval mode is "${this.approvalMode}"`);
 
         // If manual approval is required, show modal
-        if (this.approvalMode === 'manual' && this.approvalService && this.approvalService.modal) {
-            return new Promise((resolve) => {
-                this.approvalService.modal.show(
-                    suggestion,
-                    (approvedMessage) => {
-                        this.sendApprovedMessage({
-                            platform,
-                            conversationId,
-                            message: approvedMessage,
-                            sender
-                        });
-                        resolve({ approved: true, message: approvedMessage });
-                    },
-                    () => {
-                        resolve({ approved: false });
-                    }
-                );
-            });
+        if (this.approvalMode === 'manual') {
+            if (this.approvalService && this.approvalService.modal) {
+                console.log('PersonaSync AI: Showing manual approval modal');
+                return new Promise((resolve) => {
+                    this.approvalService.modal.show(
+                        suggestion,
+                        (approvedMessage) => {
+                            console.log('PersonaSync AI: User approved message');
+                            this.sendApprovedMessage({
+                                platform,
+                                conversationId,
+                                message: approvedMessage,
+                                sender
+                            });
+                            resolve({ approved: true, message: approvedMessage });
+                        },
+                        () => {
+                            console.log('PersonaSync AI: User rejected message');
+                            resolve({ approved: false });
+                        }
+                    );
+                });
+            } else {
+                console.warn('PersonaSync AI: Manual mode enabled but approval service not ready. Falling back to preview.');
+                this.approvalMode = 'auto-send-with-preview';
+            }
         }
+
         // If auto-send with preview, insert into input with highlight
-        else if (this.approvalMode === 'auto-send-with-preview') {
+        if (this.approvalMode === 'auto-send-with-preview') {
+            console.log('PersonaSync AI: Inserting suggestion into input (preview mode)');
             this.insertSuggestionIntoInput(suggestion);
-            // Show a brief notification
             this.showPreviewNotification(suggestion);
             return { approved: true, message: suggestion };
         }
         // Auto-send mode
         else {
+            console.log('PersonaSync AI: Auto-sending message');
             this.sendApprovedMessage({
                 platform,
                 conversationId,
@@ -244,6 +300,7 @@ class ReplySuggestionManager {
      * Send the approved message to background
      */
     sendApprovedMessage(data) {
+        console.log('PersonaSync AI: Sending approval to background...');
         chrome.runtime.sendMessage(
             {
                 type: 'APPROVE_MESSAGE',
@@ -252,11 +309,37 @@ class ReplySuggestionManager {
             (response) => {
                 if (response && response.success) {
                     console.log('PersonaSync AI: Message sent successfully');
+                    // Show a small success toast
+                    this.showBriefToast('✓ Message sent');
                 } else {
                     console.error('PersonaSync AI: Failed to send message', response?.error);
+                    this.showErrorIndicator('Failed to send message');
                 }
             }
         );
+    }
+
+    showBriefToast(text) {
+        const toast = document.createElement('div');
+        toast.style.cssText = `
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #202124;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 13px;
+            z-index: 1000000;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            animation: fadeIn 0.2s ease;
+        `;
+        toast.textContent = text;
+        this.safeAppend(toast, 'body');
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 200);
+        }, 2000);
     }
 
     /**

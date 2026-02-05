@@ -209,6 +209,7 @@ User Message: "${inputMessage}"
      */
     async handleApprovedMessage(data, tabId) {
         const { platform, conversationId, message } = data;
+        console.log(`PersonaSync AI: Handling approved message for ${platform}/${conversationId}. Target Tab: ${tabId}`);
 
         return new Promise((resolve) => {
             // Send back to the specific tab that requested it
@@ -225,13 +226,16 @@ User Message: "${inputMessage}"
                     },
                     (response) => {
                         if (response && response.success) {
+                            console.log('PersonaSync AI: SEND_MESSAGE acknowledged by content script');
                             resolve({ success: true });
                         } else {
+                            console.error('PersonaSync AI: SEND_MESSAGE failed in content script:', response?.error || 'Unknown error');
                             resolve({ success: false, error: 'Failed to send message' });
                         }
                     }
                 );
             } else {
+                console.error('PersonaSync AI: No tab ID provided for approved message');
                 resolve({ success: false, error: 'No tab ID provided' });
             }
         });

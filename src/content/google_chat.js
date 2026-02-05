@@ -23,7 +23,9 @@
         chatTitle: [
             '[data-member-id]',
             'div[role="main"] header h1',
-            'div[role="main"] header [data-name]'
+            'div[role="main"] header [data-name]',
+            '[aria-selected="true"] [data-name]',
+            'header [role="button"] span'
         ],
         senderName: '[data-sender-name]'
     };
@@ -86,9 +88,23 @@
         async handleSendMessage(data) {
             const { message, conversationId } = data;
 
+            // Guard: Ensure we are still in the same conversation
+            const activeId = this.extractChatId();
+            if (!activeId || (conversationId && activeId !== conversationId)) {
+                console.warn(`PersonaSync AI: Conversation mismatch! Active: ${activeId}, Expected: ${conversationId}. Aborting send.`);
+                throw new Error('Conversation mismatch');
+            }
+
+            console.log(`PersonaSync AI: Handling SEND_MESSAGE for Google Chat: ${conversationId}`);
+
             // 1. Find input
             const inputElement = document.querySelector(SELECTORS.textInput);
-            if (!inputElement) throw new Error('Google Chat message input not found');
+            if (!inputElement) {
+                console.error('PersonaSync AI: Google Chat message input not found');
+                throw new Error('Google Chat message input not found');
+            }
+
+            console.log('PersonaSync AI: Found Google Chat input, simulating typing...');
 
             // 2. Get personality profile for typing simulation
             const profileKey = `profile_google_chat_${conversationId}`;
@@ -103,6 +119,7 @@
             // 3. Type message
             await window.PersonaSyncDOMSimulator.typeHumanLike(inputElement, message, typingOptions);
 
+            console.log('PersonaSync AI: Typing complete, sending message...');
             // 4. Send message
             return this.sendMessage();
         }
@@ -110,28 +127,34 @@
         extractChatId() {
             // Priority 1: URL (most stable in Google Chat)
             const url = window.location.href;
-            const dmMatch = url.match(/\/dm\/([^/?#]+)/);
-            const roomMatch = url.match(/\/room\/([^/?#]+)/);
-            const spaceMatch = url.match(/\/space\/([^/?#]+)/);
 
-            let id = null;
-            if (dmMatch) id = `dm_${dmMatch[1]}`;
-            else if (roomMatch) id = `room_${roomMatch[1]}`;
-            else if (spaceMatch) id = `space_${spaceMatch[1]}`;
+            // Refined Regex to support various Google Chat URL structures
+            const match = url.match(/\/(dm|room|space|chat)\/([^/?#]+)/);
 
-            if (id) {
-                console.log(`PersonaSync AI: Extracted Google Chat ID from URL: ${id}`);
-                return id;
+            if (match) {
+                const type = match[1];
+                const id = match[2];
+                // Space IDs often start with AAAA... DM IDs are usually just long strings
+                const normalizedId = `${type}_${id}`;
+                return normalizedId;
             }
 
-            // Priority 2: DOM
-            for (const selector of (Array.isArray(SELECTORS.chatTitle) ? SELECTORS.chatTitle : [SELECTORS.chatTitle])) {
+            // Priority 2: DOM Search
+            for (const selector of SELECTORS.chatTitle) {
                 const element = document.querySelector(selector);
-                if (element && element.textContent.trim()) {
-                    id = element.textContent.trim();
-                    console.log(`PersonaSync AI: Extracted Google Chat ID from DOM (${selector}): ${id}`);
-                    return id;
+                if (element) {
+                    const title = element.textContent.trim();
+                    if (title && title !== 'Chat') {
+                        return title;
+                    }
                 }
+            }
+
+            // Priority 3: Fallback to document title
+            if (document.title && document.title.includes('-')) {
+                const parts = document.title.split('-');
+                const name = parts[parts.length - 1].trim();
+                if (name && name !== 'Google Chat') return name;
             }
 
             return null;
@@ -158,6 +181,9 @@
         handleChatChange(chatName) {
             this.currentChat = chatName;
             console.log(`PersonaSync AI: Switched to Google Chat conversation: ${chatName}`);
+
+            // Store in extension state as requested
+            chrome.storage.local.set({ currentGoogleChatId: chatName });
 
             // Safety check for invalidated context
             if (!chrome.runtime?.id) return;
@@ -199,6 +225,18 @@
         }
 
         handleIncomingMessage(data) {
+            // Guard: Ignore if we haven't identified the chat yet
+            if (!this.currentChat) {
+                console.warn("PersonaSync AI: Ignoring message - No active Google Chat conversation identified yet.");
+                // Try one more time to identify
+                const id = this.extractChatId();
+                if (id) {
+                    this.handleChatChange(id);
+                } else {
+                    return;
+                }
+            }
+
             console.log("New Google Chat message detected:", data.text);
 
             chrome.runtime.sendMessage({

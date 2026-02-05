@@ -21,7 +21,11 @@
             '[role="listitem"]'
         ],
         messageContent: '[class*="messageContent"]',
-        textArea: '[class*="textArea"]',
+        textArea: [
+            '[role="textbox"]',
+            '[class*="textArea"]',
+            'div[contenteditable="true"]'
+        ],
         channelName: [
             '[class*="title-"][class*="channel"]',
             '[class*="titleWrapper-"] h1',
@@ -88,9 +92,21 @@
 
         async handleSendMessage(data) {
             const { message, conversationId } = data;
+            console.log(`PersonaSync AI: Handling SEND_MESSAGE for channel ${conversationId}`);
 
-            const inputElement = document.querySelector(SELECTORS.textArea);
-            if (!inputElement) throw new Error('Discord message input not found');
+            // 1. Find the input element (could be multiple selectors)
+            let inputElement = null;
+            for (const selector of (Array.isArray(SELECTORS.textArea) ? SELECTORS.textArea : [SELECTORS.textArea])) {
+                inputElement = document.querySelector(selector);
+                if (inputElement) break;
+            }
+
+            if (!inputElement) {
+                console.error('PersonaSync AI: Discord message input not found with any selector');
+                throw new Error('Discord message input not found');
+            }
+
+            console.log('PersonaSync AI: Found Discord input, simulating typing...');
 
             const profileKey = `profile_discord_${conversationId}`;
             const profile = await new Promise(resolve => {
@@ -102,6 +118,8 @@
                 : {};
 
             await window.PersonaSyncDOMSimulator.typeHumanLike(inputElement, message, typingOptions);
+
+            console.log('PersonaSync AI: Typing complete, sending message...');
             return this.sendMessage();
         }
 

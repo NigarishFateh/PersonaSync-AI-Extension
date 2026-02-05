@@ -31,7 +31,7 @@ chrome.runtime.onInstalled.addListener((details) => {
     .catch(err => console.error('PersonaSync AI: Database initialization failed', err));
 
   // Initialize default storage
-  chrome.storage.local.set({
+  chrome.storage.sync.set({
     isEnabled: true,
     activeTabs: {},
     platforms: {
@@ -46,7 +46,7 @@ chrome.runtime.onInstalled.addListener((details) => {
       approvalMode: 'auto-send'
     }
   }, () => {
-    console.log('PersonaSync AI: Default settings initialized');
+    console.log('PersonaSync AI: Default settings initialized in sync storage');
   });
 });
 
