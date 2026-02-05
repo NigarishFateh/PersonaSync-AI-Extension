@@ -6,6 +6,7 @@
 const DB_NAME = 'PersonaSyncHistory';
 const DB_VERSION = 1;
 const STORE_NAME = 'messages';
+const PROFILE_STORE = 'profiles';
 const MAX_MESSAGES_PER_PLATFORM = 2000;
 
 class ChatDatabase {
@@ -17,8 +18,9 @@ class ChatDatabase {
      * Initialize the database
      */
     async init() {
+        if (this.db) return this.db;
         return new Promise((resolve, reject) => {
-            const request = indexedDB.open(DB_NAME, DB_VERSION);
+            const request = indexedDB.open(DB_NAME, DB_VERSION + 1); // Bump version for new store
 
             request.onerror = (event) => {
                 console.error('PersonaSync AI: IndexedDB error:', event.target.error);
@@ -35,14 +37,14 @@ class ChatDatabase {
                 const db = event.target.result;
                 if (!db.objectStoreNames.contains(STORE_NAME)) {
                     const store = db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
-
-                    // Create indexes for fast querying and isolation
                     store.createIndex('platform', 'platform', { unique: false });
                     store.createIndex('conversation_id', 'conversation_id', { unique: false });
                     store.createIndex('timestamp', 'timestamp', { unique: false });
-
-                    // Compound index for platform + conversation
                     store.createIndex('platform_conversation', ['platform', 'conversation_id'], { unique: false });
+                }
+
+                if (!db.objectStoreNames.contains(PROFILE_STORE)) {
+                    db.createObjectStore(PROFILE_STORE, { keyPath: 'profileId' }); // platform_conversationId
                 }
             };
         });
@@ -211,6 +213,38 @@ class ChatDatabase {
                 const req = store.add(data);
                 req.onsuccess = () => { added++; };
             }
+        });
+    }
+
+    /**
+     * Save/Update a style profile
+     */
+    async saveProfile(profileId, profile) {
+        if (!this.db) await this.init();
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([PROFILE_STORE], 'readwrite');
+            const store = transaction.objectStore(PROFILE_STORE);
+            const request = store.put({
+                profileId,
+                ...profile,
+                updatedAt: Date.now()
+            });
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    /**
+     * Get a style profile
+     */
+    async getProfile(profileId) {
+        if (!this.db) await this.init();
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([PROFILE_STORE], 'readonly');
+            const store = transaction.objectStore(PROFILE_STORE);
+            const request = store.get(profileId);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
         });
     }
 }

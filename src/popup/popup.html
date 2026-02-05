@@ -847,7 +847,7 @@
           <h2 class="section-title">Supported Platforms</h2>
         </div>
         <div class="platforms-grid" id="platformsGrid">
-          <div class="platform-card" data-platform="whatsapp">
+          <div class="platform-card active" data-platform="whatsapp">
             <div class="platform-content">
               <span class="platform-icon">💚</span>
               <div class="platform-name">WhatsApp</div>
@@ -921,20 +921,16 @@
           <textarea class="test-input" id="testInput"
             placeholder="Type a test message to see how PersonaSync AI would respond..."></textarea>
           <button class="generate-btn" id="testGenerateBtn">⚡ Generate Reply</button>
-          <div class="response-area" id="testOutput" style="display: none;"></div>
+          <div class="response-area" id="testOutput"></div>
         </div>
       </div>
 
       <!-- Quick Actions -->
       <div class="section">
         <div class="action-buttons">
-          <button class="action-btn primary" id="syncNowBtn">
-            <span class="action-btn-icon">🔄</span>
-            <span>Sync Now</span>
-          </button>
-          <button class="action-btn" id="openDashboardBtn">
-            <span class="action-btn-icon">📊</span>
-            <span>Dashboard</span>
+          <button class="action-btn danger" id="clearDataBtn" style="width: 100%; grid-column: span 2;">
+            <span class="action-btn-icon">🗑️</span>
+            <span>Clear All Data</span>
           </button>
         </div>
       </div>
@@ -963,11 +959,11 @@
           </div>
           <div class="setting-item">
             <div class="setting-info">
-              <div class="setting-label">Notifications</div>
-              <div class="setting-description">Get notifications for sync events</div>
+              <div class="setting-label">Privacy Shield</div>
+              <div class="setting-description">Hide AI indicators from recipients</div>
             </div>
             <label class="toggle-switch">
-              <input type="checkbox" id="toggleNotifications">
+              <input type="checkbox" id="togglePrivacyShield" checked>
               <span class="toggle-slider"></span>
             </label>
           </div>
@@ -1012,10 +1008,6 @@
             </label>
           </div>
         </div>
-        <button class="action-btn" id="privacyReportBtn" style="margin-top: 12px; width: 100%;">
-          <span class="action-btn-icon">📄</span>
-          <span>View Privacy Report</span>
-        </button>
       </div>
 
       <!-- Platform Risk Mitigation -->
@@ -1088,27 +1080,7 @@
         </div>
       </div>
 
-      <!-- Advanced Actions -->
-      <div class="section">
-        <div class="action-buttons">
-          <button class="action-btn primary" id="syncNowBtn2">
-            <span class="action-btn-icon">🔄</span>
-            <span>Sync Now</span>
-          </button>
-          <button class="action-btn" id="openDashboardBtn2">
-            <span class="action-btn-icon">📊</span>
-            <span>Dashboard</span>
-          </button>
-          <button class="action-btn danger" id="clearDataBtn">
-            <span class="action-btn-icon">🗑️</span>
-            <span>Clear Data</span>
-          </button>
-          <button class="action-btn">
-            <span class="action-btn-icon">💾</span>
-            <span>Export Data</span>
-          </button>
-        </div>
-      </div>
+
     </div>
   </div>
 

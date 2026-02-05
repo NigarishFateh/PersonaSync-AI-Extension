@@ -5,20 +5,20 @@
 
 class PersonalityEngine {
     constructor() {
-        this.slangList = ['lol', 'lmao', 'brb', 'idk', 'omw', 'nvm', 'tbh', 'imo', 'btw', 'rn', 'afaik', 'fyi'];
-        this.formalMarkers = ['sincerely', 'regards', 'kindly', 'please', 'thank you', 'apologies', 'furthermore', 'nevertheless'];
+        this.slangList = ['lol', 'lmao', 'brb', 'idk', 'omw', 'nvm', 'tbh', 'imo', 'btw', 'rn', 'afaik', 'fyi', 'haha', 'hmm', 'uh', 'ah'];
+        this.formalMarkers = ['sincerely', 'regards', 'kindly', 'please', 'thank you', 'apologies', 'furthermore', 'nevertheless', 'dear'];
     }
 
     /**
-     * Analyze a collection of messages to generate a personality profile
+     * Analyze a collection of messages to generate a comprehensive Style Profile
      * @param {Array<Object>} messages - Array of message objects
-     * @returns {Object} Personality profile
+     * @returns {Object} Style profile
      */
     analyzeMessages(messages) {
         if (!messages || messages.length === 0) return null;
 
         // Filter for outgoing messages for linguistic analysis
-        const outgoingMessages = messages.filter(m => m.isOutgoing);
+        const outgoingMessages = messages.filter(m => m.direction === 'outgoing' || m.isOutgoing);
 
         // If we only have incoming messages, we can't analyze personality
         if (outgoingMessages.length === 0) return null;
@@ -28,19 +28,44 @@ class PersonalityEngine {
         let exclamationCount = 0;
         let questionCount = 0;
         let dotDotDotCount = 0;
-        let uppercaseCount = 0;
+        let lowercaseStartCount = 0;
         let totalWords = 0;
         let slangCount = 0;
         let formalCount = 0;
+        let phraseFrequencies = {};
 
         const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2700}-\u{27BF}]|[\u{1F600}-\u{1F64F}]|[\u{1F680}-\u{1F6FF}]|[\u{2600}-\u{26FF}]/gu;
 
         outgoingMessages.forEach(msg => {
-            const text = msg.message || '';
+            const text = msg.message || msg.text || '';
+            if (!text) return;
+
             totalLength += text.length;
+
+            // Check for initial lowercase (informality signal)
+            if (text.length > 0 && text[0] === text[0].toLowerCase() && text[0] !== text[0].toUpperCase()) {
+                lowercaseStartCount++;
+            }
 
             const words = text.toLowerCase().split(/\s+/).filter(w => w.length > 0);
             totalWords += words.length;
+
+            // Simple n-gramish phrase extraction (2ndnd word pairs)
+            for (let i = 0; i < words.length - 1; i++) {
+                const phrase2 = `${words[i]} ${words[i + 1]}`;
+                phraseFrequencies[phrase2] = (phraseFrequencies[phrase2] || 0) + 1;
+                if (i < words.length - 2) {
+                    const phrase3 = `${words[i]} ${words[i + 1]} ${words[i + 2]}`;
+                    phraseFrequencies[phrase3] = (phraseFrequencies[phrase3] || 0) + 1;
+                }
+            }
+
+            // Word-level habits
+            words.forEach(word => {
+                phraseFrequencies[word] = (phraseFrequencies[word] || 0) + 1;
+                if (this.slangList.includes(word)) slangCount++;
+                if (this.formalMarkers.includes(word)) formalCount++;
+            });
 
             // Emoji detection
             const emojis = text.match(emojiRegex);
@@ -50,113 +75,127 @@ class PersonalityEngine {
             exclamationCount += (text.match(/!/g) || []).length;
             questionCount += (text.match(/\?/g) || []).length;
             dotDotDotCount += (text.match(/\.\.\./g) || []).length;
-
-            // Case sensitivity (Formality signal)
-            const caps = text.match(/[A-Z]/g);
-            if (caps) uppercaseCount += caps.length;
-
-            // Slang detection
-            words.forEach(word => {
-                if (this.slangList.includes(word)) slangCount++;
-                if (this.formalMarkers.includes(word)) formalCount++;
-            });
         });
 
         const msgCount = outgoingMessages.length;
         const timingStats = this.analyzeTiming(messages);
 
-        return {
-            usageStats: {
-                totalMessages: msgCount,
+        // Find most common phrases
+        const commonPhrases = Object.entries(phraseFrequencies)
+            .filter(([phrase, count]) => count >= 2)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 10)
+            .map(entry => entry[0]);
+
+        const profile = {
+            stats: {
+                msgCount,
                 avgLength: totalLength / msgCount,
-                avgWords: totalWords / msgCount,
-            },
-            linguisticFeatures: {
-                emojiFrequency: emojiCount / msgCount,
-                punctuationStyle: {
-                    exclamationRate: exclamationCount / msgCount,
-                    questionRate: questionCount / msgCount,
-                    ellipsisRate: dotDotDotCount / msgCount
-                },
-                capitalizationIntensity: uppercaseCount / totalLength || 0,
+                emojiDensity: emojiCount / msgCount,
                 slangRate: slangCount / totalWords || 0,
-                formalityScore: this.calculateFormality(formalCount, slangCount, totalWords)
+                formalRate: formalCount / totalWords || 0,
+                lowercaseStartRate: lowercaseStartCount / msgCount
             },
+            traits: {
+                lengthPreference: this.getLenPref(totalLength / msgCount),
+                emojiUsage: this.getEmojiUsageLevel(emojiCount / msgCount),
+                tone: this.calculateTone(formalCount, slangCount, totalWords),
+                punctuationHabit: this.getPunctuationHabit(exclamationCount / msgCount, dotDotDotCount / msgCount),
+                caseStyle: (lowercaseStartCount / msgCount) > 0.7 ? 'relaxed' : 'standard'
+            },
+            commonPhrases,
             emotionalTone: this.estimateTone(outgoingMessages),
             timing: timingStats,
             lastAnalyzed: Date.now()
         };
+
+        // Generate human-readable summary
+        profile.summary = this.generateSummary(profile);
+
+        return profile;
+    }
+
+    getLenPref(avg) {
+        if (avg < 20) return 'short/concise';
+        if (avg < 60) return 'medium/conversational';
+        return 'lengthy/detailed';
+    }
+
+    getEmojiUsageLevel(rate) {
+        if (rate === 0) return 'none';
+        if (rate < 0.3) return 'occasional';
+        return 'frequent';
+    }
+
+    getPunctuationHabit(excRate, ellRate) {
+        let habits = [];
+        if (excRate > 1.5) habits.push('uses many exclamation marks');
+        if (ellRate > 0.5) habits.push('uses ellipses (...) often');
+        return habits.length > 0 ? habits.join(', ') : 'standard';
+    }
+
+    calculateTone(formal, slang, total) {
+        const score = 0.5 + (formal * 2 / (total || 1)) - (slang * 2 / (total || 1));
+        if (score > 0.6) return 'formal/professional';
+        if (score < 0.4) return 'casual/informal';
+        return 'neutral/balanced';
     }
 
     /**
-     * Analyze response times and typing speed
+     * Generate a human-readable style summary for the LLM injection
+     */
+    generateSummary(profile) {
+        const { traits, commonPhrases } = profile;
+        const phrasesText = commonPhrases.length > 0 ? `Commonly uses phrases like: "${commonPhrases.slice(0, 3).join('", "')}".` : '';
+
+        return `User style: ${traits.tone} and ${traits.lengthPreference}. ` +
+            `Emoji usage: ${traits.emojiUsage}. ` +
+            `Punctuation habits: ${traits.punctuationHabit}. ` +
+            `Sentence casing: ${traits.caseStyle}. ` +
+            phrasesText;
+    }
+
+    /**
+     * Analyze response times
      */
     analyzeTiming(messages) {
         let responseTimes = [];
-        let typingIntervals = [];
-
-        // Sort by timestamp just in case
         const sorted = [...messages].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
 
         for (let i = 1; i < sorted.length; i++) {
             const prev = sorted[i - 1];
             const curr = sorted[i];
+            const prevOutgoing = prev.direction === 'outgoing' || prev.isOutgoing;
+            const currOutgoing = curr.direction === 'outgoing' || curr.isOutgoing;
 
-            // Calculate Response Time: Time from last Incoming -> First Outgoing
-            if (!prev.isOutgoing && curr.isOutgoing) {
+            if (!prevOutgoing && currOutgoing) {
                 const diff = curr.timestamp - prev.timestamp;
-                // Filter unreasonable times (e.g. > 1 hour) as they might simply be checking phone later
-                if (diff > 1000 && diff < 60 * 60 * 1000) {
+                if (diff > 1000 && diff < 30 * 60 * 1000) {
                     responseTimes.push(diff);
-                }
-            }
-
-            // Calculate "Burst" Speed: Time between consecutive Outgoing messages
-            // This roughly estimates typing speed if they are splitting sentences
-            if (prev.isOutgoing && curr.isOutgoing) {
-                const diff = curr.timestamp - prev.timestamp;
-                if (diff > 500 && diff < 30000) { // between 0.5s and 30s
-                    typingIntervals.push(diff);
                 }
             }
         }
 
         const avgResponseTime = responseTimes.length > 0
             ? responseTimes.reduce((a, b) => a + b, 0) / responseTimes.length
-            : 15000; // Default 15s
-
-        // Estimate WPM based on burst intervals (very rough)
-        // If we have no burst data, default to 60 WPM
-        let estimatedWPM = 60;
+            : 30000;
 
         return {
-            avgResponseTimeMs: Math.round(avgResponseTime),
-            estimatedWPM: estimatedWPM // Placeholder for now, hard to calc accurately without keylogs
+            avgResponseTimeMs: Math.round(avgResponseTime)
         };
-    }
-
-    /**
-     * Formal vs Casual heuristic
-     */
-    calculateFormality(formalCount, slangCount, totalWords) {
-        if (totalWords === 0) return 0.5;
-        // Basic score between 0 (Casual) and 1 (Formal)
-        let score = 0.5 + (formalCount * 0.1) - (slangCount * 0.1);
-        return Math.max(0, Math.min(1, score));
     }
 
     /**
      * Rough emotional tone estimation
      */
     estimateTone(messages) {
-        // This would ideally use a more complex model, but we'll use a basic heuristic for now
         let positive = 0;
         let negative = 0;
-        const posWords = ['happy', 'good', 'great', 'awesome', 'thanks', 'thank', 'love', 'nice', 'cool'];
-        const negWords = ['bad', 'sad', 'angry', 'hate', 'annoying', 'wrong', 'sorry', 'problem'];
+        const posWords = ['happy', 'good', 'great', 'awesome', 'thanks', 'cool', 'love', 'nice', 'haha'];
+        const negWords = ['bad', 'sad', 'angry', 'hate', 'annoying', 'sorry', 'problem', 'ugh'];
 
         messages.forEach(msg => {
-            const text = (msg.message || '').toLowerCase();
+            const text = (msg.message || msg.text || '').toLowerCase();
             posWords.forEach(w => { if (text.includes(w)) positive++; });
             negWords.forEach(w => { if (text.includes(w)) negative++; });
         });
@@ -167,13 +206,13 @@ class PersonalityEngine {
     }
 
     /**
-     * Merge a new message into an existing profile (incremental update)
+     * Re-analyze context
      */
-    updateProfile(currentProfile, newMessages) {
-        // For simplicity, we re-run full analysis or we could merge
-        // Re-analyzing recent context is usually more accurate for "current" persona
-        return this.analyzeMessages(newMessages);
+    async updateProfile(messages) {
+        return this.analyzeMessages(messages);
     }
 }
 
 const personaSyncEngine = new PersonalityEngine();
+// No export needed for importScripts in background context
+

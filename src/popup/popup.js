@@ -4,9 +4,8 @@ import { TypingSimulator } from '../services/typingSimulator.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
 	const ids = [
-		'toggleAutoSync', 'toggleNotifications', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
-		'syncNowBtn', 'clearDataBtn', 'openDashboardBtn', 'privacyReportBtn',
-		'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'ollamaStatus'
+		'toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
+		'clearDataBtn', 'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'ollamaStatus'
 	];
 
 	const els = {};
@@ -18,7 +17,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 	// Load saved settings
 	const DEFAULTS = {
 		autoSync: true,
-		notifications: false,
+		privacyShield: true,
 		approvalMode: 'auto-send',
 		status: 'Active',
 		selectedModel: '',
@@ -37,7 +36,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 			const approvalMode = res.approvalMode || DEFAULTS.approvalMode;
 
 			if (els.toggleAutoSync) els.toggleAutoSync.checked = !!prefs.autoSync;
-			if (els.toggleNotifications) els.toggleNotifications.checked = !!prefs.notifications;
+			if (els.togglePrivacyShield) els.togglePrivacyShield.checked = !!prefs.privacyShield;
 			// document.querySelector('.status-text').textContent = prefs.status || DEFAULTS.status; // Removed as new UI uses different status indicator
 
 			// Set approval mode
@@ -104,7 +103,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 	function saveSettings() {
 		const prefs = {
 			autoSync: els.toggleAutoSync ? !!els.toggleAutoSync.checked : true,
-			notifications: els.toggleNotifications ? !!els.toggleNotifications.checked : false,
+			privacyShield: els.togglePrivacyShield ? !!els.togglePrivacyShield.checked : true,
 			status: 'Active',
 			selectedModel: els.modelSelect ? els.modelSelect.value : '',
 			platforms: {}
@@ -204,7 +203,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 	}
 
 	// Wire settings toggles
-	['toggleAutoSync', 'toggleNotifications']
+	['toggleAutoSync', 'togglePrivacyShield']
 		.forEach(k => {
 			const el = els[k]; if (!el) return;
 			el.addEventListener('change', () => { saveSettings(); });
@@ -234,30 +233,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		});
 	});
 
-	// Wire secondary Sync/Dashboard buttons if they exist
-	const syncNowBtn2 = document.getElementById('syncNowBtn2');
-	if (syncNowBtn2) {
-		syncNowBtn2.addEventListener('click', () => {
-			// Re-use the click handler from the primary button if possible, or just copy login
-			if (els.syncNowBtn) els.syncNowBtn.click();
-		});
-	}
-	const openDashboardBtn2 = document.getElementById('openDashboardBtn2');
-	if (openDashboardBtn2) {
-		openDashboardBtn2.addEventListener('click', () => {
-			if (els.openDashboardBtn) els.openDashboardBtn.click();
-		});
-	}
 
-	// Sync now button behavior
-	els.syncNowBtn.addEventListener('click', async () => {
-		const original = els.syncNowBtn.innerHTML;
-		els.syncNowBtn.disabled = true;
-		els.syncNowBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span> Thinking';
-		await new Promise(r => setTimeout(r, 1200));
-		els.syncNowBtn.innerHTML = original;
-		els.syncNowBtn.disabled = false;
-	});
 
 	// Test Generation Handlers
 	els.testGenerateBtn.addEventListener('click', async () => {
@@ -279,7 +255,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		try {
 			// Build prompt
 			const fullPrompt = PromptEngine.buildPrompt({
-				personality: "professional yet friendly", // Default for test
+				personality: "casual and expressive", // Default for test
 				context: "Testing AI integration",
 				platformTone: "neutral",
 				inputMessage: promptText
@@ -323,10 +299,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		}
 	});
 
-	els.openDashboardBtn.addEventListener('click', () => {
-		const url = chrome.runtime.getURL('src/popup/dashboard.html');
-		chrome.tabs.create({ url });
-	});
+
 
 	// Privacy controls
 	if (els.toggleMasterSwitch) {
@@ -349,46 +322,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		});
 	}
 
-	if (els.privacyReportBtn) {
-		els.privacyReportBtn.addEventListener('click', () => {
-			chrome.runtime.sendMessage({ type: 'GET_PRIVACY_REPORT' }, (response) => {
-				if (response && response.data) {
-					const report = response.data;
-					const reportText = `
-Privacy Report
-==============
 
-Extension Enabled: ${report.extensionEnabled}
-User Consent: ${report.userConsent}
-Data Collection: ${report.dataCollection}
-
-Storage Location: ${report.storageLocation}
-External Data Leakage: ${report.externalDataLeakage}
-
-Data Types Stored:
-${report.dataTypes.map(d => `  • ${d}`).join('\n')}
-
-Data Never Collected:
-${report.neverCollected.map(d => `  • ${d}`).join('\n')}
-
-Local Servers: ${report.localServersUsed.join(', ')}
-External Servers: ${report.externalServersUsed}
-
-Generated: ${report.timestamp}
-					`.trim();
-
-					// Create downloadable report
-					const blob = new Blob([reportText], { type: 'text/plain' });
-					const url = URL.createObjectURL(blob);
-					const a = document.createElement('a');
-					a.href = url;
-					a.download = `PersonaSync-Privacy-Report-${Date.now()}.txt`;
-					a.click();
-					URL.revokeObjectURL(url);
-				}
-			});
-		});
-	}
 
 	// Risk Mitigation Controls
 	const riskConfigInputs = ['maxRepliesPerHour', 'randomDelayMin', 'randomDelayMax', 'nonReplyChance', 'perConversationLimit'];

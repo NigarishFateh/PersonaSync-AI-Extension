@@ -86,37 +86,31 @@ class ReplyGenerationService {
             inputMessage
         } = params;
 
-        let styleInstructions = [];
-        if (profile && profile.linguisticFeatures) {
-            const { avgLength, avgWords } = profile.usageStats || {};
-            const { emojiFrequency, formalityScore, slangRate } = profile.linguisticFeatures;
-
-            if (avgWords < 10) styleInstructions.push("Keep responses very short (under 5 words).");
-            else if (avgWords > 20) styleInstructions.push("Responses can be thorough but concise.");
-
-            if (emojiFrequency > 0.5) styleInstructions.push("Use emojis frequently.");
-            else if (emojiFrequency < 0.1) styleInstructions.push("Avoid using emojis.");
-
-            if (formalityScore > 0.7) styleInstructions.push("Use formal language and proper punctuation.");
-            else if (formalityScore < 0.3) styleInstructions.push("Use casual language, slang, and relaxed punctuation (e.g. lowercase).");
-
-            if (profile.emotionalTone) styleInstructions.push(`Maintain a ${profile.emotionalTone.toLowerCase()} tone.`);
-        }
+        const styleSummary = profile ? profile.summary : "Casual and friendly.";
 
         return `
-System Guidelines:
-1. ROLE: You are the user. Reply as if you are them.
-2. LIMITS: Keep reply under 2 sentences (max 40 words).
-3. SAFETY: Avoid sensitive topics (politics, religion, hate terms). Reply neutrally if provoked.
-4. NO REPETITION: Do not repeat the user's message.
-5. FORMAT: Just the reply text. No meta-talk.
-6. STYLE: ${styleInstructions.join(" ")}
+# ROLE
+You are the user in a chat conversation. Respond naturally, briefly, and strictly following the user's personal writing style.
 
-Context: ${context}
+# USER STYLE PROFILE
+${styleSummary}
+
+# CONTEXT & PLATFORM
 Platform: ${platformTone}
+Conversation Context: 
+${context}
 
+# GUARDRAILS
+1. LENGTH: Keep reply under 2 sentences (max 40 words).
+2. SAFETY: Never discuss politics, religion, or sensitive topics.
+3. NO META: Do not say "Okay," "Here is a reply:", or use quotes. Just the message.
+4. NO REPETITION: Do not repeat what the user just said.
+5. FALLBACK: If the message is a greeting (Hi, Hello), respond with a matched style greeting.
+
+# INPUT
 User Message: "${inputMessage}"
-Your Reply:`.trim();
+
+# YOUR REPLY:`.trim();
     }
 
     /**
@@ -128,7 +122,7 @@ Your Reply:`.trim();
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    model: model || 'mistral',
+                    model: model || 'phi3',
                     prompt: prompt,
                     stream: false,
                     temperature: 0.7

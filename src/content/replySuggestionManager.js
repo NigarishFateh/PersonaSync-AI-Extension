@@ -46,9 +46,12 @@ class ReplySuggestionManager {
     async requestSuggestion(data) {
         console.log('PersonaSync AI: Requesting reply suggestion...');
 
+        // Show thinking indicator
+        this.showThinkingIndicator();
+
         // Get selected model from storage
         chrome.storage.sync.get(['uiPrefs'], (prefs) => {
-            const selectedModel = (prefs.uiPrefs && prefs.uiPrefs.selectedModel) || 'mistral';
+            const selectedModel = (prefs.uiPrefs && prefs.uiPrefs.selectedModel) || 'phi3';
 
             chrome.runtime.sendMessage(
                 {
@@ -59,6 +62,8 @@ class ReplySuggestionManager {
                     }
                 },
                 (response) => {
+                    this.hideThinkingIndicator();
+
                     if (response && response.success) {
                         const replyData = response.data;
                         if (replyData.success) {
@@ -70,6 +75,56 @@ class ReplySuggestionManager {
                 }
             );
         });
+    }
+
+    showThinkingIndicator() {
+        if (document.getElementById('persona-sync-thinking')) return;
+
+        const indicator = document.createElement('div');
+        indicator.id = 'persona-sync-thinking';
+        indicator.style.cssText = `
+            position: fixed;
+            bottom: 80px;
+            right: 20px;
+            background: #202124;
+            color: #e8eaed;
+            padding: 10px 16px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 500;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            border: 1px solid #3c4043;
+            animation: fadeIn 0.3s ease;
+        `;
+        indicator.innerHTML = `
+            <span style="font-size: 16px;">🤖</span>
+            <span>AI is syncing...</span>
+            <div class="persona-dots">
+                <span class="dot">.</span><span class="dot">.</span><span class="dot">.</span>
+            </div>
+            <style>
+                @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+                .persona-dots .dot { animation: blink 1.4s infinite; opacity: 0.3; }
+                .persona-dots .dot:nth-child(2) { animation-delay: 0.2s; }
+                .persona-dots .dot:nth-child(3) { animation-delay: 0.4s; }
+                @keyframes blink { 0% { opacity: 0.3; } 50% { opacity: 1; } 100% { opacity: 0.3; } }
+            </style>
+        `;
+        document.body.appendChild(indicator);
+    }
+
+    hideThinkingIndicator() {
+        const indicator = document.getElementById('persona-sync-thinking');
+        if (indicator) {
+            indicator.style.opacity = '0';
+            indicator.style.transform = 'translateY(10px)';
+            indicator.style.transition = 'all 0.3s ease';
+            setTimeout(() => indicator.remove(), 300);
+        }
     }
 
     /**

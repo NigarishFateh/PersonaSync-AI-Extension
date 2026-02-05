@@ -16,11 +16,11 @@ const recoveryHandler = self.PersonaSyncRecoveryHandler;
 
 // Check on startup if user has consented
 chrome.runtime.onStartup.addListener(() => {
-	privacyManager.loadSettings().then(() => {
-		if (!privacyManager.consentGiven) {
-			console.log('PersonaSync AI: User consent not yet given - will show disclosure on popup open');
-		}
-	});
+  privacyManager.loadSettings().then(() => {
+    if (!privacyManager.consentGiven) {
+      console.log('PersonaSync AI: User consent not yet given - will show disclosure on popup open');
+    }
+  });
 });// Installation event
 chrome.runtime.onInstalled.addListener((details) => {
   console.log('PersonaSync AI: Extension installed/updated', details.reason);
@@ -202,17 +202,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           // Check rate limits first
           const { platform, conversationId } = message.data;
           const rateCheck = await riskMitigation.checkRateLimit(platform, conversationId);
-          
+
           if (!rateCheck.allowed) {
             // Record the skip/block
             if (rateCheck.type === 'skip') {
               await riskMitigation.recordSkip(platform, conversationId);
             }
             console.log(`PersonaSync AI: Reply blocked - ${rateCheck.reason}`);
-            sendResponse({ 
-              success: false, 
+            sendResponse({
+              success: false,
               error: rateCheck.reason,
-              type: rateCheck.type 
+              type: rateCheck.type
             });
             return;
           }
@@ -224,10 +224,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
           // Generate reply
           const result = await replyGenerator.generateReply(message.data);
-          
+
           // Record successful reply
           await riskMitigation.recordReply(platform, conversationId, result.messageId || null);
-          
+
           sendResponse({ success: true, data: result });
         } catch (error) {
           console.error('Reply generation error:', error);
@@ -408,14 +408,14 @@ async function handleMessageDetected(data) {
   // Save message
   await personaSyncDB.saveMessage(messageRecord);
 
-  // Incremental Personality Update: Trigger every 5 messages for the conversation
+  // Per-contact style update: Trigger every 3 messages for faster adaptation if needed
   chrome.storage.local.get(['messageCounters'], (result) => {
     const counters = result.messageCounters || {};
     const key = `${data.platform}_${conversation_id}`;
     counters[key] = (counters[key] || 0) + 1;
 
-    if (counters[key] % 5 === 0) {
-      console.log(`PersonaSync AI: Triggering incremental personality update for ${key}`);
+    if (counters[key] % 3 === 0) {
+      console.log(`PersonaSync AI: Triggering style update for ${key}`);
       handlePersonalityExtraction(data.platform, conversation_id);
     }
 
@@ -444,14 +444,20 @@ async function handlePersonalityExtraction(platform, conversationId) {
     // Pass ALL messages so the engine can calculate response latency and timing
     const profile = personaSyncEngine.analyzeMessages(messages);
 
-    // Store profile locally
-    const storageKey = `profile_${platform}_${conversationId}`;
-    await chrome.storage.local.set({ [storageKey]: profile });
+    if (profile) {
+      // Store profile locally (for quick access)
+      const storageKey = `profile_${platform}_${conversationId}`;
+      await chrome.storage.local.set({ [storageKey]: profile });
 
-    console.log(`PersonaSync AI: Personality profile updated for ${platform}/${conversationId}`, profile);
+      // Store in IndexedDB (for persistence)
+      await personaSyncDB.saveProfile(storageKey, profile);
+
+      console.log(`PersonaSync AI: Style profile updated for ${platform}/${conversationId}`, profile.summary);
+    }
+
     return profile;
   } catch (error) {
-    console.error('PersonaSync AI: Personality extraction failed', error);
+    console.error('PersonaSync AI: Style extraction failed', error);
     throw error;
   }
 }
