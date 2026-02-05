@@ -136,7 +136,9 @@
                     }
                 });
 
-                observer.observe(document.body, {
+                // document.body might be null at document_start
+                const target = document.body || document.documentElement;
+                observer.observe(target, {
                     childList: true,
                     subtree: true
                 });
@@ -163,9 +165,10 @@
          * Observe element additions matching a selector
          * @param {string} selector - CSS selector
          * @param {function} callback - Called when matching element is added
+         * @param {Element} target - Element to observe (defaults to document.body)
          * @returns {string} Observer ID
          */
-        observeAdditions(selector, callback) {
+        observeAdditions(selector, callback, target = document.body) {
             const observerId = `additions_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 
             const observer = new MutationObserver((mutations) => {
@@ -187,7 +190,8 @@
                 });
             });
 
-            observer.observe(document.body, {
+            const effectiveTarget = target || document.body || document.documentElement;
+            observer.observe(effectiveTarget, {
                 childList: true,
                 subtree: true
             });

@@ -5,11 +5,15 @@
     'use strict';
 
     console.log('PersonaSync AI: WhatsApp content script loaded');
+    console.log("PersonaSync loaded");
 
     // WhatsApp-specific selectors (these may need updates as WhatsApp changes their UI)
     const SELECTORS = {
         chatList: '[data-testid="chat-list"]',
-        messageList: '[data-testid="conversation-panel-messages"]',
+        messageList: [
+            '[role="log"]',
+            '[data-testid="conversation-panel-messages"]'
+        ],
         messageInput: '[data-testid="conversation-compose-box-input"]',
         chatHeader: 'header[data-testid="conversation-header"]',
         messageItem: '[data-testid="msg-container"]',
@@ -45,7 +49,7 @@
                     onMessage: (data) => this.handleIncomingMessage(data)
                 });
 
-                await this.messageObserver.start();
+                await this.messageObserver.startObserving();
 
                 // Listen for messages from background
                 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -136,7 +140,7 @@
             const messageWrapper = messageElement.closest('.message-in, .message-out');
             const isOutgoing = messageWrapper ?
                 messageWrapper.classList.contains('message-out') :
-                messageElement.querySelector('.message-out') !== null;
+                (messageElement.querySelector('.message-out') !== null || messageElement.querySelector('[aria-label*="You"]') !== null);
 
             // 4. Extract Sender Name
             let sender = this.currentChat || 'Unknown';
@@ -180,7 +184,7 @@
         }
 
         handleIncomingMessage(data) {
-            console.log(`PersonaSync AI: Incoming WhatsApp message from ${data.sender}:`, data.text.substring(0, 50));
+            console.log("New WhatsApp message detected:", data.text);
 
             chrome.runtime.sendMessage({
                 type: 'MESSAGE_DETECTED',

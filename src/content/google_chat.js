@@ -5,10 +5,14 @@
     'use strict';
 
     console.log('PersonaSync AI: Google Chat content script loaded');
+    console.log("PersonaSync loaded");
 
     // Google Chat-specific selectors
     const SELECTORS = {
-        messageList: '[role="list"]',
+        messageList: [
+            '[role="log"]',
+            '[role="list"]'
+        ],
         messageItem: '[data-topic-id]',
         messageContent: '[jsname="bgckF"]',
         textInput: '[aria-label*="message" i]',
@@ -45,7 +49,7 @@
                     onMessage: (data) => this.handleIncomingMessage(data)
                 });
 
-                await this.messageObserver.start();
+                await this.messageObserver.startObserving();
 
                 // Listen for messages from background
                 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -126,7 +130,9 @@
 
             // Detect if outgoing: Google Chat often has specific attributes or classes for own messages
             // Check if sender is 'Me' (English) or matches owner
-            const isOutgoing = sender === 'Me' || messageElement.querySelector('[jsname="Yp9DLd"]') !== null;
+            const isOutgoing = sender === 'Me' ||
+                messageElement.querySelector('[jsname="Yp9DLd"]') !== null ||
+                messageElement.querySelector('[aria-label*="You"]') !== null;
 
             return {
                 text,
@@ -137,7 +143,7 @@
         }
 
         handleIncomingMessage(data) {
-            console.log(`PersonaSync AI: Incoming Google Chat message from ${data.sender}:`, data.text.substring(0, 50));
+            console.log("New Google Chat message detected:", data.text);
 
             chrome.runtime.sendMessage({
                 type: 'MESSAGE_DETECTED',

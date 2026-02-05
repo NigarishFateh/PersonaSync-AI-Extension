@@ -5,10 +5,14 @@
     'use strict';
 
     console.log('PersonaSync AI: Instagram content script loaded');
+    console.log("PersonaSync loaded");
 
     // Instagram-specific selectors
     const SELECTORS = {
-        messageList: '[role="grid"]',
+        messageList: [
+            '[role="log"]',
+            '[role="grid"]'
+        ],
         messageItem: '[role="row"]',
         messageContent: '[dir="auto"]',
         textInput: '[aria-label*="Message" i]',
@@ -51,7 +55,7 @@
                     onMessage: (data) => this.handleIncomingMessage(data)
                 });
 
-                await this.messageObserver.start();
+                await this.messageObserver.startObserving();
 
                 // Listen for messages from background
                 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -151,7 +155,8 @@
             // A more reliable way is checking the transform or flex alignment of the bubble's parent.
             const isOutgoing = messageElement.innerText.includes('You sent') ||
                 messageElement.querySelector('[style*="align-items: flex-end"]') !== null ||
-                messageElement.querySelector('.xat24cr') !== null;
+                messageElement.querySelector('.xat24cr') !== null ||
+                messageElement.querySelector('[aria-label*="You"]') !== null;
 
             // 3. Extract Sender
             let sender = 'Instagram User';
@@ -179,7 +184,7 @@
         }
 
         handleIncomingMessage(data) {
-            console.log(`PersonaSync AI: Incoming Instagram message from ${data.sender}:`, data.text.substring(0, 50));
+            console.log("New Instagram message detected:", data.text);
 
             chrome.runtime.sendMessage({
                 type: 'MESSAGE_DETECTED',

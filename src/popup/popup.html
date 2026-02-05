@@ -8,172 +8,115 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Nunito:wght@400;500;600&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet">
   <style>
-    :root {
-      --bg-primary: #0a0a0f;
-      --bg-secondary: #13131c;
-      --bg-tertiary: #1a1a28;
-      --accent-primary: #6c5ce7;
-      --accent-secondary: #a29bfe;
-      --accent-success: #00d4a1;
-      --accent-warning: #ffa502;
-      --accent-danger: #ff6b6b;
-      --text-primary: #ffffff;
-      --text-secondary: #9b9ba8;
-      --text-tertiary: #6b6b7a;
-      --border-color: rgba(255, 255, 255, 0.08);
-      --border-hover: rgba(255, 255, 255, 0.15);
-      --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
-      --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.5);
-      --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.6);
-      --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-
     * {
       margin: 0;
       padding: 0;
       box-sizing: border-box;
     }
 
+    :root {
+      --bg-primary: #0a0b14;
+      --bg-secondary: #13141f;
+      --bg-tertiary: #1a1b2e;
+      --accent-primary: #7c5cff;
+      --accent-glow: rgba(124, 92, 255, 0.4);
+      --text-primary: #ffffff;
+      --text-secondary: #a0a0b8;
+      --text-muted: #5a5a72;
+      --border-color: #2a2b3f;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --danger: #ff4d4d;
+      --popup-width: 400px;
+      --transition-speed: 0.3s;
+    }
+
     body {
-      font-family: 'Nunito', sans-serif;
+      font-family: 'Outfit', sans-serif;
       background: var(--bg-primary);
       color: var(--text-primary);
-      width: 380px;
-      min-height: 600px;
-      overflow-x: hidden;
+      width: var(--popup-width);
+      height: 600px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
     }
 
     /* Header */
-    .header {
-      background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
-      padding: 20px;
+    .sidebar-header {
+      padding: 20px 20px 16px;
       border-bottom: 1px solid var(--border-color);
-      position: relative;
-      overflow: hidden;
+      background: var(--bg-secondary);
     }
 
-    .header::before {
-      content: '';
-      position: absolute;
-      top: -50%;
-      right: -20%;
-      width: 200px;
-      height: 200px;
-      background: radial-gradient(circle, rgba(108, 92, 231, 0.15) 0%, transparent 70%);
-      border-radius: 50%;
-      animation: pulse 4s ease-in-out infinite;
-    }
-
-    @keyframes pulse {
-
-      0%,
-      100% {
-        transform: scale(1);
-        opacity: 0.5;
-      }
-
-      50% {
-        transform: scale(1.2);
-        opacity: 0.8;
-      }
-    }
-
-    .header-content {
-      position: relative;
-      z-index: 1;
+    .header-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      margin-bottom: 16px;
     }
 
-    .logo-section {
+    .brand {
       display: flex;
       align-items: center;
       gap: 12px;
     }
 
-    .logo-icon {
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+    }
+
+    .brand-icon {
       width: 36px;
       height: 36px;
-      background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+      background: linear-gradient(135deg, var(--accent-primary) 0%, #9b7bff 100%);
       border-radius: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 20px;
-      font-weight: 800;
-      box-shadow: 0 4px 12px rgba(108, 92, 231, 0.4);
-      animation: fadeInScale 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 4px 12px var(--accent-glow);
     }
 
-    @keyframes fadeInScale {
-      from {
-        opacity: 0;
-        transform: scale(0.8);
-      }
-
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
-    }
-
-    .logo-text h1 {
-      font-family: 'Syne', sans-serif;
-      font-size: 20px;
-      font-weight: 800;
+    .brand-name {
+      font-size: 18px;
+      font-weight: 700;
       letter-spacing: -0.5px;
-      animation: slideInLeft 0.5s ease-out;
     }
 
-    @keyframes slideInLeft {
-      from {
-        opacity: 0;
-        transform: translateX(-20px);
-      }
-
-      to {
-        opacity: 1;
-        transform: translateX(0);
-      }
+    .brand-subtitle {
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-weight: 400;
     }
 
     .status-badge {
       display: flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 12px;
-      background: rgba(0, 212, 161, 0.15);
-      border: 1px solid rgba(0, 212, 161, 0.3);
+      padding: 4px 10px;
+      background: rgba(74, 222, 128, 0.1);
+      border: 1px solid rgba(74, 222, 128, 0.3);
       border-radius: 20px;
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
-      color: var(--accent-success);
-      animation: fadeIn 0.8s ease-out;
-    }
-
-    @keyframes fadeIn {
-      from {
-        opacity: 0;
-      }
-
-      to {
-        opacity: 1;
-      }
+      color: var(--success);
     }
 
     .status-dot {
-      width: 8px;
-      height: 8px;
-      background: var(--accent-success);
+      width: 6px;
+      height: 6px;
+      background: var(--success);
       border-radius: 50%;
-      animation: blink 2s ease-in-out infinite;
+      animation: pulse 2s infinite;
     }
 
-    @keyframes blink {
+    @keyframes pulse {
 
       0%,
       100% {
@@ -181,47 +124,67 @@
       }
 
       50% {
-        opacity: 0.4;
+        opacity: 0.5;
       }
     }
 
-    /* Main Content */
-    .main-content {
-      padding: 20px;
+    /* Navigation Tabs */
+    .nav-tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .nav-tab {
+      flex: 1;
+      padding: 8px 12px;
+      background: transparent;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .nav-tab:hover {
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+    }
+
+    .nav-tab.active {
+      background: linear-gradient(135deg, var(--accent-primary) 0%, #9b7bff 100%);
+      border-color: var(--accent-primary);
+      color: white;
+    }
+
+    /* Content Area */
+    .sidebar-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: var(--accent-primary) var(--bg-secondary);
+    }
+
+    .sidebar-content::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .sidebar-content::-webkit-scrollbar-track {
+      background: var(--bg-secondary);
+    }
+
+    .sidebar-content::-webkit-scrollbar-thumb {
+      background: var(--accent-primary);
+      border-radius: 2px;
     }
 
     /* Section */
     .section {
       margin-bottom: 24px;
-      animation: slideUp 0.6s ease-out backwards;
-    }
-
-    .section:nth-child(1) {
-      animation-delay: 0.1s;
-    }
-
-    .section:nth-child(2) {
-      animation-delay: 0.2s;
-    }
-
-    .section:nth-child(3) {
-      animation-delay: 0.3s;
-    }
-
-    .section:nth-child(4) {
-      animation-delay: 0.4s;
-    }
-
-    @keyframes slideUp {
-      from {
-        opacity: 0;
-        transform: translateY(20px);
-      }
-
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
     }
 
     .section-header {
@@ -229,23 +192,15 @@
       align-items: center;
       gap: 8px;
       margin-bottom: 12px;
-    }
-
-    .section-title {
-      font-family: 'Syne', sans-serif;
-      font-size: 13px;
+      color: var(--text-secondary);
+      font-size: 10px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 1px;
-      color: var(--text-secondary);
     }
 
-    .section-icon {
-      font-size: 14px;
-    }
-
-    /* Platform Cards Grid */
-    .platforms-grid {
+    /* Platform Cards */
+    .platform-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
       gap: 10px;
@@ -255,91 +210,80 @@
       background: var(--bg-secondary);
       border: 1px solid var(--border-color);
       border-radius: 12px;
-      padding: 14px;
+      padding: 12px;
       cursor: pointer;
-      transition: var(--transition);
+      transition: all 0.3s;
       position: relative;
       overflow: hidden;
     }
 
-    .platform-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: linear-gradient(135deg, transparent 0%, rgba(108, 92, 231, 0.05) 100%);
-      opacity: 0;
-      transition: var(--transition);
-    }
-
     .platform-card:hover {
-      border-color: var(--border-hover);
+      background: var(--bg-tertiary);
+      border-color: var(--accent-primary);
       transform: translateY(-2px);
-      box-shadow: var(--shadow-sm);
-    }
-
-    .platform-card:hover::before {
-      opacity: 1;
     }
 
     .platform-card.active {
+      background: linear-gradient(135deg, rgba(124, 92, 255, 0.1) 0%, rgba(155, 123, 255, 0.05) 100%);
       border-color: var(--accent-primary);
-      background: linear-gradient(135deg, var(--bg-secondary) 0%, rgba(108, 92, 231, 0.1) 100%);
-    }
-
-    .platform-card.active::after {
-      content: '✓';
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      width: 18px;
-      height: 18px;
-      background: var(--accent-primary);
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      font-weight: 700;
-      color: white;
-    }
-
-    .platform-content {
-      position: relative;
-      z-index: 1;
     }
 
     .platform-icon {
-      font-size: 28px;
+      width: 32px;
+      height: 32px;
+      font-size: 20px;
       margin-bottom: 8px;
-      display: block;
-      filter: grayscale(50%);
-      transition: var(--transition);
-    }
-
-    .platform-card.active .platform-icon {
-      filter: grayscale(0%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .platform-name {
+      font-size: 13px;
       font-weight: 600;
-      font-size: 14px;
-      color: var(--text-primary);
-      margin-bottom: 4px;
+      margin-bottom: 2px;
     }
 
     .platform-status {
-      font-size: 11px;
-      color: var(--text-tertiary);
+      font-size: 10px;
+      color: var(--text-muted);
       display: flex;
       align-items: center;
       gap: 4px;
     }
 
+    .platform-status .status-dot-mini {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
     .platform-card.active .platform-status {
       color: var(--accent-primary);
+    }
+
+    .platform-card.active .status-dot-mini {
+      background: var(--accent-primary);
+    }
+
+    .checkmark {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 16px;
+      height: 16px;
+      background: var(--accent-primary);
+      border-radius: 50%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      color: white;
+    }
+
+    .platform-card.active .checkmark {
+      display: flex;
     }
 
     /* Model Configuration */
@@ -347,89 +291,70 @@
       background: var(--bg-secondary);
       border: 1px solid var(--border-color);
       border-radius: 12px;
-      padding: 16px;
-    }
-
-    .model-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 12px;
+      padding: 14px;
     }
 
     .model-label {
-      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .model-label-text {
+      font-size: 12px;
       font-weight: 600;
       color: var(--text-secondary);
     }
 
-    .model-status {
+    .model-status-text {
       display: flex;
       align-items: center;
       gap: 6px;
-      font-size: 11px;
-      color: var(--accent-success);
-    }
-
-    .model-status-dot {
-      width: 6px;
-      height: 6px;
-      background: var(--accent-success);
-      border-radius: 50%;
+      font-size: 10px;
+      font-weight: 600;
     }
 
     .model-select {
       width: 100%;
+      padding: 10px 14px;
       background: var(--bg-tertiary);
       border: 1px solid var(--border-color);
       border-radius: 8px;
-      padding: 10px 12px;
       color: var(--text-primary);
-      font-size: 14px;
-      font-family: 'Nunito', sans-serif;
+      font-size: 13px;
+      font-family: 'JetBrains Mono', monospace;
       cursor: pointer;
-      transition: var(--transition);
-      appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%239b9ba8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 12px center;
-      padding-right: 36px;
-    }
-
-    .model-select:hover {
-      border-color: var(--border-hover);
+      transition: all 0.2s;
     }
 
     .model-select:focus {
       outline: none;
       border-color: var(--accent-primary);
+      box-shadow: 0 0 0 2px var(--accent-glow);
     }
 
-    /* Testing Area */
+    /* Test Area */
     .test-area {
       background: var(--bg-secondary);
       border: 1px solid var(--border-color);
       border-radius: 12px;
-      padding: 16px;
+      padding: 14px;
     }
 
     .test-input {
       width: 100%;
+      min-height: 80px;
+      padding: 12px;
       background: var(--bg-tertiary);
       border: 1px solid var(--border-color);
       border-radius: 8px;
-      padding: 10px 12px;
       color: var(--text-primary);
       font-size: 13px;
-      font-family: 'Nunito', sans-serif;
-      resize: vertical;
-      min-height: 80px;
+      font-family: 'Outfit', sans-serif;
+      resize: none;
       margin-bottom: 10px;
-      transition: var(--transition);
-    }
-
-    .test-input:hover {
-      border-color: var(--border-hover);
+      transition: all 0.2s;
     }
 
     .test-input:focus {
@@ -437,105 +362,123 @@
       border-color: var(--accent-primary);
     }
 
-    .test-input::placeholder {
-      color: var(--text-tertiary);
+    .test-output {
+      margin-top: 10px;
+      padding: 12px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      min-height: 60px;
+      display: none;
     }
 
-    .generate-btn {
+    .test-output.active {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+
+    /* Buttons */
+    .btn-primary {
       width: 100%;
-      background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
+      padding: 12px 20px;
+      background: linear-gradient(135deg, var(--accent-primary) 0%, #9b7bff 100%);
       border: none;
       border-radius: 8px;
-      padding: 12px;
       color: white;
-      font-size: 14px;
-      font-weight: 700;
-      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
-      transition: var(--transition);
-      box-shadow: 0 4px 12px rgba(108, 92, 231, 0.3);
+      transition: all 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
       text-transform: uppercase;
       letter-spacing: 0.5px;
     }
 
-    .generate-btn:hover {
+    .btn-primary:hover {
       transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(108, 92, 231, 0.4);
+      box-shadow: 0 4px 12px var(--accent-glow);
     }
 
-    .generate-btn:active {
-      transform: translateY(0);
+    .btn-primary:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
     }
 
-    .response-area {
-      margin-top: 12px;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      padding: 12px;
-      min-height: 60px;
-      font-size: 13px;
-      color: var(--text-secondary);
-      line-height: 1.6;
-      opacity: 0;
-      animation: fadeIn 0.4s ease-out forwards;
+    /* Settings Styles */
+    .view-content {
+      display: none;
     }
 
-    /* Settings Controls */
+    .view-content.active {
+      display: block;
+      animation: fadeIn 0.3s ease;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(5px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
     .settings-group {
       background: var(--bg-secondary);
       border: 1px solid var(--border-color);
       border-radius: 12px;
-      padding: 16px;
-      margin-bottom: 12px;
+      overflow: hidden;
     }
 
     .setting-item {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 0;
+      padding: 14px;
+      gap: 12px;
       border-bottom: 1px solid var(--border-color);
     }
 
     .setting-item:last-child {
       border-bottom: none;
-      padding-bottom: 0;
-    }
-
-    .setting-item:first-child {
-      padding-top: 0;
     }
 
     .setting-info {
       flex: 1;
     }
 
-    .setting-label {
-      font-size: 14px;
+    .setting-name {
+      font-size: 13px;
       font-weight: 600;
-      color: var(--text-primary);
       margin-bottom: 2px;
     }
 
-    .setting-description {
-      font-size: 11px;
-      color: var(--text-tertiary);
+    .setting-desc {
+      font-size: 10px;
+      color: var(--text-muted);
       line-height: 1.4;
     }
 
     /* Toggle Switch */
     .toggle-switch {
       position: relative;
-      width: 48px;
-      height: 26px;
+      width: 44px;
+      height: 24px;
       cursor: pointer;
     }
 
     .toggle-switch input {
-      opacity: 0;
-      width: 0;
-      height: 0;
+      display: none;
     }
 
     .toggle-slider {
@@ -545,201 +488,150 @@
       right: 0;
       bottom: 0;
       background: var(--bg-tertiary);
-      border: 2px solid var(--border-color);
-      border-radius: 13px;
-      transition: var(--transition);
+      border: 1px solid var(--border-color);
+      border-radius: 20px;
+      transition: all 0.3s;
     }
 
     .toggle-slider::before {
       content: '';
       position: absolute;
-      height: 18px;
-      width: 18px;
-      left: 2px;
-      bottom: 2px;
-      background: var(--text-tertiary);
+      width: 16px;
+      height: 16px;
+      left: 3px;
+      top: 3px;
+      background: var(--text-muted);
       border-radius: 50%;
-      transition: var(--transition);
+      transition: all 0.3s;
     }
 
     .toggle-switch input:checked+.toggle-slider {
-      background: var(--accent-primary);
+      background: linear-gradient(135deg, var(--accent-primary), #9b7bff);
       border-color: var(--accent-primary);
     }
 
     .toggle-switch input:checked+.toggle-slider::before {
-      transform: translateX(22px);
+      transform: translateX(20px);
       background: white;
     }
 
-    /* Dropdown Select */
-    .dropdown-select {
-      width: 140px;
+    .setting-select {
+      padding: 6px 10px;
       background: var(--bg-tertiary);
       border: 1px solid var(--border-color);
       border-radius: 6px;
-      padding: 6px 10px;
       color: var(--text-primary);
       font-size: 12px;
-      font-family: 'Nunito', sans-serif;
       cursor: pointer;
-      transition: var(--transition);
-      appearance: none;
-      background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='%239b9ba8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-      background-repeat: no-repeat;
-      background-position: right 8px center;
-      padding-right: 28px;
+      transition: all 0.2s;
+      min-width: 120px;
     }
 
-    .dropdown-select:hover {
-      border-color: var(--border-hover);
-    }
-
-    .dropdown-select:focus {
-      outline: none;
-      border-color: var(--accent-primary);
-    }
-
-    /* Input Fields */
-    .input-group {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-
-    .input-field {
+    .setting-input {
+      padding: 6px 10px;
       background: var(--bg-tertiary);
       border: 1px solid var(--border-color);
       border-radius: 6px;
-      padding: 6px 10px;
       color: var(--text-primary);
-      font-size: 13px;
-      font-family: 'Nunito', sans-serif;
-      width: 70px;
+      font-size: 12px;
+      font-family: 'JetBrains Mono', monospace;
+      width: 60px;
       text-align: center;
-      transition: var(--transition);
     }
 
-    .input-field:hover {
-      border-color: var(--border-hover);
-    }
-
-    .input-field:focus {
-      outline: none;
-      border-color: var(--accent-primary);
-    }
-
-    .input-separator {
-      color: var(--text-tertiary);
-      font-size: 14px;
+    .dual-input {
+      display: flex;
+      align-items: center;
+      gap: 6px;
     }
 
     .input-unit {
-      font-size: 11px;
-      color: var(--text-tertiary);
+      color: var(--text-muted);
+      font-size: 10px;
     }
 
-    /* Warning Box */
-    .warning-box {
-      background: rgba(255, 165, 2, 0.1);
-      border: 1px solid rgba(255, 165, 2, 0.3);
-      border-radius: 10px;
-      padding: 12px;
-      display: flex;
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-
-    .warning-icon {
-      color: var(--accent-warning);
-      font-size: 18px;
-      flex-shrink: 0;
-    }
-
-    .warning-content {
-      flex: 1;
-    }
-
-    .warning-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--accent-warning);
-      margin-bottom: 4px;
-    }
-
-    .warning-text {
-      font-size: 11px;
-      color: var(--text-secondary);
-      line-height: 1.5;
-    }
-
-    /* Action Buttons */
-    .action-buttons {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-
-    .action-btn {
-      background: var(--bg-secondary);
+    .setting-button {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--bg-tertiary);
       border: 1px solid var(--border-color);
-      border-radius: 10px;
-      padding: 14px;
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 8px;
-      cursor: pointer;
-      transition: var(--transition);
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text-primary);
-      font-family: 'Nunito', sans-serif;
+      margin-top: 10px;
     }
 
-    .action-btn:hover {
-      border-color: var(--border-hover);
-      transform: translateY(-2px);
-      box-shadow: var(--shadow-sm);
+    .setting-button:hover {
+      background: var(--bg-primary);
+      border-color: var(--accent-primary);
     }
 
-    .action-btn.primary {
-      background: linear-gradient(135deg, var(--accent-primary) 0%, var(--accent-secondary) 100%);
-      border-color: transparent;
-      color: white;
-      font-family: 'Syne', sans-serif;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+    .setting-button.danger:hover {
+      border-color: var(--danger);
+      color: var(--danger);
     }
 
-    .action-btn.primary:hover {
-      box-shadow: 0 4px 16px rgba(108, 92, 231, 0.4);
+    /* Info Card */
+    .info-card {
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 12px;
     }
 
-    .action-btn.danger {
-      border-color: rgba(255, 107, 107, 0.3);
+    .info-text {
+      font-size: 10px;
+      color: var(--text-secondary);
+      line-height: 1.5;
     }
 
-    .action-btn.danger:hover {
-      background: rgba(255, 107, 107, 0.1);
-      border-color: var(--accent-danger);
-    }
-
-    .action-btn-icon {
-      font-size: 16px;
-    }
-
-    /* Footer */
-    .footer {
-      padding: 16px 20px;
-      border-top: 1px solid var(--border-color);
+    /* Risk Status Bar */
+    .risk-status-bar {
+      padding: 10px 14px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      margin-bottom: 12px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
       text-align: center;
     }
 
+    /* Footer */
+    .footer-actions {
+      padding: 16px;
+      border-top: 1px solid var(--border-color);
+      background: var(--bg-secondary);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .footer-info {
+      padding: 12px 20px;
+      text-align: center;
+      border-top: 1px solid var(--border-color);
+      background: var(--bg-primary);
+    }
+
     .footer-text {
-      font-size: 11px;
-      color: var(--text-tertiary);
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.3px;
     }
 
     .footer-version {
@@ -747,210 +639,243 @@
       font-weight: 600;
     }
 
-    /* Tabs */
-    .tabs {
-      display: flex;
-      gap: 4px;
-      background: var(--bg-secondary);
-      border-radius: 10px;
-      padding: 4px;
-      margin-bottom: 20px;
-    }
-
-    .tab {
-      flex: 1;
-      background: transparent;
-      border: none;
-      border-radius: 8px;
+    .action-btn {
       padding: 10px;
-      color: var(--text-secondary);
-      font-size: 13px;
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      color: var(--text-primary);
+      font-size: 11px;
       font-weight: 600;
-      font-family: 'Syne', sans-serif;
       cursor: pointer;
-      transition: var(--transition);
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
     }
 
-    .tab:hover {
+    .action-btn:hover {
+      border-color: var(--accent-primary);
+    }
+
+    .action-btn.primary {
+      background: linear-gradient(135deg, var(--accent-primary) 0%, #9b7bff 100%);
+      border-color: var(--accent-primary);
+      color: white;
+      padding: 12px;
+      font-size: 12px;
+    }
+
+    /* Custom Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      backdrop-filter: blur(4px);
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal-content {
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 16px;
+      width: 320px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+      animation: modalIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes modalIn {
+      from {
+        opacity: 0;
+        transform: scale(0.9) translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 8px;
       color: var(--text-primary);
     }
 
-    .tab.active {
-      background: var(--accent-primary);
-      color: white;
-      box-shadow: 0 2px 8px rgba(108, 92, 231, 0.3);
+    .modal-body {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.6;
+      margin-bottom: 24px;
     }
 
-    /* Scrollbar */
-    ::-webkit-scrollbar {
-      width: 6px;
+    .modal-actions {
+      display: flex;
+      gap: 12px;
     }
 
-    ::-webkit-scrollbar-track {
-      background: var(--bg-primary);
-    }
-
-    ::-webkit-scrollbar-thumb {
+    .modal-btn {
+      flex: 1;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: 1px solid var(--border-color);
       background: var(--bg-tertiary);
-      border-radius: 3px;
+      color: var(--text-primary);
     }
 
-    ::-webkit-scrollbar-thumb:hover {
-      background: var(--border-hover);
+    .modal-btn.confirm {
+      background: var(--accent-primary);
+      border-color: var(--accent-primary);
+      color: white;
     }
 
-    /* View Container */
-    .view {
-      display: none;
+    .modal-btn:hover {
+      transform: translateY(-2px);
     }
 
-    .view.active {
-      display: block;
+    .modal-btn.confirm:hover {
+      box-shadow: 0 4px 12px var(--accent-glow);
     }
   </style>
 </head>
 
 <body>
+
   <!-- Header -->
-  <div class="header">
-    <div class="header-content">
-      <div class="logo-section">
-        <div class="logo-icon">🧠</div>
-        <div class="logo-text">
-          <h1>PersonaSync AI</h1>
+  <div class="sidebar-header">
+    <div class="header-top">
+      <div class="brand">
+        <img src="logo.png" alt="PersonaSync Logo" class="brand-logo">
+        <div>
+          <div class="brand-name">PersonaSync</div>
+          <div class="brand-subtitle">AI EXTENSION</div>
         </div>
       </div>
       <div class="status-badge">
-        <div class="status-dot"></div>
-        <span id="ollamaStatus" title="Ollama Status">Active</span>
+        <span class="status-dot"></span>
+        ACTIVE
       </div>
     </div>
-  </div>
 
-  <!-- Tabs -->
-  <div style="padding: 16px 20px 0;">
-    <div class="tabs">
-      <button class="tab active" id="tabHome">Home</button>
-      <button class="tab" id="tabSettings">Settings</button>
+    <div class="nav-tabs">
+      <button class="nav-tab active" id="tabHome">HOME</button>
+      <button class="nav-tab" id="tabSettings">SETTINGS</button>
     </div>
   </div>
 
-  <!-- Home View -->
-  <div class="view active" id="home-view">
-    <div class="main-content">
-      <!-- Platforms Section -->
+  <!-- Content -->
+  <div class="sidebar-content">
+    <!-- HOME VIEW -->
+    <div id="home-view" class="view-content active">
+      <!-- Supported Platforms -->
       <div class="section">
         <div class="section-header">
-          <span class="section-icon">💬</span>
-          <h2 class="section-title">Supported Platforms</h2>
+          <span>SUPPORTED PLATFORMS</span>
         </div>
-        <div class="platforms-grid" id="platformsGrid">
+        <div class="platform-grid">
           <div class="platform-card active" data-platform="whatsapp">
-            <div class="platform-content">
-              <span class="platform-icon">💚</span>
-              <div class="platform-name">WhatsApp</div>
-              <div class="platform-status">
-                <span>●</span>
-                <span class="status-text">Active</span>
-              </div>
+            <div class="platform-icon">💚</div>
+            <div class="platform-name">WhatsApp</div>
+            <div class="platform-status">
+              <span class="status-dot-mini"></span>
+              <span class="status-text">Active</span>
             </div>
+            <div class="checkmark">✓</div>
           </div>
           <div class="platform-card" data-platform="discord">
-            <div class="platform-content">
-              <span class="platform-icon">🎮</span>
-              <div class="platform-name">Discord</div>
-              <div class="platform-status">
-                <span>○</span>
-                <span class="status-text">Inactive</span>
-              </div>
+            <div class="platform-icon">🎮</div>
+            <div class="platform-name">Discord</div>
+            <div class="platform-status">
+              <span class="status-dot-mini"></span>
+              <span class="status-text">Inactive</span>
             </div>
+            <div class="checkmark">✓</div>
           </div>
           <div class="platform-card" data-platform="google_chat">
-            <div class="platform-content">
-              <span class="platform-icon">💼</span>
-              <div class="platform-name">Google Chat</div>
-              <div class="platform-status">
-                <span>●</span>
-                <span class="status-text">Active</span>
-              </div>
+            <div class="platform-icon">💼</div>
+            <div class="platform-name">G Chat</div>
+            <div class="platform-status">
+              <span class="status-dot-mini"></span>
+              <span class="status-text">Inactive</span>
             </div>
+            <div class="checkmark">✓</div>
           </div>
           <div class="platform-card" data-platform="instagram">
-            <div class="platform-content">
-              <span class="platform-icon">📸</span>
-              <div class="platform-name">Instagram</div>
-              <div class="platform-status">
-                <span>●</span>
-                <span class="status-text">Active</span>
-              </div>
+            <div class="platform-icon">📷</div>
+            <div class="platform-name">Instagram</div>
+            <div class="platform-status">
+              <span class="status-dot-mini"></span>
+              <span class="status-text">Inactive</span>
             </div>
+            <div class="checkmark">✓</div>
           </div>
         </div>
       </div>
 
-      <!-- AI Model Section -->
+      <!-- AI Model Configuration -->
       <div class="section">
         <div class="section-header">
-          <span class="section-icon">🤖</span>
-          <h2 class="section-title">AI Model Configuration</h2>
+          <span>AI MODEL CONFIGURATION</span>
         </div>
         <div class="model-config">
-          <div class="model-header">
-            <span class="model-label">Local Model</span>
-            <span class="model-status">
-              <span class="model-status-dot"></span>
-              <span>Ready</span>
-            </span>
+          <div class="model-label">
+            <span class="model-label-text">Ollama Engine</span>
+            <div class="model-status-text">
+              <span class="status-dot"></span>
+              <span id="ollamaStatus">Checking...</span>
+            </div>
           </div>
           <select class="model-select" id="modelSelect">
-            <option value="" disabled selected>Select Model</option>
-            <option value="mistral">Mistral</option>
+            <option value="" disabled selected>Loading models...</option>
           </select>
         </div>
       </div>
 
-      <!-- Test Area Section -->
+      <!-- Test Reply Generation -->
       <div class="section">
         <div class="section-header">
-          <span class="section-icon">🧪</span>
-          <h2 class="section-title">Test Reply Generation</h2>
+          <span>TEST REPLY GENERATION</span>
         </div>
         <div class="test-area">
-          <textarea class="test-input" id="testInput"
-            placeholder="Type a test message to see how PersonaSync AI would respond..."></textarea>
-          <button class="generate-btn" id="testGenerateBtn">⚡ Generate Reply</button>
-          <div class="response-area" id="testOutput"></div>
-        </div>
-      </div>
-
-      <!-- Quick Actions -->
-      <div class="section">
-        <div class="action-buttons">
-          <button class="action-btn danger" id="clearDataBtn" style="width: 100%; grid-column: span 2;">
-            <span class="action-btn-icon">🗑️</span>
-            <span>Clear All Data</span>
+          <textarea class="test-input" id="testInput" placeholder="Type a message to test PersonaSync AI..."></textarea>
+          <button class="btn-primary" id="testGenerateBtn">
+            <span>⚡</span>
+            GENERATE REPLY
           </button>
+          <div class="test-output" id="testOutput"></div>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- Settings View -->
-  <div class="view" id="settings-view">
-    <div class="main-content">
+    <!-- SETTINGS VIEW -->
+    <div id="settings-view" class="view-content">
       <!-- General Settings -->
       <div class="section">
         <div class="section-header">
-          <span class="section-icon">⚙️</span>
-          <h2 class="section-title">General Settings</h2>
+          <span>GENERAL SETTINGS</span>
         </div>
         <div class="settings-group">
           <div class="setting-item">
             <div class="setting-info">
-              <div class="setting-label">Auto Sync</div>
-              <div class="setting-description">Automatically sync personas across platforms</div>
+              <div class="setting-name">Auto Sync</div>
+              <div class="setting-desc">Automatically reply to messages</div>
             </div>
             <label class="toggle-switch">
               <input type="checkbox" id="toggleAutoSync" checked>
@@ -959,8 +884,8 @@
           </div>
           <div class="setting-item">
             <div class="setting-info">
-              <div class="setting-label">Privacy Shield</div>
-              <div class="setting-description">Hide AI indicators from recipients</div>
+              <div class="setting-name">Privacy Shield</div>
+              <div class="setting-desc">Anonymize personal data before processing</div>
             </div>
             <label class="toggle-switch">
               <input type="checkbox" id="togglePrivacyShield" checked>
@@ -969,28 +894,86 @@
           </div>
           <div class="setting-item">
             <div class="setting-info">
-              <div class="setting-label">Approval Mode</div>
-              <div class="setting-description">Control how AI-generated messages are handled</div>
+              <div class="setting-name">Approval Mode</div>
+              <div class="setting-desc">Control message handling</div>
             </div>
-            <select class="dropdown-select" id="approvalModeSelect">
+            <select class="setting-select" id="approvalModeSelect">
               <option value="auto-send">Auto-Send</option>
-              <option value="manual">Manual Approval</option>
+              <option value="review-first">Review First</option>
+              <option value="manual-only">Manual Only</option>
             </select>
           </div>
+        </div>
+      </div>
+
+      <!-- Risk Mitigation -->
+      <div class="section">
+        <div class="section-header">
+          <span>PLATFORM RISK MITIGATION</span>
+        </div>
+        <div class="risk-status-bar" id="riskStatusText">
+          Risk Level: LOW ✅ • Replies: 0/20
+        </div>
+        <div class="info-card">
+          <div class="info-text">These settings help reduce detection risk on automation-prohibited platforms.</div>
+        </div>
+        <div class="settings-group">
+          <div class="setting-item">
+            <div class="setting-info">
+              <div class="setting-name">Max Replies Per Hour</div>
+              <div class="setting-desc">Prevent spam detection</div>
+            </div>
+            <input type="number" class="setting-input" id="maxRepliesPerHour" value="20">
+          </div>
+          <div class="setting-item">
+            <div class="setting-info">
+              <div class="setting-name">Random Delay (ms)</div>
+              <div class="setting-desc">Human-like typing delays</div>
+            </div>
+            <div class="dual-input">
+              <input type="number" class="setting-input" id="randomDelayMin" value="2000">
+              <span class="input-unit">-</span>
+              <input type="number" class="setting-input" id="randomDelayMax" value="8000">
+            </div>
+          </div>
+          <div class="setting-item">
+            <div class="setting-info">
+              <div class="setting-name">Skip Reply Chance</div>
+              <div class="setting-desc">Act human by skipping sometimes</div>
+            </div>
+            <div class="dual-input">
+              <input type="number" class="setting-input" id="nonReplyChance" value="10">
+              <span class="input-unit">%</span>
+            </div>
+          </div>
+          <div class="setting-item">
+            <div class="setting-info">
+              <div class="setting-name">Per-Conversation Limit</div>
+              <div class="setting-desc">Max consecutive AI replies</div>
+            </div>
+            <input type="number" class="setting-input" id="perConversationLimit" value="5">
+          </div>
+        </div>
+        <div class="button-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
+          <button class="setting-button" id="viewRiskStatsBtn">
+            <span>📊</span> Stats
+          </button>
+          <button class="setting-button" id="resetRiskMetricsBtn">
+            <span>🔄</span> Reset
+          </button>
         </div>
       </div>
 
       <!-- Privacy & Security -->
       <div class="section">
         <div class="section-header">
-          <span class="section-icon">🔒</span>
-          <h2 class="section-title">Privacy & Security</h2>
+          <span>PRIVACY & SECURITY</span>
         </div>
         <div class="settings-group">
           <div class="setting-item">
             <div class="setting-info">
-              <div class="setting-label">Master Kill Switch</div>
-              <div class="setting-description">Disable all extension features instantly</div>
+              <div class="setting-name">Master Kill Switch</div>
+              <div class="setting-desc">Instantly disable all features</div>
             </div>
             <label class="toggle-switch">
               <input type="checkbox" id="toggleMasterSwitch" checked>
@@ -999,8 +982,8 @@
           </div>
           <div class="setting-item">
             <div class="setting-info">
-              <div class="setting-label">Data Collection</div>
-              <div class="setting-description">Allow local message analysis (improves accuracy)</div>
+              <div class="setting-name">Data Collection</div>
+              <div class="setting-desc">Allow local message analysis</div>
             </div>
             <label class="toggle-switch">
               <input type="checkbox" id="toggleDataCollection" checked>
@@ -1008,87 +991,41 @@
             </label>
           </div>
         </div>
+        <button class="setting-button danger" id="clearDataBtn">
+          <span>🗑️</span> Clear All Data
+        </button>
       </div>
-
-      <!-- Platform Risk Mitigation -->
-      <div class="section">
-        <div class="warning-box">
-          <span class="warning-icon">⚠️</span>
-          <div class="warning-content">
-            <div class="warning-title">Platform Risk Mitigation</div>
-            <div class="warning-text">These settings help reduce detection risk on platforms that prohibit automation
-            </div>
-          </div>
-        </div>
-
-        <div class="settings-group">
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-label">Max Replies Per Hour</div>
-              <div class="setting-description">Prevent spam detection (20 recommended)</div>
-            </div>
-            <input type="number" class="input-field" id="maxRepliesPerHour" value="20" style="width: 60px;">
-          </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-label">Random Delay (Min-Max)</div>
-              <div class="setting-description">Add human-like typing delays (2-8 sec)</div>
-            </div>
-            <div class="input-group">
-              <input type="number" class="input-field" id="randomDelayMin" value="2000">
-              <span class="input-separator">–</span>
-              <input type="number" class="input-field" id="randomDelayMax" value="8000">
-              <span class="input-unit">ms</span>
-            </div>
-          </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-label">Random Non-Reply Chance</div>
-              <div class="setting-description">Occasionally skip replies (10% = act human)</div>
-            </div>
-            <div class="input-group">
-              <input type="number" class="input-field" id="nonReplyChance" value="10" style="width: 50px;">
-              <span class="input-unit">%</span>
-            </div>
-          </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-label">Per-Conversation Limit</div>
-              <div class="setting-description">Max replies per conversation per hour</div>
-            </div>
-            <div class="input-group">
-              <input type="number" class="input-field" id="perConversationLimit" value="5" style="width: 50px;">
-              <span class="input-unit">replies</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="action-buttons" style="margin-top: 12px;">
-          <button class="action-btn" id="viewRiskStatsBtn">
-            <span class="action-btn-icon">📊</span>
-            <span>Risk Stats</span>
-          </button>
-          <button class="action-btn" id="resetRiskMetricsBtn">
-            <span class="action-btn-icon">🔄</span>
-            <span>Reset Metrics</span>
-          </button>
-
-          <div class="setting-item" id="riskStatusBox"
-            style="grid-column: span 2; background: #2c2c36; border: 1px solid var(--border-color); border-radius: 6px; padding: 10px; margin-top: 8px; font-size: 0.9em; display: flex; align-items: center; justify-content: center;">
-            <span id="riskStatusText">Loading status...</span>
-          </div>
-        </div>
-      </div>
-
-
     </div>
   </div>
 
-  <!-- Footer -->
-  <div class="footer">
+  <!-- Footer Actions -->
+  <div class="footer-actions">
+    <button class="action-btn primary" id="syncNowBtn">
+      <span>🔄</span> SYNC NOW
+    </button>
+    <button class="action-btn" id="exportBtnAlt">
+      <span>💾</span> EXPORT REPORT
+    </button>
+  </div>
+
+  <!-- Info Footer -->
+  <footer class="footer-info">
     <p class="footer-text">
-      <span class="footer-version">PersonaSync AI v1.0.0</span> • Powered by AI 🔥
+      PersonaSync AI extension <span class="footer-version">v1.0.0</span><br>
+      &copy; 2026 Powered by Eris-Innovations. All rights reserved.
     </p>
+  </footer>
+
+  <!-- Custom Modal Structure -->
+  <div class="modal-overlay" id="customModal">
+    <div class="modal-content">
+      <div class="modal-title" id="modalTitle">Confirm Action</div>
+      <div class="modal-body" id="modalBody">Are you sure you want to proceed?</div>
+      <div class="modal-actions">
+        <button class="modal-btn" id="modalCancel">Cancel</button>
+        <button class="modal-btn confirm" id="modalConfirm">Confirm</button>
+      </div>
+    </div>
   </div>
 
   <script src="popup.js" type="module"></script>

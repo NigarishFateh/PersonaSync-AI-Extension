@@ -5,10 +5,12 @@
     'use strict';
 
     console.log('PersonaSync AI: Discord content script loaded');
+    console.log("PersonaSync loaded");
 
     // Discord-specific selectors
     const SELECTORS = {
         messageList: [
+            '[role="log"]',
             '[class*="messagesWrapper"]',
             '[class*="scrollerInner-"]',
             '[role="list"][class*="scrollerBase-"]'
@@ -54,7 +56,7 @@
                     onMessage: (data) => this.handleIncomingMessage(data)
                 });
 
-                await this.messageObserver.start();
+                await this.messageObserver.startObserving();
 
                 // Listen for messages from background
                 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -142,9 +144,10 @@
 
             // 4. Detect if Outgoing
             // Heuristic: Messages that are "isLocalBot" are local echoes.
-            // Also, Discord often has specific attributes for the current user's messages in some views.
+            // Also check for "You" in aria-label as suggested for better detection.
             const isLocal = messageElement.querySelector('[class*="localBot-"]') !== null ||
-                messageElement.classList.contains('isSending-');
+                messageElement.classList.contains('isSending-') ||
+                messageElement.querySelector('[aria-label*="You"]') !== null;
 
             // 5. Extract Timestamp
             let timestamp = Date.now();
@@ -166,7 +169,7 @@
         }
 
         handleIncomingMessage(data) {
-            console.log(`PersonaSync AI: Incoming Discord message from ${data.sender}:`, data.text.substring(0, 50));
+            console.log("New Discord message detected:", data.text);
 
             chrome.runtime.sendMessage({
                 type: 'MESSAGE_DETECTED',

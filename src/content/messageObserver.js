@@ -24,27 +24,39 @@
         /**
          * Starts observing for messages
          */
-        async start() {
-            if (this.isRunning) return;
+        async startObserving() {
+            if (this.isRunning) return true;
+            if (!this.config || !this.config.selectors) {
+                console.warn('PersonaSync AI: Message observer started without valid configuration');
+                return false;
+            }
 
             console.log(`PersonaSync AI: Starting generic message observer for ${this.config.platform}`);
 
             try {
                 // 1. Watch message container nodes (Wait for the list to appear)
+                let target = document.body || document.documentElement;
                 if (this.config.selectors.messageList) {
-                    await window.PersonaSyncObserver.waitForElement(this.config.selectors.messageList);
+                    try {
+                        target = await window.PersonaSyncObserver.waitForElement(this.config.selectors.messageList);
+                    } catch (e) {
+                        console.warn(`PersonaSync AI: Could not find specific message list for ${this.config.platform}, falling back to body`);
+                    }
                 }
 
                 // 2. Initialize MutationObserver (via global PersonaSyncObserver)
                 this.observerId = window.PersonaSyncObserver.observeAdditions(
                     this.config.selectors.messageItem,
-                    (node) => this.handleNewNode(node)
+                    (node) => this.handleNewNode(node),
+                    target
                 );
 
                 this.isRunning = true;
                 console.log(`PersonaSync AI: Message observer for ${this.config.platform} is active`);
+                return true;
             } catch (error) {
                 console.error(`PersonaSync AI: Failed to start message observer for ${this.config.platform}`, error);
+                return false;
             }
         }
 
@@ -53,6 +65,8 @@
          * @param {Element} node 
          */
         handleNewNode(node) {
+            if (!this.config || !this.config.parser) return;
+
             // No duplicate detections
             if (this.processedNodes.has(node)) return;
             this.processedNodes.add(node);
@@ -85,12 +99,13 @@
         /**
          * Stops the observer
          */
-        stop() {
+        stopObserving() {
             if (this.observerId) {
                 window.PersonaSyncObserver.disconnect(this.observerId);
                 this.observerId = null;
             }
             this.isRunning = false;
+            return true;
         }
     }
 

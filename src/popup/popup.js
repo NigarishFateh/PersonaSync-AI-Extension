@@ -5,46 +5,69 @@ import { TypingSimulator } from '../services/typingSimulator.js';
 document.addEventListener('DOMContentLoaded', async () => {
 	const ids = [
 		'toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
-		'clearDataBtn', 'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'ollamaStatus'
+		'clearDataBtn', 'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'ollamaStatus',
+		'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn'
 	];
 
 	const els = {};
 	ids.forEach(id => { els[id] = document.getElementById(id); });
 
-	// Platform status buttons
-	const platformButtons = document.querySelectorAll('.platform-status-btn');
-
-	// Load saved settings
-	const DEFAULTS = {
-		autoSync: true,
-		privacyShield: true,
-		approvalMode: 'auto-send',
-		status: 'Active',
-		selectedModel: '',
-		platforms: {
-			whatsapp: true,
-			discord: true,
-			google_chat: true,
-			instagram: true
-		}
+	// Custom Modal Logic
+	const modal = {
+		overlay: document.getElementById('customModal'),
+		title: document.getElementById('modalTitle'),
+		body: document.getElementById('modalBody'),
+		confirm: document.getElementById('modalConfirm'),
+		cancel: document.getElementById('modalCancel'),
+		resolve: null
 	};
+
+	const customConfirm = (title, message) => {
+		return new Promise((resolve) => {
+			modal.title.textContent = title;
+			modal.body.textContent = message;
+			modal.overlay.classList.add('active');
+			modal.resolve = resolve;
+		});
+	};
+
+	modal.confirm.addEventListener('click', () => {
+		modal.overlay.classList.remove('active');
+		if (modal.resolve) modal.resolve(true);
+	});
+
+	modal.cancel.addEventListener('click', () => {
+		modal.overlay.classList.remove('active');
+		if (modal.resolve) modal.resolve(false);
+	});
 
 	// Initialize UI
 	function loadSettings() {
 		chrome.storage.sync.get(['uiPrefs', 'approvalMode'], (res) => {
+			const DEFAULTS = {
+				autoSync: true,
+				privacyShield: true,
+				approvalMode: 'auto-send',
+				status: 'Active',
+				selectedModel: '',
+				platforms: {
+					whatsapp: true,
+					discord: true,
+					google_chat: false,
+					instagram: false
+				}
+			};
+
 			const prefs = res.uiPrefs || DEFAULTS;
 			const approvalMode = res.approvalMode || DEFAULTS.approvalMode;
 
 			if (els.toggleAutoSync) els.toggleAutoSync.checked = !!prefs.autoSync;
 			if (els.togglePrivacyShield) els.togglePrivacyShield.checked = !!prefs.privacyShield;
-			// document.querySelector('.status-text').textContent = prefs.status || DEFAULTS.status; // Removed as new UI uses different status indicator
 
-			// Set approval mode
 			if (els.approvalModeSelect) {
 				els.approvalModeSelect.value = approvalMode;
 			}
 
-			// Set selected model if available
 			if (prefs.selectedModel && els.modelSelect) {
 				els.modelSelect.value = prefs.selectedModel;
 			}
@@ -65,7 +88,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 			});
 		});
 
-		// Load privacy settings
 		chrome.storage.local.get(['privacyEnabled', 'dataCollectionEnabled'], (res) => {
 			if (els.toggleMasterSwitch) {
 				els.toggleMasterSwitch.checked = res.privacyEnabled !== false;
@@ -75,29 +97,29 @@ document.addEventListener('DOMContentLoaded', async () => {
 			}
 		});
 
-		// Load risk mitigation settings
 		chrome.storage.local.get(['PersonaSyncRiskConfig'], (res) => {
 			const config = res.PersonaSyncRiskConfig || {};
-			if (document.getElementById('maxRepliesPerHour')) {
-				document.getElementById('maxRepliesPerHour').value = config.maxRepliesPerHour || 20;
-			}
-			if (document.getElementById('randomDelayMin')) {
-				document.getElementById('randomDelayMin').value = config.randomDelayMin || 2000;
-			}
-			if (document.getElementById('randomDelayMax')) {
-				document.getElementById('randomDelayMax').value = config.randomDelayMax || 8000;
-			}
-			if (document.getElementById('nonReplyChance')) {
-				document.getElementById('nonReplyChance').value = (config.nonReplyChance || 0.1) * 100;
-			}
-			if (document.getElementById('perConversationLimit')) {
-				document.getElementById('perConversationLimit').value = config.perConversationLimit || 5;
-			}
+			const mapping = {
+				maxRepliesPerHour: 20,
+				randomDelayMin: 2000,
+				randomDelayMax: 8000,
+				nonReplyChance: 10,
+				perConversationLimit: 5
+			};
+
+			Object.keys(mapping).forEach(key => {
+				const el = document.getElementById(key);
+				if (el) {
+					let val = config[key];
+					if (key === 'nonReplyChance') val = (val !== undefined ? val : 0.1) * 100;
+					else val = val !== undefined ? val : mapping[key];
+					el.value = val;
+				}
+			});
 		});
 
-		// Update risk status display
 		updateRiskStatus();
-		setInterval(updateRiskStatus, 5000); // Update every 5 seconds
+		setInterval(updateRiskStatus, 5000);
 	}
 
 	function saveSettings() {
@@ -109,14 +131,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 			platforms: {}
 		};
 
-		// Save platform states
 		const platformCards = document.querySelectorAll('.platform-card');
 		platformCards.forEach(card => {
 			const platform = card.dataset.platform;
 			prefs.platforms[platform] = card.classList.contains('active');
 		});
 
-		// Save approval mode separately
 		const approvalMode = els.approvalModeSelect ? els.approvalModeSelect.value : 'auto-send';
 		chrome.storage.sync.set({ uiPrefs: prefs, approvalMode: approvalMode });
 	}
@@ -143,7 +163,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 		});
 	}
 
-	// Update risk status display
 	function updateRiskStatus() {
 		chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, (response) => {
 			if (response && response.data) {
@@ -161,15 +180,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 		});
 	}
 
-	// AI Initialization
 	async function initAI() {
 		const isConnected = await OllamaService.checkConnection();
 		if (isConnected) {
-			els.ollamaStatus.textContent = 'Active'; // Changed text to match UI
-			els.ollamaStatus.title = "Ollama Connected";
-			els.ollamaStatus.style.color = 'var(--accent-success)'; // Green
+			els.ollamaStatus.textContent = 'Ready';
+			els.ollamaStatus.parentElement.querySelector('.status-dot').style.background = 'var(--success)';
 
-			// Populate models
 			try {
 				const models = await OllamaService.getModels();
 				const currentSelection = els.modelSelect.value;
@@ -182,233 +198,148 @@ document.addEventListener('DOMContentLoaded', async () => {
 					els.modelSelect.appendChild(opt);
 				});
 
-				// Restore selection if valid, or default to first
 				if (currentSelection && models.some(m => m.name === currentSelection)) {
 					els.modelSelect.value = currentSelection;
 				} else if (models.length > 0) {
-					// If stored model is not found, or no model selected, try to find mistral or phi
 					const preferred = models.find(m => m.name.includes('mistral') || m.name.includes('phi'));
-					if (preferred) els.modelSelect.value = preferred.name;
-					else els.modelSelect.value = models[0].name;
-					saveSettings(); // Save the default selection
+					els.modelSelect.value = preferred ? preferred.name : models[0].name;
+					saveSettings();
 				}
 			} catch (e) {
 				console.error("Error fetching models", e);
 			}
 		} else {
-			els.ollamaStatus.textContent = 'Inactive';
-			els.ollamaStatus.title = "Ollama Not Found (Is it running?)";
-			els.ollamaStatus.style.color = 'var(--accent-danger)'; // Red
+			els.ollamaStatus.textContent = 'Offline';
+			els.ollamaStatus.parentElement.querySelector('.status-dot').style.background = 'var(--danger)';
 		}
 	}
 
-	// Wire settings toggles
-	['toggleAutoSync', 'togglePrivacyShield']
-		.forEach(k => {
-			const el = els[k]; if (!el) return;
-			el.addEventListener('change', () => { saveSettings(); });
-		});
+	// Config Listeners
+	['toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'modelSelect'].forEach(id => {
+		if (els[id]) els[id].addEventListener('change', saveSettings);
+	});
 
-	// Wire approval mode select
-	if (els.approvalModeSelect) {
-		els.approvalModeSelect.addEventListener('change', () => { saveSettings(); });
-	}
-
-	if (els.modelSelect) {
-		els.modelSelect.addEventListener('change', () => saveSettings());
-	}
-
-	// Wire platform cards
-	const platformCards = document.querySelectorAll('.platform-card');
-	platformCards.forEach(card => {
+	document.querySelectorAll('.platform-card').forEach(card => {
 		card.addEventListener('click', () => {
 			card.classList.toggle('active');
 			const statusText = card.querySelector('.platform-status .status-text');
-			if (card.classList.contains('active')) {
-				if (statusText) statusText.textContent = 'Active';
-			} else {
-				if (statusText) statusText.textContent = 'Inactive';
-			}
+			if (statusText) statusText.textContent = card.classList.contains('active') ? 'Active' : 'Inactive';
 			saveSettings();
 		});
 	});
 
-
-
-	// Test Generation Handlers
+	// Test Generation
 	els.testGenerateBtn.addEventListener('click', async () => {
 		const promptText = els.testInput.value;
 		const model = els.modelSelect.value;
 
-		if (!promptText) return;
-		if (!model) {
-			els.testOutput.textContent = "Please select a model first.";
+		if (!promptText || !model) {
+			if (!model) alert("Please select a model.");
 			return;
 		}
 
 		els.testGenerateBtn.disabled = true;
-		els.testGenerateBtn.textContent = "Generating...";
+		els.testGenerateBtn.innerHTML = '<span>⏳</span> Generating...';
 		els.testOutput.textContent = "Thinking...";
-
-		const start = Date.now();
+		els.testOutput.classList.add('active');
 
 		try {
-			// Build prompt
 			const fullPrompt = PromptEngine.buildPrompt({
-				personality: "casual and expressive", // Default for test
-				context: "Testing AI integration",
+				personality: "casual",
+				context: "Testing PersonaSync",
 				platformTone: "neutral",
 				inputMessage: promptText
 			});
 
-			const reply = await OllamaService.generateResponse(
-				model,
-				fullPrompt,
-				{},
-				"I couldn't generate a reply at this time."
-			);
-			const duration = Date.now() - start;
-
-			// Clear thinking message
+			const reply = await OllamaService.generateResponse(model, fullPrompt, {}, "Fallback reply.");
 			els.testOutput.innerHTML = '';
-
-			// Simulate typing
 			await TypingSimulator.type(els.testOutput, reply);
-
-			// Append meta info after typing
-			const meta = document.createElement('div');
-			meta.innerHTML = `<br><br><small style="color:var(--text-secondary)">Generated in ${duration}ms</small>`;
-			els.testOutput.appendChild(meta);
-
 		} catch (error) {
-			els.testOutput.textContent = "Error generating reply: " + error.message;
+			els.testOutput.textContent = "Error: " + error.message;
 		} finally {
 			els.testGenerateBtn.disabled = false;
-			els.testGenerateBtn.textContent = "Generate Reply";
+			els.testGenerateBtn.innerHTML = '<span>⚡</span> GENERATE REPLY';
 		}
 	});
 
-	els.clearDataBtn.addEventListener('click', () => {
-		if (confirm('Are you sure you want to clear all data? This cannot be undone.')) {
-			chrome.runtime.sendMessage({ type: 'CLEAR_ALL_DATA' }, (response) => {
-				if (response && response.success) {
-					alert('All data has been cleared.');
-					chrome.storage.sync.remove('uiPrefs', () => { loadSettings(); });
+	// Actions
+	if (els.syncNowBtn) {
+		els.syncNowBtn.addEventListener('click', () => {
+			const btn = els.syncNowBtn;
+			const originalText = btn.innerHTML;
+			btn.innerHTML = '<span>⏳</span> SYNCING...';
+			btn.disabled = true;
+
+			chrome.runtime.sendMessage({ type: 'FORCE_SYNC' }, (response) => {
+				setTimeout(() => {
+					btn.innerHTML = '<span>✅</span> SYNCED';
+					setTimeout(() => {
+						btn.innerHTML = originalText;
+						btn.disabled = false;
+					}, 2000);
+				}, 1500);
+			});
+		});
+	}
+
+	const handleExport = () => {
+		chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, (response) => {
+			if (response && response.data) {
+				const stats = response.data;
+				const report = `PersonaSync AI Risk Report\nGenerated: ${new Date().toLocaleString()}\n\nReplies: ${stats.lastHour.totalReplies}/${stats.config.maxRepliesPerHour}\nRisk: ${stats.lastHour.totalReplies > (stats.config.maxRepliesPerHour * 0.7) ? 'HIGH' : 'LOW'}`;
+				const blob = new Blob([report], { type: 'text/plain' });
+				const url = URL.createObjectURL(blob);
+				const a = document.createElement('a');
+				a.href = url;
+				a.download = `PersonaSync-Report-${Date.now()}.txt`;
+				a.click();
+			}
+		});
+	};
+
+	if (els.exportBtnAlt) els.exportBtnAlt.addEventListener('click', handleExport);
+	if (els.viewRiskStatsBtn) els.viewRiskStatsBtn.addEventListener('click', handleExport);
+
+	els.clearDataBtn.addEventListener('click', async () => {
+		const confirmed = await customConfirm('Clear All Data', 'Are you sure you want to clear all PersonaSync data? This action cannot be undone.');
+		if (confirmed) {
+			chrome.runtime.sendMessage({ type: 'CLEAR_ALL_DATA' }, (res) => {
+				if (res && res.success) {
+					chrome.storage.sync.remove('uiPrefs', () => loadSettings());
 				}
 			});
 		}
 	});
 
-
-
-	// Privacy controls
-	if (els.toggleMasterSwitch) {
-		els.toggleMasterSwitch.addEventListener('change', () => {
-			const enabled = els.toggleMasterSwitch.checked;
-			chrome.runtime.sendMessage(
-				{ type: 'SET_MASTER_SWITCH', data: { enabled } },
-				() => { }
-			);
+	if (els.resetRiskMetricsBtn) {
+		els.resetRiskMetricsBtn.addEventListener('click', async () => {
+			const confirmed = await customConfirm('Reset Metrics', 'Reset all risk mitigation activity history?');
+			if (confirmed) {
+				chrome.runtime.sendMessage({ type: 'RESET_RISK_METRICS' }, () => updateRiskStatus());
+			}
 		});
 	}
 
-	if (els.toggleDataCollection) {
-		els.toggleDataCollection.addEventListener('change', () => {
-			const enabled = els.toggleDataCollection.checked;
-			chrome.runtime.sendMessage(
-				{ type: 'SET_DATA_COLLECTION', data: { enabled } },
-				() => { }
-			);
-		});
-	}
+	['toggleMasterSwitch', 'toggleDataCollection'].forEach(id => {
+		if (els[id]) {
+			els[id].addEventListener('change', () => {
+				const type = id === 'toggleMasterSwitch' ? 'SET_MASTER_SWITCH' : 'SET_DATA_COLLECTION';
+				chrome.runtime.sendMessage({ type, data: { enabled: els[id].checked } });
+			});
+		}
+	});
 
-
-
-	// Risk Mitigation Controls
 	const riskConfigInputs = ['maxRepliesPerHour', 'randomDelayMin', 'randomDelayMax', 'nonReplyChance', 'perConversationLimit'];
-
-	riskConfigInputs.forEach(inputId => {
-		const inputEl = document.getElementById(inputId);
-		if (inputEl) {
-			inputEl.addEventListener('change', async () => {
-				let value = inputEl.value;
-
-				// Convert percentage to decimal for nonReplyChance
-				if (inputId === 'nonReplyChance') {
-					value = parseFloat(value) / 100;
-				} else {
-					value = parseInt(value);
-				}
-
-				await chrome.runtime.sendMessage({
-					type: 'UPDATE_RISK_CONFIG',
-					data: { key: inputId, value }
-				});
-
-				console.log(`PersonaSync AI: Updated ${inputId} to ${value}`);
+	riskConfigInputs.forEach(id => {
+		const el = document.getElementById(id);
+		if (el) {
+			el.addEventListener('change', async () => {
+				let val = el.id === 'nonReplyChance' ? parseFloat(el.value) / 100 : parseInt(el.value);
+				await chrome.runtime.sendMessage({ type: 'UPDATE_RISK_CONFIG', data: { key: id, value: val } });
 				updateRiskStatus();
 			});
 		}
 	});
-
-	// Risk Statistics Button
-	const viewRiskStatsBtn = document.getElementById('viewRiskStatsBtn');
-	if (viewRiskStatsBtn) {
-		viewRiskStatsBtn.addEventListener('click', () => {
-			chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, (response) => {
-				if (response && response.data) {
-					const stats = response.data;
-					const reportText = `
-Platform Risk Mitigation Report
-================================
-
-Generated: ${new Date(stats.timestamp).toLocaleString()}
-
-Configuration:
-  Max Replies/Hour: ${stats.config.maxRepliesPerHour}
-  Random Delay: ${stats.config.randomDelayMin}ms - ${stats.config.randomDelayMax}ms
-  Non-Reply Chance: ${(stats.config.nonReplyChance * 100).toFixed(1)}%
-  Per-Conversation Limit: ${stats.config.perConversationLimit}
-
-Last Hour Activity:
-  Total Replies: ${stats.lastHour.totalReplies}
-  Total Skipped: ${stats.lastHour.totalSkipped}
-
-Per-Platform Breakdown:
-${Object.entries(stats.lastHour.byPlatform).map(([platform, data]) => `
-  ${platform.toUpperCase()}:
-    Replies: ${data.repliesSent}/${stats.config.maxRepliesPerHour}
-    Skipped: ${data.skipped}
-    Risk Level: ${data.riskLevel}
-`).join('')}
-					`.trim();
-
-					const blob = new Blob([reportText], { type: 'text/plain' });
-					const url = URL.createObjectURL(blob);
-					const a = document.createElement('a');
-					a.href = url;
-					a.download = `PersonaSync-Risk-Report-${Date.now()}.txt`;
-					a.click();
-					URL.revokeObjectURL(url);
-				}
-			});
-		});
-	}
-
-	// Reset Risk Metrics Button
-	const resetRiskMetricsBtn = document.getElementById('resetRiskMetricsBtn');
-	if (resetRiskMetricsBtn) {
-		resetRiskMetricsBtn.addEventListener('click', () => {
-			if (confirm('Reset all risk mitigation metrics? This will clear activity history.')) {
-				chrome.runtime.sendMessage({ type: 'RESET_RISK_METRICS' }, (response) => {
-					if (response && response.success) {
-						alert('Risk metrics have been reset.');
-						updateRiskStatus();
-					}
-				});
-			}
-		});
-	}
 
 	loadSettings();
 	initAI();
