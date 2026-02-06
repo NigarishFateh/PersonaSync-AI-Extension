@@ -26,6 +26,12 @@
         "http://localhost/*",
         "http://127.0.0.1/*"
     ],
+    "web_accessible_resources": [
+        {
+            "resources": [".env"],
+            "matches": ["<all_urls>"]
+        }
+    ],
     "background": {
         "service_worker": "src/background/serviceWorker.js"
     },

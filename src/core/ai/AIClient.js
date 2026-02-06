@@ -57,18 +57,29 @@
             this.providers = [];
             this.currentProviderIndex = 0;
             this.apiKeys = {};
-            this.loadSettings();
+            this.initialized = false;
+            this.initPromise = this.loadSettings();
         }
 
         async loadSettings() {
-            return new Promise((resolve) => {
+            return new Promise(async (resolve) => {
+                // Get the correct global scope (works in both window and service worker)
+                const globalScope = (typeof self !== 'undefined' &&
+                    (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
+                    ? self : (typeof window !== 'undefined' ? window : globalThis);
+
+                // Wait for environment loader to initialize
+                if (globalScope.PersonaSyncEnvLoader) {
+                    await globalScope.PersonaSyncEnvLoader.initialize();
+                }
+
                 chrome.storage.local.get(['aiProviders', 'aiApiKeys'], (data) => {
                     this.providers = data.aiProviders || ['groq', 'gemini', 'openrouter'];
                     this.apiKeys = data.aiApiKeys || {};
-                    
+
                     // Load environment variables as fallback
-                    if (window.PersonaSyncEnvLoader) {
-                        const envKeys = window.PersonaSyncEnvLoader.getApiKeys();
+                    if (globalScope.PersonaSyncEnvLoader) {
+                        const envKeys = globalScope.PersonaSyncEnvLoader.getApiKeys();
                         Object.keys(envKeys).forEach(provider => {
                             if (envKeys[provider] && !this.apiKeys[provider]) {
                                 this.apiKeys[provider] = envKeys[provider];
@@ -76,7 +87,10 @@
                             }
                         });
                     }
-                    
+
+                    this.initialized = true;
+                    console.log('PersonaSync AI: AIClient initialized with providers:', this.providers);
+                    console.log('PersonaSync AI: Available API keys:', Object.keys(this.apiKeys).filter(k => this.apiKeys[k]));
                     resolve();
                 });
             });
@@ -93,12 +107,17 @@
 
         setApiKey(provider, apiKey) {
             this.apiKeys[provider] = apiKey;
-            
+
+            // Get the correct global scope
+            const globalScope = (typeof self !== 'undefined' &&
+                (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
+                ? self : (typeof window !== 'undefined' ? window : globalThis);
+
             // Also save to environment loader for persistence
-            if (window.PersonaSyncEnvLoader) {
-                window.PersonaSyncEnvLoader.setApiKey(provider, apiKey);
+            if (globalScope.PersonaSyncEnvLoader) {
+                globalScope.PersonaSyncEnvLoader.setApiKey(provider, apiKey);
             }
-            
+
             this.saveSettings();
         }
 
@@ -107,7 +126,7 @@
         }
 
         async checkConnection() {
-            await this.loadSettings();
+            await this.initPromise;
 
             // Check if at least one provider has an API key
             for (const provider of this.providers) {
@@ -119,7 +138,7 @@
         }
 
         async getModels() {
-            await this.loadSettings();
+            await this.initPromise;
 
             const models = [];
             for (const provider of this.providers) {
@@ -141,13 +160,13 @@
         }
 
         async generateResponse(model, prompt, options = {}, fallback = null) {
-            await this.loadSettings();
-            
+            await this.initPromise;
+
             // Auto-select best model if none specified
             if (!model) {
                 model = this.getBestAvailableModel();
             }
-            
+
             // Parse model string (format: "provider:model")
             const [provider, modelName] = model.includes(':')
                 ? model.split(':')
@@ -185,7 +204,7 @@
         getBestAvailableModel() {
             // Priority order: Groq > Gemini > OpenRouter > HuggingFace
             const providerPriority = ['groq', 'gemini', 'openrouter', 'huggingface'];
-            
+
             for (const provider of providerPriority) {
                 const apiKey = this.getApiKey(provider);
                 if (apiKey) {
@@ -202,7 +221,7 @@
                     }
                 }
             }
-            
+
             return null;
         }
 
