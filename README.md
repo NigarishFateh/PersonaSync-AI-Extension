@@ -15,16 +15,29 @@ AI-powered persona synchronization across messaging platforms. Automatically gen
 ## 📋 Prerequisites
 
 - **Chrome/Edge Browser** (Manifest V3 compatible)
-- **Ollama** installed locally ([Download](https://ollama.ai))
-- **Ollama Model** (e.g., `phi3`, `mistral`, or `llama2`)
+- **Free API Key** from at least one provider:
+  - [Groq](https://console.groq.com) (Recommended - Fastest)
+  - [Google Gemini](https://makersuite.google.com/app/apikey) (Good alternative)
+  - [OpenRouter](https://openrouter.ai/keys) (Free models)
+  - [Hugging Face](https://huggingface.co/settings/tokens) (Backup)
 
 ## 🛠️ Installation
 
-### 1. Install Ollama
+### 1. Get Free API Key(s)
 ```bash
-# Download from https://ollama.ai
-# Pull a model
-ollama pull phi3
+# Choose at least one provider:
+
+# Groq (Recommended)
+Visit: https://console.groq.com
+Sign up → Create API Key → Copy
+
+# Google Gemini
+Visit: https://makersuite.google.com/app/apikey
+Sign in → Create API Key → Copy
+
+# OpenRouter
+Visit: https://openrouter.ai/keys
+Sign up → Create API Key → Copy
 ```
 
 ### 2. Install Extension
@@ -36,9 +49,11 @@ ollama pull phi3
 
 ### 3. Configure
 1. Click the extension icon
-2. Select your Ollama model
-3. Configure approval mode (auto-send or manual)
-4. Enable platforms you want to use
+2. Go to Settings → AI Providers
+3. Paste your API key(s)
+4. Select preferred model
+5. Configure approval mode (auto-send or manual)
+6. Enable platforms you want to use
 
 ## 📁 Project Structure
 
@@ -68,7 +83,7 @@ src/
 1. **Message Detection**: Monitors incoming messages on supported platforms
 2. **Context Analysis**: Retrieves conversation history and analyzes emotional tone
 3. **Personality Matching**: Applies your learned writing style
-4. **AI Generation**: Creates contextual reply using local Ollama model
+4. **AI Generation**: Creates contextual reply using free cloud AI (Groq/Gemini/OpenRouter)
 5. **Approval** (optional): Shows suggestion for review
 6. **Human Simulation**: Types response with realistic delays and patterns
 
@@ -92,12 +107,16 @@ src/
 
 ## 🔒 Privacy & Security
 
-- ✅ **100% Local Processing**: All AI runs on your machine via Ollama
-- ✅ **No External Servers**: Zero data leaves your device
-- ✅ **Local Storage Only**: IndexedDB + chrome.storage.local
+- ✅ **API Keys Stored Locally**: Never sent to PersonaSync servers
+- ✅ **Direct Provider Communication**: Extension talks directly to AI providers
+- ✅ **No PersonaSync Servers**: We don't run any backend servers
+- ✅ **Local Storage Only**: Chat history stored in IndexedDB on your device
 - ✅ **Optional Encryption**: XOR-based encryption for stored messages
-- ✅ **Network Blocking**: Prevents accidental external requests
 - ✅ **Transparent Logging**: Full audit trail of AI actions
+- ⚠️ **Cloud AI Processing**: Messages sent to chosen AI provider (Groq/Gemini/etc)
+  - Choose providers you trust
+  - Review provider privacy policies
+  - API keys give you direct control
 
 ## 🧪 Testing
 
@@ -140,19 +159,22 @@ All modules use IIFE pattern for universal accessibility:
 
 ## 🐛 Troubleshooting
 
-### Ollama Connection Issues
+### AI Provider Connection Issues
 ```bash
-# Verify Ollama is running
-curl http://localhost:11434/api/tags
+# Verify API key is correct
+1. Check for typos in API key
+2. Ensure key hasn't expired
+3. Try generating new key from provider
 
-# Restart Ollama service
-# Windows: Restart from system tray
-# Mac/Linux: ollama serve
+# Test API connection
+1. Open extension popup
+2. Check AI status indicator
+3. Try test message generation
 ```
 
 ### Extension Not Working
 1. Check browser console for errors
-2. Verify Ollama model is selected in popup
+2. Verify at least one API key is configured
 3. Ensure platform is enabled in settings
 4. Check privacy master switch is ON
 
@@ -161,6 +183,12 @@ curl http://localhost:11434/api/tags
 2. Check risk mitigation limits
 3. Review browser console for errors
 4. Ensure DOM selectors are up to date
+
+### Rate Limit Errors
+1. Add additional AI providers
+2. Wait for rate limit reset (usually 24 hours)
+3. Reduce message frequency
+4. Consider upgrading to paid tier
 
 ## 📄 License
 
@@ -176,7 +204,10 @@ This extension is for personal use only. Use responsibly and in accordance with 
 
 ## 🔗 Links
 
-- [Ollama](https://ollama.ai) - Local AI model runtime
+- [Groq API](https://console.groq.com) - Fast, free LLM API
+- [Google Gemini](https://makersuite.google.com) - Google's AI platform
+- [OpenRouter](https://openrouter.ai) - Multi-model API aggregator
+- [Hugging Face](https://huggingface.co) - Open-source AI models
 - [Chrome Extensions Documentation](https://developer.chrome.com/docs/extensions/)
 - [Manifest V3 Migration Guide](https://developer.chrome.com/docs/extensions/mv3/intro/)
 

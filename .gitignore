@@ -18,9 +18,18 @@ out/
 .env.*.local
 *.env
 
+# ===== API Keys (CRITICAL - Never commit!) =====
+**/apiKeys.json
+**/api-keys.json
+**/.api-keys
+**/secrets.json
+**/config.local.json
+
 # ===== OS files =====
 .DS_Store
 Thumbs.db
+desktop.ini
+*.lnk
 
 # ===== VS Code =====
 .vscode/
@@ -29,12 +38,21 @@ Thumbs.db
 # ===== Chrome Extension =====
 *.crx
 *.pem
+*.zip
 _extension/
 chrome-extension://*/
+_metadata/
+_locales/
+
+# ===== Extension Build Artifacts =====
+manifest.v2.json
+manifest.backup.json
 
 # ===== Logs =====
 logs/
 *.log
+debug.log
+error.log
 
 # ===== Python (optional backend) =====
 __pycache__/
@@ -45,8 +63,6 @@ venv/
 env/
 .venv/
 *.egg-info/
-dist/
-build/
 pip-log.txt
 pip-delete-this-directory.txt
 
@@ -57,8 +73,63 @@ pip-delete-this-directory.txt
 .cache/
 .tmp/
 temp/
+tmp/
 
 # ===== IDEs =====
 .idea/
 *.swp
 *.swo
+*~
+
+# ===== User Data (Privacy) =====
+# Don't commit user's chat history or profiles
+storage/
+user-data/
+profiles/
+chat-history/
+*.db
+*.sqlite
+*.sqlite3
+
+# ===== Test Coverage =====
+coverage/
+.nyc_output/
+*.lcov
+
+# ===== Documentation Temp Files =====
+*.md.backup
+*.md~
+
+# ===== MacOS =====
+.AppleDouble
+.LSOverride
+Icon
+
+# ===== Windows =====
+ehthumbs.db
+ehthumbs_vista.db
+
+# ===== Linux =====
+.directory
+.Trash-*
+
+# ===== Backup Files =====
+*.bak
+*.backup
+*.old
+*.orig
+
+# ===== Temporary Migration Files =====
+CLEANUP_SUMMARY.md
+AI_MIGRATION_SUMMARY.md
+REFACTORING_SUMMARY.md
+VERIFICATION_REPORT.md
+
+# ===== Keep These (Important) =====
+!README.md
+!FEATURES.md
+!PROPOSAL.md
+!AI_PROVIDER_MIGRATION.md
+!manifest.json
+!package.json
+!.gitignore
