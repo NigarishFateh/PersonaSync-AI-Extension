@@ -19,6 +19,24 @@ class SuggestionManager {
 
         chrome.storage.sync.get(['approvalMode'], (data) => { this.approvalMode = data.approvalMode || 'auto-send'; });
 
+        // Add CSS animations
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes pulse {
+                0%, 100% { opacity: 1; transform: scale(1); }
+                50% { opacity: 0.8; transform: scale(1.05); }
+            }
+            @keyframes blink {
+                0%, 100% { opacity: 1; }
+                50% { opacity: 0.3; }
+            }
+            @keyframes slideIn {
+                from { transform: translateX(100%); opacity: 0; }
+                to { transform: translateX(0); opacity: 1; }
+            }
+        `;
+        document.head.appendChild(style);
+
         chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             if (message.type === 'SHOW_SUGGESTION') {
                 this.showSuggestion(message.data).then(res => sendResponse({ success: true, data: res }));
@@ -30,7 +48,7 @@ class SuggestionManager {
     async requestSuggestion(data) {
         this.showThinkingIndicator();
         chrome.storage.sync.get(['uiPrefs'], (prefs) => {
-            const selectedModel = (prefs.uiPrefs && prefs.uiPrefs.selectedModel) || 'phi3';
+            const selectedModel = (prefs.uiPrefs && prefs.uiPrefs.selectedModel) || 'groq:llama-3.1-8b-instant';
             chrome.runtime.sendMessage({ type: 'GENERATE_REPLY', data: { ...data, selectedModel } }, (response) => {
                 this.hideThinkingIndicator();
                 if (response?.success && response.data?.success) this.showSuggestion(response.data);
@@ -42,8 +60,30 @@ class SuggestionManager {
         if (document.getElementById('persona-sync-thinking')) return;
         const indicator = document.createElement('div');
         indicator.id = 'persona-sync-thinking';
-        indicator.style.cssText = `position: fixed; bottom: 80px; right: 20px; background: #202124; color: #e8eaed; padding: 10px 16px; border-radius: 20px; font-size: 13px; z-index: 10000; display: flex; align-items: center; gap: 8px; border: 1px solid #3c4043;`;
-        indicator.innerHTML = `<span>AI is syncing...</span>`;
+        indicator.style.cssText = `
+            position: fixed; 
+            bottom: 80px; 
+            right: 20px; 
+            background: linear-gradient(135deg, #7c5cff 0%, #9b7bff 100%); 
+            color: white; 
+            padding: 12px 20px; 
+            border-radius: 25px; 
+            font-size: 14px; 
+            font-weight: 600; 
+            z-index: 10000; 
+            display: flex; 
+            align-items: center; 
+            gap: 10px; 
+            border: 2px solid #5a4fcf; 
+            box-shadow: 0 4px 20px rgba(124, 92, 255, 0.4);
+            animation: pulse 2s infinite;
+        `;
+        indicator.innerHTML = `
+            <span style="display: flex; align-items: center; gap: 8px;">
+                <span style="width: 8px; height: 8px; background: white; border-radius: 50%; animation: blink 1s infinite;"></span>
+                AI is thinking...
+            </span>
+        `;
         document.body.appendChild(indicator);
     }
 
@@ -57,12 +97,90 @@ class SuggestionManager {
         const storage = await new Promise(resolve => chrome.storage.sync.get(['approvalMode'], resolve));
         this.approvalMode = storage.approvalMode || 'auto-send';
 
+        // Create suggestion display
+        const suggestionBox = document.createElement('div');
+        suggestionBox.id = 'persona-sync-suggestion';
+        suggestionBox.style.cssText = `
+            position: fixed;
+            bottom: 100px;
+            right: 20px;
+            background: linear-gradient(135deg, #4CAF50 0%, #45a049 100%);
+            color: white;
+            padding: 16px 20px;
+            border-radius: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            z-index: 10001;
+            max-width: 300px;
+            box-shadow: 0 6px 25px rgba(76, 175, 80, 0.5);
+            border: 2px solid #2e7d32;
+            animation: slideIn 0.3s ease-out;
+        `;
+        
+        suggestionBox.innerHTML = `
+            <div style="display: flex; align-items: flex-start; gap: 12px;">
+                <span style="font-size: 18px;">💬</span>
+                <div>
+                    <div style="font-size: 11px; opacity: 0.9; margin-bottom: 4px;">AI Suggestion:</div>
+                    <div style="line-height: 1.4;">${suggestion}</div>
+                </div>
+            </div>
+            <div style="display: flex; gap: 8px; margin-top: 12px;">
+                <button id="ps-accept" style="
+                    background: white; 
+                    color: #4CAF50; 
+                    border: none; 
+                    padding: 6px 12px; 
+                    border-radius: 6px; 
+                    font-size: 12px; 
+                    font-weight: 600; 
+                    cursor: pointer;
+                ">✓ Accept</button>
+                <button id="ps-reject" style="
+                    background: rgba(255,255,255,0.2); 
+                    color: white; 
+                    border: 1px solid rgba(255,255,255,0.3); 
+                    padding: 6px 12px; 
+                    border-radius: 6px; 
+                    font-size: 12px; 
+                    cursor: pointer;
+                ">✗ Dismiss</button>
+            </div>
+        `;
+
+        // Remove existing suggestion
+        const existing = document.getElementById('persona-sync-suggestion');
+        if (existing) existing.remove();
+
+        document.body.appendChild(suggestionBox);
+
+        // Add event listeners
+        document.getElementById('ps-accept').onclick = () => {
+            suggestionBox.remove();
+            this.sendApprovedMessage({ platform, conversationId, message: suggestion, sender, originalSuggestion: suggestion });
+        };
+
+        document.getElementById('ps-reject').onclick = () => {
+            suggestionBox.remove();
+        };
+
+        // Auto-remove after 10 seconds
+        setTimeout(() => {
+            if (document.getElementById('persona-sync-suggestion')) {
+                suggestionBox.remove();
+            }
+        }, 10000);
+
         if (this.approvalMode === 'manual' && this.approvalService?.modal) {
             return new Promise(resolve => {
                 this.approvalService.modal.show(suggestion, (approved) => {
+                    suggestionBox.remove();
                     this.sendApprovedMessage({ platform, conversationId, message: approved, sender, originalSuggestion: suggestion });
                     resolve({ approved: true, message: approved });
-                }, () => resolve({ approved: false }));
+                }, () => {
+                    suggestionBox.remove();
+                    resolve({ approved: false });
+                });
             });
         }
 

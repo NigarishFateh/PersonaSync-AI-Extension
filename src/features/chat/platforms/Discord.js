@@ -8,16 +8,27 @@
     const DISCORD_CONFIG = {
         platform: 'discord',
         selectors: {
-            messageItem: '[class*="message_"]',
-            input: '[role="textbox"]'
+            messageItem: '[data-message-id]',
+            input: '[data-slate-editor="true"]',
+            sendBtn: '[data-testid="send-button"]'
         },
         parser: (node) => {
-            const content = node.querySelector('[class*="messageContent_"]');
+            const content = node.querySelector('[class*="messageContent_"]') || 
+                          node.querySelector('[class*="content_"]') ||
+                          node.querySelector('[data-slate-object="true"]');
+            
             if (!content) return null;
 
-            const isOutgoing = !!node.querySelector('[class*="isSending_"]');
-            const text = content.textContent;
-            const sender = node.querySelector('[class*="username_"]')?.textContent || 'Unknown';
+            const isOutgoing = !!node.querySelector('[class*="isSending_"]') || 
+                             !!node.querySelector('[data-author-id]');
+            
+            const text = content.textContent?.trim();
+            const sender = node.querySelector('[class*="username_"]')?.textContent || 
+                         node.querySelector('[data-username]')?.textContent ||
+                         node.querySelector('[class*="headerText_"]')?.textContent || 
+                         'Unknown';
+
+            if (!text || text.length === 0) return null;
 
             return { text, sender, isOutgoing, timestamp: Date.now() };
         }
@@ -27,11 +38,82 @@
         ...DISCORD_CONFIG,
         onMessage: (data) => {
             console.log('Discord message detected:', data);
-            window.PersonaSyncSuggestionManager?.requestSuggestion(data);
+            
+            // Only process incoming messages (not from user)
+            if (!data.isOutgoing) {
+                window.PersonaSyncSuggestionManager?.requestSuggestion(data);
+            }
+        }
+    });
+
+    // Message sending functionality
+    const DiscordSender = {
+        async sendMessage(message) {
+            try {
+                // Find the input box
+                const input = document.querySelector('[data-slate-editor="true"]') || 
+                             document.querySelector('[role="textbox"]') ||
+                             document.querySelector('[contenteditable="true"]');
+                
+                if (!input) {
+                    console.error('PersonaSync AI: Discord input not found');
+                    return false;
+                }
+
+                // Focus and type the message
+                input.focus();
+                
+                // Clear existing content
+                input.textContent = '';
+                input.innerHTML = '';
+                
+                // Type the new message
+                if (input.isContentEditable) {
+                    input.textContent = message;
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    input.dispatchEvent(new Event('change', { bubbles: true }));
+                } else {
+                    input.value = message;
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+
+                // Find and click send button
+                setTimeout(() => {
+                    const sendBtn = document.querySelector('[data-testid="send-button"]') ||
+                                   document.querySelector('[aria-label*="Send"]') ||
+                                   document.querySelector('[class*="sendButton_"]');
+                    
+                    if (sendBtn && !sendBtn.disabled) {
+                        sendBtn.click();
+                        console.log('PersonaSync AI: Discord message sent');
+                    } else {
+                        console.error('PersonaSync AI: Discord send button not found or disabled');
+                    }
+                }, 100);
+
+                return true;
+            } catch (error) {
+                console.error('PersonaSync AI: Error sending Discord message:', error);
+                return false;
+            }
+        }
+    };
+
+    // Listen for send message requests
+    chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+        if (message.type === 'SEND_MESSAGE' && message.data.platform === 'discord') {
+            DiscordSender.sendMessage(message.data.message)
+                .then(success => sendResponse({ success }))
+                .catch(error => sendResponse({ success: false, error: error.message }));
+            return true;
         }
     });
 
     if (window.location.hostname.includes('discord.com')) {
+        console.log('PersonaSync AI: Initializing Discord platform');
         observer.startObserving();
+        
+        // Make sender globally available
+        window.PersonaSyncDiscordSender = DiscordSender;
     }
 })();
