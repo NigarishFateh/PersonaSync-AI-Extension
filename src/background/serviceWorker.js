@@ -1,4 +1,5 @@
 // Import services
+importScripts('../shared/EnvLoader.js');
 importScripts('../infrastructure/storage/ChatDatabase.js');
 importScripts('../shared/ConversationHelpers.js');
 importScripts('../core/personality/PersonalityEngine.js');

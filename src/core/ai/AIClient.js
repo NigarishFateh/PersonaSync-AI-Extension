@@ -65,6 +65,18 @@
                 chrome.storage.local.get(['aiProviders', 'aiApiKeys'], (data) => {
                     this.providers = data.aiProviders || ['groq', 'gemini', 'openrouter'];
                     this.apiKeys = data.aiApiKeys || {};
+                    
+                    // Load environment variables as fallback
+                    if (window.PersonaSyncEnvLoader) {
+                        const envKeys = window.PersonaSyncEnvLoader.getApiKeys();
+                        Object.keys(envKeys).forEach(provider => {
+                            if (envKeys[provider] && !this.apiKeys[provider]) {
+                                this.apiKeys[provider] = envKeys[provider];
+                                console.log(`PersonaSync AI: Loaded ${provider} API key from environment`);
+                            }
+                        });
+                    }
+                    
                     resolve();
                 });
             });
@@ -81,6 +93,12 @@
 
         setApiKey(provider, apiKey) {
             this.apiKeys[provider] = apiKey;
+            
+            // Also save to environment loader for persistence
+            if (window.PersonaSyncEnvLoader) {
+                window.PersonaSyncEnvLoader.setApiKey(provider, apiKey);
+            }
+            
             this.saveSettings();
         }
 
