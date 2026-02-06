@@ -829,25 +829,23 @@
         </div>
       </div>
 
-      &lt;!-- Active Context (Advanced Feature: Per-contact tuning) -->
-      &lt;div class="section" id="activeContextSection" style="display-none;">
-      &lt;div class="section-header">
-      &lt;span>ACTIVE CONTEXT&lt;/span>
-      &lt;/div>
-      &lt;div class="info-card" style="background: var(--bg-secondary); border-color: var(--accent-primary);
-      border-left: 3px solid var(--accent-primary);">
-      &lt;div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-      &lt;div>
-      &lt;div id="activeContactName" style="font-size: 14px; font-weight: bold;">Loading contact...&lt;/div>
-      &lt;div id="activePlatformName" style="font-size: 10px; opacity: 0.6;">Detecting platform...&lt;/div>
-      &lt;/div>
-      &lt;button class="setting-button" id="tuneContactBtn" style="width: auto; margin-top: 0; padding: 4px 10px;
-      font-size: 10px;">
-      🎯 TUNE
-      &lt;/button>
-      &lt;/div>
-      &lt;/div>
-      &lt;/div>
+      <!-- Active Context (Advanced Feature: Per-contact tuning) -->
+      <div class="section" id="activeContextSection" style="display: none;">
+        <div class="section-header">
+          <span>ACTIVE CONTEXT</span>
+        </div>
+        <div class="info-card" style="background: var(--bg-secondary); border-color: var(--accent-primary); border-left: 3px solid var(--accent-primary);">
+          <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+            <div>
+              <div id="activeContactName" style="font-size: 14px; font-weight: bold;">Loading contact...</div>
+              <div id="activePlatformName" style="font-size: 10px; opacity: 0.6;">Detecting platform...</div>
+            </div>
+            <button class="setting-button" id="tuneContactBtn" style="width: auto; margin-top: 0; padding: 4px 10px; font-size: 10px;">
+              🎯 TUNE
+            </button>
+          </div>
+        </div>
+      </div>
 
       <!-- AI Model Configuration -->
       <div class="section">
@@ -856,10 +854,10 @@
         </div>
         <div class="model-config">
           <div class="model-label">
-            <span class="model-label-text">Ollama Engine</span>
+            <span class="model-label-text">AI Provider</span>
             <div class="model-status-text">
               <span class="status-dot"></span>
-              <span id="ollamaStatus">Checking...</span>
+              <span id="aiStatus">Checking...</span>
             </div>
           </div>
           <select class="model-select" id="modelSelect">

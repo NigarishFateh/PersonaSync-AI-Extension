@@ -69,8 +69,8 @@ class ReplyService {
                 }
             });
 
-            // 1. Generate suggestion using Ollama API directly
-            let suggestion = await this.generateFromOllama(
+            // 1. Generate suggestion using AI API
+            let suggestion = await this.generateFromAI(
                 selectedModel,
                 prompt,
                 "I appreciate your message. Let me think about that."
@@ -83,7 +83,7 @@ class ReplyService {
             if (outgoing.includes(suggestion.toLowerCase().trim())) {
                 console.log('PersonaSync AI: Repetitive reply detected. Re-generating with variability hint...');
                 const betterPrompt = prompt + "\n\n# VARIABILITY HINT\nYour previous response was too similar. Change the wording or structure significantly while keeping the style.";
-                suggestion = await this.generateFromOllama(
+                suggestion = await this.generateFromAI(
                     selectedModel,
                     betterPrompt,
                     suggestion // fallback to original if second try fails
@@ -206,26 +206,23 @@ User Message: "${inputMessage}"
     }
 
     /**
-     * Generate response from Ollama API
+     * Generate response from AI providers
      */
-    async generateFromOllama(model, prompt, fallback) {
+    async generateFromAI(model, prompt, fallback) {
         try {
-            const response = await fetch('http://localhost:11434/api/generate', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    model: model || 'phi3',
-                    prompt: prompt,
-                    stream: false,
-                    temperature: 0.7
-                })
-            });
-
-            if (!response.ok) throw new Error(`API error: ${response.status}`);
-            const data = await response.json();
-            return data.response || fallback || "";
+            // Initialize AI client if not already done
+            if (!this.aiClient) {
+                this.aiClient = new window.PersonaSyncAIClient();
+            }
+            
+            const response = await this.aiClient.generateResponse(model, prompt, {
+                temperature: 0.7,
+                max_tokens: 60
+            }, fallback);
+            
+            return response || fallback || "";
         } catch (error) {
-            console.error('Ollama generation error:', error);
+            console.error('AI generation error:', error);
             return fallback || "";
         }
     }

@@ -6,7 +6,7 @@ const TypingSimulator = window.PersonaSyncTypingSimulator;
 document.addEventListener('DOMContentLoaded', async () => {
 	const ids = [
 		'toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
-		'clearDataBtn', 'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'ollamaStatus',
+		'clearDataBtn', 'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'aiStatus',
 		'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn',
 		'styleOverrideSelect', 'emojiIntensity', 'responseSpeed', 'calibratePersonalityBtn', 'disabledChatsList',
 		'activeContextSection', 'activeContactName', 'activePlatformName', 'tuneContactBtn'
@@ -276,36 +276,36 @@ document.addEventListener('DOMContentLoaded', async () => {
 	}
 
 	async function initAI() {
-		const isConnected = await OllamaService.checkConnection();
+		const isConnected = await AIClient.checkConnection();
 		if (isConnected) {
-			els.ollamaStatus.textContent = 'Ready';
-			els.ollamaStatus.parentElement.querySelector('.status-dot').style.background = 'var(--success)';
+			els.aiStatus.textContent = 'Ready';
+			els.aiStatus.parentElement.querySelector('.status-dot').style.background = 'var(--success)';
 
 			try {
-				const models = await OllamaService.getModels();
+				const models = await AIClient.getModels();
 				const currentSelection = els.modelSelect.value;
 				els.modelSelect.innerHTML = '<option value="" disabled>Select Model</option>';
 
 				models.forEach(m => {
 					const opt = document.createElement('option');
-					opt.value = m.name;
+					opt.value = m.value;
 					opt.textContent = m.name;
 					els.modelSelect.appendChild(opt);
 				});
 
-				if (currentSelection && models.some(m => m.name === currentSelection)) {
+				if (currentSelection && models.some(m => m.value === currentSelection)) {
 					els.modelSelect.value = currentSelection;
 				} else if (models.length > 0) {
 					const preferred = models.find(m => m.name.includes('mistral') || m.name.includes('phi'));
-					els.modelSelect.value = preferred ? preferred.name : models[0].name;
+					els.modelSelect.value = preferred ? preferred.value : models[0].value;
 					saveSettings();
 				}
 			} catch (e) {
 				console.error("Error fetching models", e);
 			}
 		} else {
-			els.ollamaStatus.textContent = 'Offline';
-			els.ollamaStatus.parentElement.querySelector('.status-dot').style.background = 'var(--danger)';
+			els.aiStatus.textContent = 'Offline';
+			els.aiStatus.parentElement.querySelector('.status-dot').style.background = 'var(--danger)';
 		}
 	}
 
@@ -373,7 +373,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				inputMessage: promptText
 			});
 
-			const reply = await OllamaService.generateResponse(model, fullPrompt, {}, "Fallback reply.");
+			const reply = await AIClient.generateResponse(model, fullPrompt, {}, "Fallback reply.");
 			els.testOutput.innerHTML = '';
 			await TypingSimulator.type(els.testOutput, reply);
 		} catch (error) {
