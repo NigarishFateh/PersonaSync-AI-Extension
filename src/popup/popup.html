@@ -8,1078 +8,289 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
-    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
     rel="stylesheet">
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    :root {
-      --bg-primary: #0a0b14;
-      --bg-secondary: #13141f;
-      --bg-tertiary: #1a1b2e;
-      --accent-primary: #7c5cff;
-      --accent-glow: rgba(124, 92, 255, 0.4);
-      --text-primary: #ffffff;
-      --text-secondary: #a0a0b8;
-      --text-muted: #5a5a72;
-      --border-color: #2a2b3f;
-      --success: #4ade80;
-      --warning: #fbbf24;
-      --danger: #ff4d4d;
-      --popup-width: 400px;
-      --transition-speed: 0.3s;
-    }
-
-    body {
-      font-family: 'Outfit', sans-serif;
-      background: var(--bg-primary);
-      color: var(--text-primary);
-      width: var(--popup-width);
-      height: 600px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-
-    /* Header */
-    .sidebar-header {
-      padding: 20px 20px 16px;
-      border-bottom: 1px solid var(--border-color);
-      background: var(--bg-secondary);
-    }
-
-    .header-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 16px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .brand-logo {
-      width: 40px;
-      height: 40px;
-      object-fit: contain;
-    }
-
-    .brand-icon {
-      width: 36px;
-      height: 36px;
-      background: linear-gradient(135deg, var(--accent-primary) 0%, #9b7bff 100%);
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-      box-shadow: 0 4px 12px var(--accent-glow);
-    }
-
-    .brand-name {
-      font-size: 18px;
-      font-weight: 700;
-      letter-spacing: -0.5px;
-    }
-
-    .brand-subtitle {
-      font-size: 11px;
-      color: var(--text-secondary);
-      font-weight: 400;
-    }
-
-    .status-badge {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 4px 10px;
-      background: rgba(74, 222, 128, 0.1);
-      border: 1px solid rgba(74, 222, 128, 0.3);
-      border-radius: 20px;
-      font-size: 11px;
-      font-weight: 600;
-      color: var(--success);
-    }
-
-    .status-dot {
-      width: 6px;
-      height: 6px;
-      background: var(--success);
-      border-radius: 50%;
-      animation: pulse 2s infinite;
-    }
-
-    @keyframes pulse {
-
-      0%,
-      100% {
-        opacity: 1;
-      }
-
-      50% {
-        opacity: 0.5;
-      }
-    }
-
-    /* Navigation Tabs */
-    .nav-tabs {
-      display: flex;
-      gap: 8px;
-    }
-
-    .nav-tab {
-      flex: 1;
-      padding: 8px 12px;
-      background: transparent;
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      color: var(--text-secondary);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .nav-tab:hover {
-      background: var(--bg-tertiary);
-      color: var(--text-primary);
-    }
-
-    .nav-tab.active {
-      background: linear-gradient(135deg, var(--accent-primary) 0%, #9b7bff 100%);
-      border-color: var(--accent-primary);
-      color: white;
-    }
-
-    /* Content Area */
-    .sidebar-content {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px;
-      scrollbar-width: thin;
-      scrollbar-color: var(--accent-primary) var(--bg-secondary);
-    }
-
-    .sidebar-content::-webkit-scrollbar {
-      width: 4px;
-    }
-
-    .sidebar-content::-webkit-scrollbar-track {
-      background: var(--bg-secondary);
-    }
-
-    .sidebar-content::-webkit-scrollbar-thumb {
-      background: var(--accent-primary);
-      border-radius: 2px;
-    }
-
-    /* Section */
-    .section {
-      margin-bottom: 24px;
-    }
-
-    .section-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 12px;
-      color: var(--text-secondary);
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 1px;
-    }
-
-    /* Platform Cards */
-    .platform-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-    }
-
-    .platform-card {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 12px;
-      cursor: pointer;
-      transition: all 0.3s;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .platform-card:hover {
-      background: var(--bg-tertiary);
-      border-color: var(--accent-primary);
-      transform: translateY(-2px);
-    }
-
-    .platform-card.active {
-      background: linear-gradient(135deg, rgba(124, 92, 255, 0.1) 0%, rgba(155, 123, 255, 0.05) 100%);
-      border-color: var(--accent-primary);
-    }
-
-    .platform-icon {
-      width: 32px;
-      height: 32px;
-      font-size: 20px;
-      margin-bottom: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .platform-name {
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 2px;
-    }
-
-    .platform-status {
-      font-size: 10px;
-      color: var(--text-muted);
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .platform-status .status-dot-mini {
-      width: 5px;
-      height: 5px;
-      border-radius: 50%;
-      background: var(--text-muted);
-    }
-
-    .platform-card.active .platform-status {
-      color: var(--accent-primary);
-    }
-
-    .platform-card.active .status-dot-mini {
-      background: var(--accent-primary);
-    }
-
-    .checkmark {
-      position: absolute;
-      top: 8px;
-      right: 8px;
-      width: 16px;
-      height: 16px;
-      background: var(--accent-primary);
-      border-radius: 50%;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      font-size: 10px;
-      color: white;
-    }
-
-    .platform-card.active .checkmark {
-      display: flex;
-    }
-
-    /* Model Configuration */
-    .model-config {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 14px;
-    }
-
-    .model-label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 10px;
-    }
-
-    .model-label-text {
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--text-secondary);
-    }
-
-    .model-status-text {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 10px;
-      font-weight: 600;
-    }
-
-    .model-select {
-      width: 100%;
-      padding: 10px 14px;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      color: var(--text-primary);
-      font-size: 13px;
-      font-family: 'JetBrains Mono', monospace;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-
-    .model-select:focus {
-      outline: none;
-      border-color: var(--accent-primary);
-      box-shadow: 0 0 0 2px var(--accent-glow);
-    }
-
-    /* Test Area */
-    .test-area {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      padding: 14px;
-    }
-
-    .test-input {
-      width: 100%;
-      min-height: 80px;
-      padding: 12px;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      color: var(--text-primary);
-      font-size: 13px;
-      font-family: 'Outfit', sans-serif;
-      resize: none;
-      margin-bottom: 10px;
-      transition: all 0.2s;
-    }
-
-    .test-input:focus {
-      outline: none;
-      border-color: var(--accent-primary);
-    }
-
-    .test-output {
-      margin-top: 10px;
-      padding: 12px;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      font-size: 12px;
-      line-height: 1.6;
-      color: var(--text-secondary);
-      min-height: 60px;
-      display: none;
-    }
-
-    .test-output.active {
-      display: block;
-      animation: fadeIn 0.3s ease;
-    }
-
-    /* Buttons */
-    .btn-primary {
-      width: 100%;
-      padding: 12px 20px;
-      background: linear-gradient(135deg, var(--accent-primary) 0%, #9b7bff 100%);
-      border: none;
-      border-radius: 8px;
-      color: white;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.3s;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .btn-primary:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 12px var(--accent-glow);
-    }
-
-    .btn-primary:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-      transform: none;
-    }
-
-    /* Settings Styles */
-    .view-content {
-      display: none;
-    }
-
-    .view-content.active {
-      display: block;
-      animation: fadeIn 0.3s ease;
-    }
-
-    @keyframes fadeIn {
-      from {
-        opacity: 0;
-        transform: translateY(5px);
-      }
-
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
-    }
-
-    .settings-group {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      overflow: hidden;
-    }
-
-    .setting-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 14px;
-      gap: 12px;
-      border-bottom: 1px solid var(--border-color);
-    }
-
-    .setting-item:last-child {
-      border-bottom: none;
-    }
-
-    .setting-info {
-      flex: 1;
-    }
-
-    .setting-name {
-      font-size: 13px;
-      font-weight: 600;
-      margin-bottom: 2px;
-    }
-
-    .setting-desc {
-      font-size: 10px;
-      color: var(--text-muted);
-      line-height: 1.4;
-    }
-
-    /* Toggle Switch */
-    .toggle-switch {
-      position: relative;
-      width: 44px;
-      height: 24px;
-      cursor: pointer;
-    }
-
-    .toggle-switch input {
-      display: none;
-    }
-
-    .toggle-slider {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--border-color);
-      border-radius: 20px;
-      transition: all 0.3s;
-    }
-
-    .toggle-slider::before {
-      content: '';
-      position: absolute;
-      width: 16px;
-      height: 16px;
-      left: 3px;
-      top: 3px;
-      background: var(--text-muted);
-      border-radius: 50%;
-      transition: all 0.3s;
-    }
-
-    .toggle-switch input:checked+.toggle-slider {
-      background: linear-gradient(135deg, var(--accent-primary), #9b7bff);
-      border-color: var(--accent-primary);
-    }
-
-    .toggle-switch input:checked+.toggle-slider::before {
-      transform: translateX(20px);
-      background: white;
-    }
-
-    .setting-select {
-      padding: 6px 10px;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--border-color);
-      border-radius: 6px;
-      color: var(--text-primary);
-      font-size: 12px;
-      cursor: pointer;
-      transition: all 0.2s;
-      min-width: 120px;
-    }
-
-    .setting-input {
-      padding: 6px 10px;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--border-color);
-      border-radius: 6px;
-      color: var(--text-primary);
-      font-size: 12px;
-      font-family: 'JetBrains Mono', monospace;
-      width: 60px;
-      text-align: center;
-    }
-
-    .dual-input {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .input-unit {
-      color: var(--text-muted);
-      font-size: 10px;
-    }
-
-    .setting-button {
-      width: 100%;
-      padding: 10px 14px;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      color: var(--text-primary);
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      margin-top: 10px;
-    }
-
-    .setting-button:hover {
-      background: var(--bg-primary);
-      border-color: var(--accent-primary);
-    }
-
-    .setting-button.danger:hover {
-      border-color: var(--danger);
-      color: var(--danger);
-    }
-
-    /* Info Card */
-    .info-card {
-      background: rgba(251, 191, 36, 0.1);
-      border: 1px solid rgba(251, 191, 36, 0.3);
-      border-radius: 8px;
-      padding: 10px;
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
-    .info-text {
-      font-size: 10px;
-      color: var(--text-secondary);
-      line-height: 1.5;
-    }
-
-    /* Risk Status Bar */
-    .risk-status-bar {
-      padding: 10px 14px;
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
-      border-radius: 12px;
-      margin-bottom: 12px;
-      font-size: 11px;
-      color: var(--text-secondary);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-    }
-
-    /* Footer */
-    .footer-actions {
-      padding: 16px;
-      border-top: 1px solid var(--border-color);
-      background: var(--bg-secondary);
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 10px;
-    }
-
-    .footer-info {
-      padding: 12px 20px;
-      text-align: center;
-      border-top: 1px solid var(--border-color);
-      background: var(--bg-primary);
-    }
-
-    .footer-text {
-      font-size: 10px;
-      color: var(--text-muted);
-      letter-spacing: 0.3px;
-    }
-
-    .footer-version {
-      color: var(--text-secondary);
-      font-weight: 600;
-    }
-
-    .action-btn {
-      padding: 10px;
-      background: var(--bg-tertiary);
-      border: 1px solid var(--border-color);
-      border-radius: 8px;
-      color: var(--text-primary);
-      font-size: 11px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-    }
-
-    .action-btn:hover {
-      border-color: var(--accent-primary);
-    }
-
-    .action-btn.primary {
-      background: linear-gradient(135deg, var(--accent-primary) 0%, #9b7bff 100%);
-      border-color: var(--accent-primary);
-      color: white;
-      padding: 12px;
-      font-size: 12px;
-    }
-
-    /* Custom Modal */
-    .modal-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      background: rgba(0, 0, 0, 0.8);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      z-index: 1000;
-      backdrop-filter: blur(4px);
-    }
-
-    .modal-overlay.active {
-      display: flex;
-    }
-
-    .modal-content {
-      background: var(--bg-secondary);
-      border: 1px solid var(--border-color);
-      border-radius: 16px;
-      width: 320px;
-      padding: 24px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
-      animation: modalIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-    }
-
-    @keyframes modalIn {
-      from {
-        opacity: 0;
-        transform: scale(0.9) translateY(10px);
-      }
-
-      to {
-        opacity: 1;
-        transform: scale(1) translateY(0);
-      }
-    }
-
-    .modal-title {
-      font-size: 18px;
-      font-weight: 700;
-      margin-bottom: 8px;
-      color: var(--text-primary);
-    }
-
-    .modal-body {
-      font-size: 13px;
-      color: var(--text-secondary);
-      line-height: 1.6;
-      margin-bottom: 24px;
-    }
-
-    .modal-actions {
-      display: flex;
-      gap: 12px;
-    }
-
-    .modal-btn {
-      flex: 1;
-      padding: 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.2s;
-      border: 1px solid var(--border-color);
-      background: var(--bg-tertiary);
-      color: var(--text-primary);
-    }
-
-    .modal-btn.confirm {
-      background: var(--accent-primary);
-      border-color: var(--accent-primary);
-      color: white;
-    }
-
-    .modal-btn:hover {
-      transform: translateY(-2px);
-    }
-
-    .modal-btn.confirm:hover {
-      box-shadow: 0 4px 12px var(--accent-glow);
-    }
-  </style>
+  <link rel="stylesheet" href="popup.css">
 </head>
 
 <body>
-
-  <!-- Header -->
-  <div class="sidebar-header">
-    <div class="header-top">
+  <!-- Global Header -->
+  <header class="header">
+    <div class="brand-section">
       <div class="brand">
-        <img src="logo.png" alt="PersonaSync Logo" class="brand-logo">
-        <div>
-          <div class="brand-name">PersonaSync</div>
-          <div class="brand-subtitle">AI EXTENSION</div>
+        <div class="brand-logo">
+          <img src="logo.png" alt="PersonaSync Logo">
+        </div>
+        <div class="brand-info">
+          <h1>PersonaSync</h1>
+          <span>SYNCHRONIZED AI IDENTITY</span>
         </div>
       </div>
-      <div class="status-badge">
-        <span class="status-dot"></span>
-        ACTIVE
+      <div class="live-badge">
+        <span class="live-dot"></span>
+        LIVE ANALYZING
       </div>
     </div>
 
-    <div class="nav-tabs">
-      <button class="nav-tab active" id="tabHome">HOME</button>
-      <button class="nav-tab" id="tabSettings">SETTINGS</button>
-    </div>
-  </div>
+    <nav class="nav-container">
+      <button class="nav-btn active" id="tabHome">Dashboard</button>
+      <button class="nav-btn" id="tabSettings">Intelligence Settings</button>
+    </nav>
+  </header>
 
-  <!-- Content -->
-  <div class="sidebar-content">
-    <!-- HOME VIEW -->
+  <main class="main-scroll">
+    <!-- DASHBOARD VIEW -->
     <div id="home-view" class="view-content active">
+
       <!-- Supported Platforms -->
-      <div class="section">
-        <div class="section-header">
-          <span>SUPPORTED PLATFORMS</span>
-        </div>
-        <div class="platform-grid">
-          <div class="platform-card active" data-platform="whatsapp">
-            <div class="platform-icon">💚</div>
-            <div class="platform-name">WhatsApp</div>
-            <div class="platform-status">
-              <span class="status-dot-mini"></span>
-              <span class="status-text">Active</span>
+      <section class="section">
+        <span class="section-label">Connected Networks</span>
+        <div class="platforms-grid">
+          <div class="platform-tile active" data-platform="whatsapp">
+            <div class="tile-icon">💬</div>
+            <div class="tile-info">
+              <h3>WhatsApp</h3>
+              <div class="tile-status"><span class="status-indicator-dot"></span>Active</div>
             </div>
-            <div class="checkmark">✓</div>
+            <div class="check-mark">✓</div>
           </div>
-          <div class="platform-card" data-platform="discord">
-            <div class="platform-icon">🎮</div>
-            <div class="platform-name">Discord</div>
-            <div class="platform-status">
-              <span class="status-dot-mini"></span>
-              <span class="status-text">Inactive</span>
+          <div class="platform-tile" data-platform="discord">
+            <div class="tile-icon">🎮</div>
+            <div class="tile-info">
+              <h3>Discord</h3>
+              <div class="tile-status"><span class="status-indicator-dot"></span>Ready</div>
             </div>
-            <div class="checkmark">✓</div>
+            <div class="check-mark">✓</div>
           </div>
-          <div class="platform-card" data-platform="google_chat">
-            <div class="platform-icon">💼</div>
-            <div class="platform-name">G Chat</div>
-            <div class="platform-status">
-              <span class="status-dot-mini"></span>
-              <span class="status-text">Inactive</span>
+          <div class="platform-tile" data-platform="google_chat">
+            <div class="tile-icon">💼</div>
+            <div class="tile-info">
+              <h3>G-Chat</h3>
+              <div class="tile-status"><span class="status-indicator-dot"></span>Ready</div>
             </div>
-            <div class="checkmark">✓</div>
+            <div class="check-mark">✓</div>
           </div>
-          <div class="platform-card" data-platform="instagram">
-            <div class="platform-icon">📷</div>
-            <div class="platform-name">Instagram</div>
-            <div class="platform-status">
-              <span class="status-dot-mini"></span>
-              <span class="status-text">Inactive</span>
+          <div class="platform-tile" data-platform="instagram">
+            <div class="tile-icon">📸</div>
+            <div class="tile-info">
+              <h3>Instagram</h3>
+              <div class="tile-status"><span class="status-indicator-dot"></span>Ready</div>
             </div>
-            <div class="checkmark">✓</div>
+            <div class="check-mark">✓</div>
           </div>
         </div>
-      </div>
+      </section>
 
-      <!-- Active Context (Advanced Feature: Per-contact tuning) -->
-      <div class="section" id="activeContextSection" style="display: none;">
-        <div class="section-header">
-          <span>ACTIVE CONTEXT</span>
+      <!-- Active Context Card -->
+      <section class="section" id="activeContextSection" style="display: none;">
+        <span class="section-label">Current Conversation Context</span>
+        <div class="card premium-card active-ctx">
+          <div class="ctx-left">
+            <h4 id="activeContactName">Loading...</h4>
+            <p id="activePlatformName">Identifying platform...</p>
+          </div>
+          <button class="tune-btn" id="tuneContactBtn">🎯 FINE-TUNE</button>
         </div>
-        <div class="info-card"
-          style="background: var(--bg-secondary); border-color: var(--accent-primary); border-left: 3px solid var(--accent-primary);">
-          <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
-            <div>
-              <div id="activeContactName" style="font-size: 14px; font-weight: bold;">Loading contact...</div>
-              <div id="activePlatformName" style="font-size: 10px; opacity: 0.6;">Detecting platform...</div>
+      </section>
+
+      <!-- AI Config & Playground -->
+      <section class="section">
+        <span class="section-label">Neural Configuration</span>
+        <div class="card">
+          <div class="input-group">
+            <label class="input-label">AI Engine Provider</label>
+            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+              <span class="status-indicator-dot" style="background: var(--success); width: 8px; height: 8px;"></span>
+              <span id="aiStatus" style="font-size: 11px; font-weight: 700; color: var(--success);">Online</span>
             </div>
-            <button class="setting-button" id="tuneContactBtn"
-              style="width: auto; margin-top: 0; padding: 4px 10px; font-size: 10px;">
-              🎯 TUNE
+            <select class="main-select" id="modelSelect">
+              <option value="">Choosing best model...</option>
+            </select>
+          </div>
+
+          <div class="playground">
+            <span class="input-label">Drafting Lab (Playground)</span>
+            <textarea class="msg-input" id="testInput"
+              placeholder="Type or paste a message to see how PersonaSync AI responds..."></textarea>
+            <button class="gen-btn" id="testGenerateBtn">
+              <span>⚡</span> SIMULATE AI REPLY
             </button>
+            <div class="preview-box" id="testOutput" contenteditable="true"></div>
           </div>
         </div>
-      </div>
-
-      <!-- AI Status -->
-      <div class="section">
-        <div class="section-header">
-          <span>AI STATUS</span>
-        </div>
-        <div class="model-config">
-          <div class="model-label">
-            <span class="model-label-text">AI Provider</span>
-            <div class="model-status-text">
-              <span class="status-dot"></span>
-              <span id="aiStatus">Checking...</span>
-            </div>
-          </div>
-          <select class="model-select" id="modelSelect">
-            <option value="">Detecting models...</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Test Reply Generation -->
-      <div class="section">
-        <div class="section-header">
-          <span>TEST REPLY GENERATION</span>
-        </div>
-        <div class="test-area">
-          <textarea class="test-input" id="testInput" placeholder="Type a message to test PersonaSync AI..."></textarea>
-          <button class="btn-primary" id="testGenerateBtn">
-            <span>⚡</span>
-            GENERATE REPLY
-          </button>
-          <div class="test-output" id="testOutput" contenteditable="true" spellcheck="false"></div>
-        </div>
-      </div>
+      </section>
     </div>
 
     <!-- SETTINGS VIEW -->
     <div id="settings-view" class="view-content">
-      <!-- Personalization Controls -->
-      <div class="section">
-        <div class="section-header">
-          <span>PERSONALITY CONTROLS</span>
-        </div>
-        <div class="settings-group">
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Style Override</div>
-              <div class="setting-desc">Manual control over AI tone</div>
+
+      <!-- Persona Controls -->
+      <section class="section">
+        <span class="section-label">Identity Tuning</span>
+        <div class="card">
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-title">Conversational Tone</span>
+              <span class="setting-hint">Override your naturally learned style</span>
             </div>
-            <select class="setting-select" id="styleOverrideSelect">
+            <select class="side-select" id="styleOverrideSelect">
               <option value="auto">Auto (AI-Learned)</option>
-              <option value="formal">Force Formal</option>
-              <option value="casual">Force Casual</option>
+              <option value="formal">Polished & Formal</option>
+              <option value="casual">Relaxed & Casual</option>
             </select>
           </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Emoji Intensity</div>
-              <div class="setting-desc">How often to use emojis</div>
-            </div>
-            <div class="dual-input">
-              <input type="range" id="emojiIntensity" min="0" max="100" value="50" style="width: 80px;">
-              <span class="input-unit" id="emojiIntensityVal">50%</span>
-            </div>
-          </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Response Speed</div>
-              <div class="setting-desc">Artificial delay speed</div>
-            </div>
-            <div class="dual-input">
-              <input type="range" id="responseSpeed" min="0" max="100" value="50" style="width: 80px;">
-              <span class="input-unit" id="responseSpeedVal">50%</span>
-            </div>
-          </div>
-        </div>
-        <button class="setting-button" id="calibratePersonalityBtn">
-          <span>🎯</span> Re-Calibrate Baseline
-        </button>
-      </div>
 
-      <!-- Blacklisted Chats -->
-      <div class="section">
-        <div class="section-header">
-          <span>DISABLED CONVERSATIONS</span>
-        </div>
-        <div class="settings-group" id="disabledChatsList"
-          style="max-height: 100px; overflow-y: auto; padding: 10px; font-size: 11px; color: var(--text-muted); text-align: center;">
-          No conversations disabled
-        </div>
-        <div class="info-card" style="margin-top: 5px;">
-          <div class="info-text">You can disable PersonaSync for specific chats directly from the chat interface.</div>
-        </div>
-        <div class="info-card" id="privacyStatusCard">
-          <div class="info-text">Local-Only Indexing Active. Your data stays in your browser.</div>
-        </div>
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-title">Reply Approval Mode</span>
+              <span class="setting-hint">Control how much AI acts for you</span>
+            </div>
+            <select class="side-select" id="approvalModeSelect">
+              <option value="auto-send">Full Pilot (Auto)</option>
+              <option value="smart">Smart Pilot (Partial)</option>
+              <option value="manual">Co-Pilot (Manual)</option>
+            </select>
+          </div>
 
-        <!-- Safety & Ethical Features Info -->
-        <div class="info-card" style="margin-top: 15px; border-left: 3px solid var(--accent-color);">
-          <div class="info-title"
-            style="color: var(--accent-color); font-size: 11px; font-weight: bold; margin-bottom: 5px;">🛡️ SAFETY &amp;
-            ETHICS GUARANTEE</div>
-          <ul style="margin: 0; padding-left: 15px; font-size: 10px; opacity: 0.8; line-height: 1.4;">
-            <li><b>No Bulk Messaging:</b> Automatic blocking if multi-chat activity is detected.</li>
-            <li><b>No Background Scraping:</b> Messages only recorded from active, focused tabs.</li>
-            <li><b>Manual Override:</b> You can cancel or edit any AI reply before it's sent.</li>
-          </ul>
-        </div>
-      </div>
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-title">Emoji Vibe</span>
+              <span class="setting-hint">Frequency of emoji usage</span>
+            </div>
+            <div class="range-wrap">
+              <input type="range" id="emojiIntensity" min="0" max="100" value="50"
+                style="width: 80px; accent-color: var(--accent-main);">
+              <span class="range-val" id="emojiIntensityVal">50%</span>
+            </div>
+          </div>
 
-      <!-- Risk Mitigation -->
-      <div class="section">
-        <div class="section-header">
-          <span>PLATFORM RISK MITIGATION</span>
-        </div>
-        <div class="risk-status-bar" id="riskStatusText">
-          Risk Level: LOW ✅ • Replies: 0/20
-        </div>
-        <div class="info-card">
-          <div class="info-text">These settings help reduce detection risk on automation-prohibited platforms.</div>
-        </div>
-        <div class="settings-group">
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Max Replies Per Hour</div>
-              <div class="setting-desc">Prevent spam detection</div>
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-title">Typing Speed</span>
+              <span class="setting-hint">Human-like variance delay</span>
             </div>
-            <input type="number" class="setting-input" id="maxRepliesPerHour" value="20">
-          </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Random Delay (ms)</div>
-              <div class="setting-desc">Human-like typing delays</div>
-            </div>
-            <div class="dual-input">
-              <input type="number" class="setting-input" id="randomDelayMin" value="2000">
-              <span class="input-unit">-</span>
-              <input type="number" class="setting-input" id="randomDelayMax" value="8000">
+            <div class="range-wrap">
+              <input type="range" id="responseSpeed" min="0" max="100" value="50"
+                style="width: 80px; accent-color: var(--accent-main);">
+              <span class="range-val" id="responseSpeedVal">50%</span>
             </div>
           </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Skip Reply Chance</div>
-              <div class="setting-desc">Act human by skipping sometimes</div>
-            </div>
-            <div class="dual-input">
-              <input type="number" class="setting-input" id="nonReplyChance" value="10">
-              <span class="input-unit">%</span>
-            </div>
-          </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Per-Conversation Limit</div>
-              <div class="setting-desc">Max consecutive AI replies</div>
-            </div>
-            <input type="number" class="setting-input" id="perConversationLimit" value="5">
-          </div>
-        </div>
-        <div class="button-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;">
-          <button class="setting-button" id="viewRiskStatsBtn">
-            <span>📊</span> Stats
-          </button>
-          <button class="setting-button" id="resetRiskMetricsBtn">
-            <span>🔄</span> Reset
+
+          <button class="setting-button action-btn" id="calibratePersonalityBtn"
+            style="width: 100%; margin-top: 12px; border-color: var(--accent-main); color: var(--accent-main);">
+            <span>🎯</span> RE-CALIBRATE BASELINE
           </button>
         </div>
-      </div>
+      </section>
 
-      <!-- Privacy & Security -->
-      <div class="section">
-        <div class="section-header">
-          <span>PRIVACY & SECURITY</span>
-        </div>
-        <div class="settings-group">
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Master Kill Switch</div>
-              <div class="setting-desc">Instantly disable all features</div>
+      <!-- Stealth Mode -->
+      <section class="section">
+        <span class="section-label">Stealth & Safety Guardrails</span>
+        <div class="card">
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-title">Safe Stop (Master Kill-Switch)</span>
+              <span class="setting-hint">Instantly pause all AI activities</span>
             </div>
-            <label class="toggle-switch">
+            <label class="switch">
               <input type="checkbox" id="toggleMasterSwitch" checked>
-              <span class="toggle-slider"></span>
+              <span class="slider"></span>
             </label>
           </div>
-          <div class="setting-item">
-            <div class="setting-info">
-              <div class="setting-name">Data Collection</div>
-              <div class="setting-desc">Allow local message analysis</div>
+
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-title">Smart Learning</span>
+              <span class="setting-hint">Allow AI to analyze and learn from chats</span>
             </div>
-            <label class="toggle-switch">
+            <label class="switch">
               <input type="checkbox" id="toggleDataCollection" checked>
-              <span class="toggle-slider"></span>
+              <span class="slider"></span>
             </label>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-title">Hourly Reply Cap</span>
+              <span class="setting-hint">Max AI replies across all chats</span>
+            </div>
+            <input type="number" class="side-input" id="maxRepliesPerHour" value="20">
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-title">Human Typing Delays (ms)</span>
+              <span class="setting-hint">Min/Max random variance</span>
+            </div>
+            <div class="range-wrap">
+              <input type="number" class="side-input" id="randomDelayMin" value="2000" style="width: 50px;">
+              <span style="color: var(--text-muted);">~</span>
+              <input type="number" class="side-input" id="randomDelayMax" value="8000" style="width: 50px;">
+            </div>
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-title">Organic Skip Chance (%)</span>
+              <span class="setting-hint">Chance to skip auto-reply for realism</span>
+            </div>
+            <input type="number" class="side-input" id="nonReplyChance" value="10">
+          </div>
+
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-title">Reply-Loop Limit</span>
+              <span class="setting-hint">Max consecutive auto-responses</span>
+            </div>
+            <input type="number" class="side-input" id="perConversationLimit" value="5">
           </div>
         </div>
-        <button class="setting-button danger" id="clearDataBtn">
-          <span>🗑️</span> Clear All Data
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px;">
+          <button class="action-btn" id="viewRiskStatsBtn">📊 STEALTH STATS</button>
+          <button class="action-btn" id="resetRiskMetricsBtn">🔄 RESET DATA</button>
+        </div>
+      </section>
+
+      <!-- Advanced History -->
+      <section class="section">
+        <span class="section-label">Excluded History</span>
+        <div class="card" id="disabledChatsList"
+          style="max-height: 80px; overflow-y: auto; font-size: 11px; color: var(--text-muted); text-align: center; border-style: dashed;">
+          Quiet list is empty.
+        </div>
+        <button class="action-btn danger-btn" id="clearDataBtn" style="width: 100%; margin-top: 12px;">
+          <span>🗑️</span> FACTORY WIPE ALL DATA
         </button>
-      </div>
+      </section>
     </div>
-  </div>
+  </main>
 
-  <!-- Footer Actions -->
-  <div class="footer-actions">
-    <button class="action-btn primary" id="syncNowBtn">
-      <span>🔄</span> SYNC NOW
-    </button>
-    <button class="action-btn" id="exportBtnAlt">
-      <span>💾</span> EXPORT REPORT
-    </button>
-  </div>
-
-  <!-- Info Footer -->
-  <footer class="footer-info">
-    <p class="footer-text">
-      PersonaSync AI extension <span class="footer-version">v1.0.0</span><br>
-      &copy; 2026 Powered by Eris-Innovations. All rights reserved.
-    </p>
+  <!-- Primary Docked Actions -->
+  <footer class="docked-footer">
+    <div class="primary-action-wrap">
+      <button class="action-btn hero" id="syncNowBtn">⚡ SYNC INTELLIGENCE NOW</button>
+      <button class="action-btn" id="exportBtnAlt">💾 REPORT</button>
+    </div>
   </footer>
 
-  <!-- Custom Modal Structure -->
-  <div class="modal-overlay" id="customModal">
-    <div class="modal-content">
-      <div class="modal-title" id="modalTitle">Confirm Action</div>
-      <div class="modal-body" id="modalBody">Are you sure you want to proceed?</div>
-      <div class="modal-actions">
-        <button class="modal-btn" id="modalCancel">Cancel</button>
-        <button class="modal-btn confirm" id="modalConfirm">Confirm</button>
+  <footer class="footer-credits">
+    PersonaSync AI <span style="color: var(--accent-main);">v1.2.0-Elite</span> • &copy; 2026 Eris-Innovations
+  </footer>
+
+  <!-- Custom Confirmation Modal -->
+  <div class="modal-mask" id="customModal">
+    <div class="modal-sheet">
+      <div class="modal-title" id="modalTitle">Security Check</div>
+      <div class="modal-body" id="modalBody">Please verify this action before continuing.</div>
+      <div class="modal-foot">
+        <button class="modal-btn" id="modalCancel">ABORT</button>
+        <button class="modal-btn confirm" id="modalConfirm">AUTHENTICATE</button>
       </div>
     </div>
   </div>
 
+  <!-- Dependencies -->
   <script src="../shared/EnvLoader.js"></script>
   <script src="../core/ai/AIClient.js"></script>
   <script src="../core/ai/PromptManager.js"></script>

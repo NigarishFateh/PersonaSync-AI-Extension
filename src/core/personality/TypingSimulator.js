@@ -52,32 +52,52 @@
             let buffer = '';
             for (let i = 0; i < text.length; i++) {
                 const char = text[i];
+
+                // Random Distraction Delay (Human getting sidetracked)
+                if (Math.random() < 0.01) { // 1% chance per char
+                    console.log('PersonaSync AI: [Typing] Simulating human distraction...');
+                    await this.wait(1500 + Math.random() * 3000);
+                }
+
+                // Enhanced Mistake: Type wrong character and backspace
                 if (Math.random() < config.mistakeRate && i > 0 && /[a-zA-Z]/.test(char)) {
                     const typo = this.getNearbyKey(char);
                     buffer += typo;
-                    this.updateElement(element, buffer);
-                    await this.wait(msPerChar * 2 + Math.random() * 200);
+                    this.updateElement(element, buffer, typo);
+
+                    // Pause on the mistake
+                    await this.wait(msPerChar * (1 + Math.random()));
+
+                    // Backspace simulation
                     buffer = buffer.slice(0, -1);
-                    this.updateElement(element, buffer);
-                    await this.wait(msPerChar / config.correctionSpeed);
+                    this.updateElement(element, buffer, 'Backspace');
+
+                    // Short pause before retrying
+                    await this.wait(msPerChar * 0.5);
                 }
 
-                if (i > 5 && char === ' ' && Math.random() < config.thinkingPauseRate) await this.wait(Math.random() * 600 + 200);
+                if (i > 5 && char === ' ' && Math.random() < config.thinkingPauseRate) {
+                    // Thinking pause
+                    await this.wait(Math.random() * 1000 + 400);
+                }
 
                 buffer += char;
-                this.updateElement(element, buffer);
+                this.updateElement(element, buffer, char);
 
-                let delay = msPerChar + (Math.random() - 0.5) * (msPerChar * 0.6);
-                if (/[!?.((,:;]/.test(char)) delay += config.punctuationPause;
-                if (char === '\n') delay += config.punctuationPause * 3;
+                // Non-uniform delay between chars
+                let delay = msPerChar + (Math.random() - 0.5) * (msPerChar * 0.8);
+                if (/[!?.((,:;]/.test(char)) delay += (config.punctuationPause * (0.8 + Math.random() * 0.4));
+                if (char === '\n') delay += config.punctuationPause * 4;
 
-                await this.wait(Math.max(10, delay));
+                await this.wait(Math.max(15, delay));
             }
         },
 
-        updateElement(element, text) {
-            if (window.PersonaSyncDOMSimulator) window.PersonaSyncDOMSimulator.insertText(element, text);
-            else {
+        updateElement(element, text, char) {
+            if (window.PersonaSyncDOMSimulator) {
+                window.PersonaSyncDOMSimulator.insertText(element, text);
+                if (char) window.PersonaSyncDOMSimulator.dispatchKeyEvents(element, char);
+            } else {
                 if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') element.value = text;
                 else element.textContent = text;
                 element.dispatchEvent(new Event('input', { bubbles: true }));

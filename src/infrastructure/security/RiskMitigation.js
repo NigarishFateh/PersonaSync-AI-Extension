@@ -13,7 +13,8 @@ class RiskMitigation {
             metricsRetentionHours: 24,
             perConversationLimit: 5,
             burstLimit: 3,
-            burstWindowMs: 5 * 60 * 1000
+            burstWindowMs: 5 * 60 * 1000,
+            maxConsecutiveReplies: 3
         };
 
         this.storageKey = 'PersonaSyncRiskMetrics';
@@ -77,6 +78,12 @@ class RiskMitigation {
             return { allowed: false, reason: 'Repetitive pattern detected', delayMs: 0, type: 'repetition-limit' };
         }
 
+        const isTooFrequent = await this.checkConsecutive(platform, conversationId, metrics);
+        if (isTooFrequent) {
+            console.warn('PersonaSync AI: [RiskMitigation] Blocking due to too many consecutive AI replies');
+            return { allowed: false, reason: 'Consecutive reply limit reached', delayMs: 0, type: 'frequency-limit' };
+        }
+
         const delayMs = Math.floor(Math.random() * (this.config.randomDelayMax - this.config.randomDelayMin) + this.config.randomDelayMin);
         console.log(`PersonaSync AI: [RiskMitigation] Check passed. Will proceed with ${delayMs}ms delay.`);
         return { allowed: true, reason: 'Within rate limits', delayMs, type: 'allowed' };
@@ -100,6 +107,12 @@ class RiskMitigation {
 
         const variance = this.calculateVariance(intervals);
         return variance < 500;
+    }
+
+    async checkConsecutive(platform, conversationId, metrics) {
+        const convoMetrics = metrics.filter(m => m.platform === platform && m.conversationId === conversationId).slice(-this.config.maxConsecutiveReplies);
+        if (convoMetrics.length < this.config.maxConsecutiveReplies) return false;
+        return convoMetrics.every(m => m.type === 'reply');
     }
 
     calculateVariance(arr) {

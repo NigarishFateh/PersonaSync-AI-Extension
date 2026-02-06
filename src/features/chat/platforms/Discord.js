@@ -59,8 +59,8 @@
     const DiscordSender = {
         async sendMessage(message) {
             try {
-                // Find the input box
-                const input = document.querySelector('[data-slate-editor="true"]') ||
+                // Find the input box - Discord uses a complex Slate editor
+                const input = document.querySelector(DISCORD_CONFIG.selectors.input) ||
                     document.querySelector('[role="textbox"]') ||
                     document.querySelector('[contenteditable="true"]');
 
@@ -69,38 +69,19 @@
                     return false;
                 }
 
-                // Focus and type the message
-                input.focus();
+                // Focus and type the message using simulator
+                if (window.PersonaSyncDOMSimulator) {
+                    await window.PersonaSyncDOMSimulator.typeHumanLike(input, message);
 
-                // Clear existing content
-                input.textContent = '';
-                input.innerHTML = '';
+                    // Small delay to let Discord update its state
+                    await new Promise(r => setTimeout(r, 500));
 
-                // Type the new message
-                if (input.isContentEditable) {
-                    input.textContent = message;
-                    input.dispatchEvent(new Event('input', { bubbles: true }));
-                    input.dispatchEvent(new Event('change', { bubbles: true }));
-                } else {
-                    input.value = message;
-                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    // Press Enter to send (Discord usually doesn't need a send button click)
+                    window.PersonaSyncDOMSimulator.simulateEnter(input);
+                    console.log('PersonaSync AI: Discord message sent via simulated Enter');
+                    return true;
                 }
-
-                // Find and click send button
-                setTimeout(() => {
-                    const sendBtn = document.querySelector('[data-testid="send-button"]') ||
-                        document.querySelector('[aria-label*="Send"]') ||
-                        document.querySelector('[class*="sendButton_"]');
-
-                    if (sendBtn && !sendBtn.disabled) {
-                        sendBtn.click();
-                        console.log('PersonaSync AI: Discord message sent');
-                    } else {
-                        console.error('PersonaSync AI: Discord send button not found or disabled');
-                    }
-                }, 100);
-
-                return true;
+                return false;
             } catch (error) {
                 console.error('PersonaSync AI: Error sending Discord message:', error);
                 return false;
@@ -118,9 +99,45 @@
         }
     });
 
+    // Detect active contact/channel
+    function detectActiveContact() {
+        // Discord channel/contact name is in the top header
+        const channelHeader = document.querySelector('[class*="title_"]') ||
+            document.querySelector('[class*="headerBar_"]');
+
+        if (channelHeader) {
+            const nameEl = channelHeader.querySelector('h1') ||
+                channelHeader.querySelector('[class*="name_"]');
+
+            if (nameEl) {
+                const contactName = nameEl.textContent.trim();
+                if (contactName !== window.PERSONASYNC_CURRENT_CONTACT) {
+                    window.PERSONASYNC_CURRENT_CONTACT = contactName;
+                    console.log(`PersonaSync AI: Active Discord context changed to [${contactName}]`);
+                    chrome.runtime.sendMessage({
+                        type: 'CONTACT_DETECTED',
+                        data: { platform: 'discord', contactName }
+                    });
+                }
+                return contactName;
+            }
+        }
+        return null;
+    }
+
+    // Monitor for changes
+    const contactObserver = new MutationObserver(() => {
+        detectActiveContact();
+    });
+
     if (window.location.hostname.includes('discord.com')) {
         console.log('PersonaSync AI: Initializing Discord platform');
         observer.startObserving();
+
+        // Start monitoring contact changes
+        const mainContent = document.querySelector('[class*="chat_"]') || document.body;
+        contactObserver.observe(mainContent, { childList: true, subtree: true });
+        detectActiveContact();
 
         // Make sender globally available
         window.PersonaSyncDiscordSender = DiscordSender;

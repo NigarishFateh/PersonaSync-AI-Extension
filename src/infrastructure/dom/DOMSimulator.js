@@ -64,6 +64,25 @@
             }
         }
 
+        dispatchKeyEvents(element, char) {
+            const keyCode = char.charCodeAt(0);
+            const eventOptions = {
+                key: char,
+                code: `Key${char.toUpperCase()}`,
+                keyCode: keyCode,
+                which: keyCode,
+                bubbles: true,
+                cancelable: true,
+                view: window,
+                composed: true
+            };
+
+            element.dispatchEvent(new KeyboardEvent('keydown', eventOptions));
+            element.dispatchEvent(new KeyboardEvent('keypress', eventOptions));
+            element.dispatchEvent(new KeyboardEvent('keyup', eventOptions));
+            return true;
+        }
+
         clickSendButton(selector) {
             const btn = document.querySelector(selector);
             if (btn) {

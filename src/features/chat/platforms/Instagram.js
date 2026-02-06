@@ -12,11 +12,20 @@
             input: '[placeholder="Message..."]'
         },
         parser: (node) => {
-            const textNode = node.querySelector('span[dir="auto"]');
+            // Instagram messages are often in spans with dir="auto" or inside specific divs
+            const textNode = node.querySelector('span[dir="auto"]') ||
+                node.querySelector('div[dir="auto"]') ||
+                node.querySelector('div[role="none"] > span');
+
             if (!textNode) return null;
 
-            const isOutgoing = node.style.justifyContent === 'flex-end';
-            const text = textNode.textContent;
+            // Simple heuristic for outgoing: if message is on right side
+            const isOutgoing = node.style.justifyContent === 'flex-end' ||
+                node.classList.contains('x17qpheo') || // Common Instagram class for self
+                node.closest('[style*="flex-end"]');
+
+            const text = textNode.textContent?.trim();
+            if (!text) return null;
 
             return { text, sender: isOutgoing ? 'Me' : 'Them', isOutgoing, timestamp: Date.now() };
         }
@@ -25,11 +34,67 @@
     const observer = new window.PersonaSyncMessageObserver({
         ...INSTAGRAM_CONFIG,
         onMessage: (data) => {
+            console.log('PersonaSync AI: Instagram message detected:', data);
             window.PersonaSyncSuggestionManager?.requestSuggestion(data);
         }
     });
 
-    if (window.location.hostname.includes('instagram.com')) {
+    // Message sending functionality
+    const InstagramSender = {
+        async sendMessage(message) {
+            try {
+                // Find the input box
+                const input = document.querySelector(INSTAGRAM_CONFIG.selectors.input) ||
+                    document.querySelector('[role="textbox"][contenteditable="true"]');
+
+                if (!input) {
+                    console.error('PersonaSync AI: Instagram input not found');
+                    return false;
+                }
+
+                // Focus and type the message using simulator
+                if (window.PersonaSyncDOMSimulator) {
+                    await window.PersonaSyncDOMSimulator.typeHumanLike(input, message);
+
+                    // Small delay to let Instagram update its send button state
+                    await new Promise(r => setTimeout(r, 500));
+
+                    // Click send button
+                    const sendBtn = Array.from(document.querySelectorAll('div[role="button"]'))
+                        .find(el => el.textContent === 'Send') ||
+                        document.querySelector('button[type="button"] span')?.closest('button');
+
+                    if (sendBtn) {
+                        sendBtn.click();
+                        console.log('PersonaSync AI: Instagram message sent');
+                        return true;
+                    } else {
+                        // Try pressing Enter as fallback
+                        window.PersonaSyncDOMSimulator.simulateEnter(input);
+                        console.log('PersonaSync AI: Instagram message sent via Enter');
+                        return true;
+                    }
+                }
+                return false;
+            } catch (error) {
+                console.error('PersonaSync AI: Error sending Instagram message:', error);
+                return false;
+            }
+        }
+    };
+
+    // Listen for send message requests
+    chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+        if (message.type === 'SEND_MESSAGE' && message.data.platform === 'instagram') {
+            InstagramSender.sendMessage(message.data.message)
+                .then(success => sendResponse({ success }))
+                .catch(error => sendResponse({ success: false, error: error.message }));
+            return true;
+        }
+    });
+
+    if (window.location.hostname.includes('instagram.com') && window.location.pathname.includes('/direct/')) {
+        console.log('PersonaSync AI: Initializing Instagram platform');
         observer.startObserving();
     }
 })();

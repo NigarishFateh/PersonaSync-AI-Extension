@@ -6,11 +6,11 @@
     'use strict';
 
     const EMOTION_KEYWORDS = {
-        joy: ['happy', 'joy', 'glad', 'pleased', 'delighted', 'love', 'awesome', 'great', 'yay', 'excellent', 'fantastic', 'wonderful', 'blessed', 'excited'],
-        sadness: ['sad', 'unhappy', 'depressed', 'down', 'sorrow', 'miss', 'sorry', 'disappointed', 'lonely', 'hurt', 'pain', 'tear'],
-        anger: ['angry', 'mad', 'furious', 'irritat', 'annoy', 'hate', 'frustrated', 'outraged', 'pissed', 'stupid', 'ridiculous'],
-        fear: ['scared', 'afraid', 'fear', 'worried', 'anxious', 'nervous', 'terrified', 'panic', 'shaking'],
-        surprise: ['wow', 'surprise', 'surprised', 'oh', 'shock', 'unbelievable', 'incredible', 'actually', 'really'],
+        joy: ['happy', 'joy', 'glad', 'pleased', 'delighted', 'love', 'awesome', 'great', 'yay', 'excellent', 'fantastic', 'wonderful', 'blessed', 'excited', 'ha ha', 'lol', 'lmao', 'rofl', 'hehe', ':)', ':-)', '😂', '😊', '🥳', '❤️'],
+        sadness: ['sad', 'unhappy', 'depressed', 'down', 'sorrow', 'miss', 'sorry', 'disappointed', 'lonely', 'hurt', 'pain', 'tear', 'crying', 'sigh', 'ugh', ':(', ':-(', '😢', '😭', '💔'],
+        anger: ['angry', 'mad', 'furious', 'irritat', 'annoy', 'hate', 'frustrated', 'outraged', 'pissed', 'stupid', 'ridiculous', 'sucks', 'wtf', 'stop', 'damn', 'hell', '😠', '😡', '🤬'],
+        fear: ['scared', 'afraid', 'fear', 'worried', 'anxious', 'nervous', 'terrified', 'panic', 'shaking', 'help', 'danger', 'creepy', '😨', '😱', '😰'],
+        surprise: ['wow', 'surprise', 'surprised', 'oh', 'shock', 'unbelievable', 'incredible', 'actually', 'really', 'wait', 'omg', 'holy', 'no way', '😲', '😮', '🤯'],
         neutral: []
     };
 

@@ -96,8 +96,40 @@
         }
     });
 
+    // Detect active contact
+    function detectActiveContact() {
+        const header = document.querySelector('header');
+        if (!header) return null;
+
+        // WhatsApp Web chat header name selector
+        const nameEl = header.querySelector('[title]');
+        if (nameEl) {
+            const contactName = nameEl.getAttribute('title');
+            if (contactName !== window.PERSONASYNC_CURRENT_CONTACT) {
+                window.PERSONASYNC_CURRENT_CONTACT = contactName;
+                console.log(`PersonaSync AI: Active WhatsApp contact changed to [${contactName}]`);
+                chrome.runtime.sendMessage({
+                    type: 'CONTACT_DETECTED',
+                    data: { platform: 'whatsapp', contactName }
+                });
+            }
+            return contactName;
+        }
+        return null;
+    }
+
+    // Monitor for tab changes/navigation within WhatsApp
+    const contactObserver = new MutationObserver(() => {
+        detectActiveContact();
+    });
+
     if (window.location.hostname.includes('whatsapp.com')) {
         console.log('PersonaSync AI: Initializing WhatsApp platform');
         observer.startObserving();
+
+        // Start monitoring contact changes
+        const headerContainer = document.querySelector('#main') || document.body;
+        contactObserver.observe(headerContainer, { childList: true, subtree: true });
+        detectActiveContact();
     }
 })();

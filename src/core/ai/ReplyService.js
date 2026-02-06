@@ -91,8 +91,26 @@ class ReplyService {
                 );
             }
 
+            // 3. Humanization Layer (Post-processing)
+            const globalScope = (typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope')
+                ? self : (typeof window !== 'undefined' ? window : globalThis);
+
+            if (globalScope.personaSyncHumanizer) {
+                console.log('PersonaSync AI: Applying humanization layer...');
+                suggestion = globalScope.personaSyncHumanizer.humanize(suggestion, profile, {
+                    styleOverride: uiPrefsData.styleOverride,
+                    emojiIntensity: uiPrefsData.emojiIntensity
+                });
+            }
+
             // Determine if approval is needed
-            const requiresApproval = this.approvalMode === 'manual';
+            let requiresApproval = this.approvalMode === 'manual';
+            if (this.approvalMode === 'smart') {
+                // Smart logic: auto-send if it's a short greeting/ack, manual for questions/long statements
+                const isSimple = intent === 'greeting' || intent === 'short-ack' || suggestion.length < 30;
+                requiresApproval = !isSimple;
+                console.log(`PersonaSync AI: [Smart Mode] ${isSimple ? 'Auto-approving simple reply' : 'Requires manual approval for complex reply'}`);
+            }
 
             return {
                 success: true,

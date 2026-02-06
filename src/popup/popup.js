@@ -9,7 +9,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 		'clearDataBtn', 'testGenerateBtn', 'testInput', 'testOutput', 'aiStatus',
 		'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn',
 		'styleOverrideSelect', 'emojiIntensity', 'responseSpeed', 'calibratePersonalityBtn', 'disabledChatsList',
-		'activeContextSection', 'activeContactName', 'activePlatformName', 'tuneContactBtn', 'modelSelect'
+		'activeContextSection', 'activeContactName', 'activePlatformName', 'tuneContactBtn', 'modelSelect',
+		'maxRepliesPerHour', 'randomDelayMin', 'randomDelayMax', 'nonReplyChance', 'perConversationLimit'
 	];
 
 	const els = {};
@@ -94,18 +95,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 				els.modelSelect.value = prefs.selectedModel;
 			}
 
-			// Update platform cards
-			const platformCards = document.querySelectorAll('.platform-card');
-			platformCards.forEach(card => {
-				const platform = card.dataset.platform;
+			// Update platform tiles
+			const platformTiles = document.querySelectorAll('.platform-tile');
+			platformTiles.forEach(tile => {
+				const platform = tile.dataset.platform;
 				const isActive = prefs.platforms && prefs.platforms[platform];
-				const statusText = card.querySelector('.platform-status .status-text');
+				const statusText = tile.querySelector('.tile-status');
 				if (isActive) {
-					card.classList.add('active');
-					if (statusText) statusText.textContent = 'Active';
+					tile.classList.add('active');
+					if (statusText) statusText.innerHTML = '<span class="status-indicator-dot"></span>Active';
 				} else {
-					card.classList.remove('active');
-					if (statusText) statusText.textContent = 'Inactive';
+					tile.classList.remove('active');
+					if (statusText) statusText.innerHTML = '<span class="status-indicator-dot"></span>Disabled';
 				}
 			});
 		});
@@ -147,6 +148,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 		updateActiveContext();
 		updateRiskStatus();
 		setInterval(updateRiskStatus, 5000);
+
+		// Listen for live updates from content scripts
+		chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+			if (message.type === 'PLATFORM_DETECTED') {
+				updateActiveContext();
+			} else if (message.type === 'CONTACT_DETECTED') {
+				if (els.activeContactName) {
+					els.activeContactName.textContent = message.data.contactName;
+					els.activePlatformName.textContent = message.data.platform.charAt(0).toUpperCase() + message.data.platform.slice(1);
+					els.activeContextSection.style.display = 'block';
+				}
+			}
+		});
 	}
 
 	function updateDisabledChatsList(list) {
@@ -196,10 +210,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 			platforms: {}
 		};
 
-		const platformCards = document.querySelectorAll('.platform-card');
-		platformCards.forEach(card => {
-			const platform = card.dataset.platform;
-			prefs.platforms[platform] = card.classList.contains('active');
+		const platformTiles = document.querySelectorAll('.platform-tile');
+		platformTiles.forEach(tile => {
+			const platform = tile.dataset.platform;
+			prefs.platforms[platform] = tile.classList.contains('active');
 		});
 
 		const approvalMode = els.approvalModeSelect ? els.approvalModeSelect.value : 'auto-send';
@@ -233,22 +247,28 @@ document.addEventListener('DOMContentLoaded', async () => {
 	}
 
 	function updateActiveContext() {
-		chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+		chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
 			if (!tabs[0]) return;
+			const tabId = tabs[0].id;
 			const url = tabs[0].url || '';
 			const title = tabs[0].title || '';
 
+			// Try to get tracked contact for this tab
+			const stored = await new Promise(resolve => {
+				chrome.storage.local.get([`activeContact_${tabId}`], res => resolve(res[`activeContact_${tabId}`]));
+			});
+
 			let platform = null;
-			if (url.includes('whatsapp.com')) platform = 'WhatsApp';
-			else if (url.includes('discord.com')) platform = 'Discord';
-			else if (url.includes('chat.google.com')) platform = 'Google Chat';
-			else if (url.includes('instagram.com')) platform = 'Instagram';
+			if (url.includes('whatsapp.com')) platform = 'whatsapp';
+			else if (url.includes('discord.com')) platform = 'discord';
+			else if (url.includes('chat.google.com')) platform = 'google_chat';
+			else if (url.includes('instagram.com')) platform = 'instagram';
 
 			if (platform && els.activeContextSection) {
 				els.activeContextSection.style.display = 'block';
-				els.activePlatformName.textContent = platform;
-				// Extract contact name from title if possible
-				let contactName = title.split('|')[0].split('(')[0].trim();
+				els.activePlatformName.textContent = platform.charAt(0).toUpperCase() + platform.slice(1);
+
+				let contactName = stored ? stored.contactName : title.split('|')[0].split('(')[0].trim();
 				if (contactName === 'WhatsApp') contactName = 'Active Web Session';
 				els.activeContactName.textContent = contactName || 'Unknown Contact';
 			} else if (els.activeContextSection) {
@@ -258,15 +278,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 	}
 
 	if (els.tuneContactBtn) {
-		els.tuneContactBtn.addEventListener('click', () => {
-			customConfirm('🎯 Personality Tuning', 'Would you like to force a re-calibration for this specific contact? This will overwrite the current learned style with fresh analysis.')
-				.then(confirmed => {
-					if (confirmed) {
-						chrome.runtime.sendMessage({ type: 'FORCE_CALIBRATION' }, (res) => {
-							if (res.success) alert('Tuning complete. New personality model applied.');
-						});
-					}
+		els.tuneContactBtn.addEventListener('click', async () => {
+			const platform = els.activePlatformName.textContent.toLowerCase().replace(' ', '_');
+			const contactName = els.activeContactName.textContent;
+
+			const confirmed = await customConfirm('🎯 Personality Tuning', `Would you like to force a re-calibration for [${contactName}] on [${platform}]? This will refresh fresh dynamic analysis.`);
+			if (confirmed) {
+				chrome.runtime.sendMessage({
+					type: 'FORCE_CALIBRATION',
+					data: { platform, conversationId: contactName }
+				}, (res) => {
+					if (res && res.success) alert('Tuning complete. New personality model applied.');
 				});
+			}
 		});
 	}
 
@@ -381,14 +405,30 @@ document.addEventListener('DOMContentLoaded', async () => {
 		});
 	}
 
-	document.querySelectorAll('.platform-card').forEach(card => {
-		card.addEventListener('click', () => {
-			card.classList.toggle('active');
-			const statusText = card.querySelector('.platform-status .status-text');
-			if (statusText) statusText.textContent = card.classList.contains('active') ? 'Active' : 'Inactive';
+	document.querySelectorAll('.platform-tile').forEach(tile => {
+		tile.addEventListener('click', () => {
+			tile.classList.toggle('active');
+			const statusText = tile.querySelector('.tile-status');
+			if (statusText) {
+				statusText.innerHTML = tile.classList.contains('active') ?
+					'<span class="status-indicator-dot"></span>Active' :
+					'<span class="status-indicator-dot"></span>Disabled';
+			}
 			saveSettings();
 		});
 	});
+
+	// Range Input Real-time Feedback
+	if (els.emojiIntensity) {
+		els.emojiIntensity.addEventListener('input', () => {
+			document.getElementById('emojiIntensityVal').textContent = `${els.emojiIntensity.value}%`;
+		});
+	}
+	if (els.responseSpeed) {
+		els.responseSpeed.addEventListener('input', () => {
+			document.getElementById('responseSpeedVal').textContent = `${els.responseSpeed.value}%`;
+		});
+	}
 
 	// Test Generation
 	if (els.testGenerateBtn) {
@@ -523,6 +563,30 @@ document.addEventListener('DOMContentLoaded', async () => {
 			});
 		}
 	});
+
+	if (els.calibratePersonalityBtn) {
+		els.calibratePersonalityBtn.addEventListener('click', async () => {
+			const confirmed = await customConfirm('Calibrate Persona', 'Analyze all stored chat history to refresh your personality baseline? This may take a few seconds.');
+			if (confirmed) {
+				els.calibratePersonalityBtn.disabled = true;
+				const originalText = els.calibratePersonalityBtn.innerHTML;
+				els.calibratePersonalityBtn.innerHTML = '<span>⏳</span> CALIBRATING...';
+
+				chrome.runtime.sendMessage({ type: 'CALIBRATE_PERSONALITY' }, (res) => {
+					els.calibratePersonalityBtn.disabled = false;
+					els.calibratePersonalityBtn.innerHTML = originalText;
+
+					if (chrome.runtime.lastError) {
+						console.warn('PersonaSync AI: Failed to calibrate:', chrome.runtime.lastError.message);
+						return;
+					}
+					if (res && res.success) {
+						alert('Personality baseline refreshed successfully!');
+					}
+				});
+			}
+		});
+	}
 
 	if (els.resetRiskMetricsBtn) {
 		els.resetRiskMetricsBtn.addEventListener('click', async () => {

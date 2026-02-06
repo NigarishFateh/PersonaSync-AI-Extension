@@ -4,11 +4,11 @@ importScripts('../core/ai/AIClient.js');
 importScripts('../infrastructure/storage/ChatDatabase.js');
 importScripts('../shared/ConversationHelpers.js');
 importScripts('../core/personality/PersonalityEngine.js');
+importScripts('../core/personality/Humanizer.js');
 importScripts('../core/ai/ReplyService.js');
 importScripts('../infrastructure/security/PrivacyManager.js');
 importScripts('../infrastructure/security/RiskMitigation.js');
 importScripts('../shared/RecoveryHandler.js');
-importScripts('../auditing/ActivityLogger.js');
 
 // Initialize services
 // personaSyncEngine is initialized in personalityEngine.js
@@ -62,6 +62,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       handlePlatformDetection(message.data, sender);
       sendResponse({ success: true });
       break;
+
+    case 'CONTACT_DETECTED':
+      (async () => {
+        const { platform, contactName } = message.data;
+        const tabId = sender.tab?.id;
+        if (tabId) {
+          // Store active contact for this tab for later use by popup
+          const key = `activeContact_${tabId}`;
+          await chrome.storage.local.set({ [key]: { platform, contactName, timestamp: Date.now() } });
+          console.log(`PersonaSync AI: [ServiceWorker] Tracked active contact [${contactName}] for tab ${tabId}`);
+        }
+        sendResponse({ success: true });
+      })();
+      return true;
 
     case 'MESSAGE_DETECTED':
       handleMessageDetected(message.data)
@@ -117,6 +131,32 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             sendResponse({ success: true, data: json, encrypted: false });
           }
         } catch (err) {
+          sendResponse({ success: false, error: err.message });
+        }
+      })();
+      return true;
+
+    case 'CALIBRATE_PERSONALITY':
+      (async () => {
+        try {
+          console.log('PersonaSync AI: [ServiceWorker] Starting global personality calibration...');
+          // Get all messages from all platforms
+          const allMessages = await personaSyncDB.getAllMessages();
+          if (allMessages.length === 0) {
+            sendResponse({ success: false, error: 'No chat history found to calibrate' });
+            return;
+          }
+
+          // Generate new global profile
+          const globalProfile = await personaSyncEngine.generateProfile(allMessages);
+
+          // Save as baseline
+          await chrome.storage.local.set({ 'PersonaSyncGlobalBaseline': globalProfile });
+
+          console.log('PersonaSync AI: [ServiceWorker] Calibration complete. Baseline refreshed.');
+          sendResponse({ success: true });
+        } catch (err) {
+          console.error('PersonaSync AI: Calibration failed:', err);
           sendResponse({ success: false, error: err.message });
         }
       })();
@@ -467,10 +507,18 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'FORCE_CALIBRATION':
       (async () => {
         try {
-          // Get baseline profiles and clear/reset them for extraction
-          const profiles = await personaSyncDB.getAllProfiles();
-          for (const p of profiles) {
-            await handlePersonalityExtraction(p.platform, p.conversation_id);
+          const { platform, conversationId } = message.data || {};
+
+          if (platform && conversationId) {
+            console.log(`PersonaSync AI: [ServiceWorker] Targeted recalibration for [${platform}:${conversationId}]`);
+            await handlePersonalityExtraction(platform, conversationId);
+          } else {
+            // Get baseline profiles and clear/reset them for extraction
+            console.log('PersonaSync AI: [ServiceWorker] Global recalibration for all profiles');
+            const profiles = await personaSyncDB.getAllProfiles();
+            for (const p of profiles) {
+              await handlePersonalityExtraction(p.platform, p.conversation_id);
+            }
           }
           sendResponse({ success: true });
         } catch (err) {
