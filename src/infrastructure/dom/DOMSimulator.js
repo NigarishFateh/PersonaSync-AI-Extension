@@ -1,0 +1,78 @@
+/**
+ * DOM Interaction Simulator
+ */
+
+(function () {
+    'use strict';
+
+    class DOMSimulator {
+        insertText(element, text) {
+            if (!element) return false;
+            element.focus();
+
+            if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') {
+                return this._insertIntoInput(element, text);
+            }
+            if (element.isContentEditable) {
+                return this._insertIntoContentEditable(element, text);
+            }
+            return false;
+        }
+
+        _insertIntoInput(element, text) {
+            const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+            const textAreaSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+            const setter = element.tagName === 'TEXTAREA' ? textAreaSetter : nativeSetter;
+
+            if (setter) setter.call(element, text);
+            else element.value = text;
+
+            element.dispatchEvent(new Event('input', { bubbles: true }));
+            element.dispatchEvent(new Event('change', { bubbles: true }));
+            return true;
+        }
+
+        _insertIntoContentEditable(element, text) {
+            const selection = window.getSelection();
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            selection.removeAllRanges();
+            selection.addRange(range);
+
+            if (document.execCommand('insertText', false, text)) return true;
+
+            element.textContent = text;
+            element.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: text, bubbles: true, cancelable: true }));
+            return true;
+        }
+
+        simulateEnter(element) {
+            const eventOptions = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true, view: window, composed: true };
+            element.dispatchEvent(new KeyboardEvent('keydown', eventOptions));
+            element.dispatchEvent(new KeyboardEvent('keypress', eventOptions));
+            element.dispatchEvent(new KeyboardEvent('keyup', eventOptions));
+            return true;
+        }
+
+        async typeHumanLike(element, text, options = {}) {
+            if (!element) return false;
+            if (window.PersonaSyncTypingSimulator) {
+                await window.PersonaSyncTypingSimulator.type(element, text, options);
+                return true;
+            } else {
+                return this.insertText(element, text);
+            }
+        }
+
+        clickSendButton(selector) {
+            const btn = document.querySelector(selector);
+            if (btn) {
+                btn.click();
+                return true;
+            }
+            return false;
+        }
+    }
+
+    window.PersonaSyncDOMSimulator = new DOMSimulator();
+})();

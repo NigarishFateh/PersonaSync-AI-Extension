@@ -35,17 +35,17 @@
                 "https://web.whatsapp.com/*"
             ],
             "js": [
-                "src/background/failureRecoveryHandler.js",
-                "src/content/errorBoundary.js",
-                "src/content/platformDetector.js",
-                "src/content/observer.js",
-                "src/content/typingSimulator.js",
-                "src/content/domSimulator.js",
-                "src/content/messageObserver.js",
-                "src/content/approvalModal.js",
-                "src/content/approvalService.js",
-                "src/content/replySuggestionManager.js",
-                "src/content/whatsapp.js"
+                "src/shared/RecoveryHandler.js",
+                "src/shared/BaseErrorBoundary.js",
+                "src/features/chat/PlatformDetector.js",
+                "src/infrastructure/dom/MutationObserver.js",
+                "src/core/personality/TypingSimulator.js",
+                "src/infrastructure/dom/DOMSimulator.js",
+                "src/core/content/MessageObserver.js",
+                "src/features/chat/ApprovalModal.js",
+                "src/features/chat/ApprovalService.js",
+                "src/features/chat/SuggestionManager.js",
+                "src/features/chat/platforms/WhatsApp.js"
             ],
             "run_at": "document_start"
         },
@@ -54,17 +54,17 @@
                 "https://discord.com/*"
             ],
             "js": [
-                "src/background/failureRecoveryHandler.js",
-                "src/content/errorBoundary.js",
-                "src/content/platformDetector.js",
-                "src/content/observer.js",
-                "src/content/typingSimulator.js",
-                "src/content/domSimulator.js",
-                "src/content/messageObserver.js",
-                "src/content/approvalModal.js",
-                "src/content/approvalService.js",
-                "src/content/replySuggestionManager.js",
-                "src/content/discord.js"
+                "src/shared/RecoveryHandler.js",
+                "src/shared/BaseErrorBoundary.js",
+                "src/features/chat/PlatformDetector.js",
+                "src/infrastructure/dom/MutationObserver.js",
+                "src/core/personality/TypingSimulator.js",
+                "src/infrastructure/dom/DOMSimulator.js",
+                "src/core/content/MessageObserver.js",
+                "src/features/chat/ApprovalModal.js",
+                "src/features/chat/ApprovalService.js",
+                "src/features/chat/SuggestionManager.js",
+                "src/features/chat/platforms/Discord.js"
             ],
             "run_at": "document_start"
         },
@@ -73,17 +73,17 @@
                 "https://chat.google.com/*"
             ],
             "js": [
-                "src/background/failureRecoveryHandler.js",
-                "src/content/errorBoundary.js",
-                "src/content/platformDetector.js",
-                "src/content/observer.js",
-                "src/content/typingSimulator.js",
-                "src/content/domSimulator.js",
-                "src/content/messageObserver.js",
-                "src/content/approvalModal.js",
-                "src/content/approvalService.js",
-                "src/content/replySuggestionManager.js",
-                "src/content/google_chat.js"
+                "src/shared/RecoveryHandler.js",
+                "src/shared/BaseErrorBoundary.js",
+                "src/features/chat/PlatformDetector.js",
+                "src/infrastructure/dom/MutationObserver.js",
+                "src/core/personality/TypingSimulator.js",
+                "src/infrastructure/dom/DOMSimulator.js",
+                "src/core/content/MessageObserver.js",
+                "src/features/chat/ApprovalModal.js",
+                "src/features/chat/ApprovalService.js",
+                "src/features/chat/SuggestionManager.js",
+                "src/features/chat/platforms/GoogleChat.js"
             ],
             "run_at": "document_start"
         },
@@ -92,17 +92,17 @@
                 "https://www.instagram.com/*"
             ],
             "js": [
-                "src/background/failureRecoveryHandler.js",
-                "src/content/errorBoundary.js",
-                "src/content/platformDetector.js",
-                "src/content/observer.js",
-                "src/content/typingSimulator.js",
-                "src/content/domSimulator.js",
-                "src/content/messageObserver.js",
-                "src/content/approvalModal.js",
-                "src/content/approvalService.js",
-                "src/content/replySuggestionManager.js",
-                "src/content/instagram.js"
+                "src/shared/RecoveryHandler.js",
+                "src/shared/BaseErrorBoundary.js",
+                "src/features/chat/PlatformDetector.js",
+                "src/infrastructure/dom/MutationObserver.js",
+                "src/core/personality/TypingSimulator.js",
+                "src/infrastructure/dom/DOMSimulator.js",
+                "src/core/content/MessageObserver.js",
+                "src/features/chat/ApprovalModal.js",
+                "src/features/chat/ApprovalService.js",
+                "src/features/chat/SuggestionManager.js",
+                "src/features/chat/platforms/Instagram.js"
             ],
             "run_at": "document_start"
         }

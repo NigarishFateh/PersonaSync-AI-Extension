@@ -1,6 +1,7 @@
-import { OllamaService } from '../services/ollamaService.js';
-import { PromptEngine } from '../services/promptEngine.js';
-import { TypingSimulator } from '../services/typingSimulator.js';
+// Services are loaded via script tags in popup.html
+const AIClient = window.PersonaSyncAIClient ? new window.PersonaSyncAIClient() : null;
+const PromptEngine = window.PersonaSyncPromptManager;
+const TypingSimulator = window.PersonaSyncTypingSimulator;
 
 document.addEventListener('DOMContentLoaded', async () => {
 	const ids = [

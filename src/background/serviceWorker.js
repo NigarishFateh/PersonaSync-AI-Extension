@@ -1,17 +1,18 @@
 // Import services
-importScripts('db.js');
-importScripts('helpers.js');
-importScripts('personalityEngine.js');
-importScripts('replyGenerationService.js');
-importScripts('privacyManager.js');
-importScripts('riskMitigationService.js');
-importScripts('failureRecoveryHandler.js');
+importScripts('../infrastructure/storage/ChatDatabase.js');
+importScripts('../shared/ConversationHelpers.js');
+importScripts('../core/personality/PersonalityEngine.js');
+importScripts('../core/ai/ReplyService.js');
+importScripts('../infrastructure/security/PrivacyManager.js');
+importScripts('../infrastructure/security/RiskMitigation.js');
+importScripts('../shared/RecoveryHandler.js');
+importScripts('../auditing/ActivityLogger.js');
 
 // Initialize services
 // personaSyncEngine is initialized in personalityEngine.js
-const replyGenerator = new ReplyGenerationService();
+const replyGenerator = new ReplyService();
 const privacyManager = new PrivacyManager();
-const riskMitigation = new RiskMitigationService();
+const riskMitigation = new RiskMitigation();
 const recoveryHandler = self.PersonaSyncRecoveryHandler;
 
 // Check on startup if user has consented
