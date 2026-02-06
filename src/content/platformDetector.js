@@ -12,24 +12,37 @@
     };
 
     /**
-     * Detects the current platform based on URL
+     * Detects the current platform based on URL and DOM signatures
      * @returns {string|null} Platform identifier or null if not supported
      */
     function detectPlatform() {
         const hostname = window.location.hostname.toLowerCase();
         const pathname = window.location.pathname.toLowerCase();
 
+        // WhatsApp Signature: URL + side pane
         if (hostname.includes('whatsapp.com')) {
-            return PLATFORMS.WHATSAPP;
-        } else if (hostname.includes('discord.com')) {
-            return PLATFORMS.DISCORD;
-        } else if (hostname.includes('chat.google.com') || (hostname.includes('mail.google.com') && window.location.hash.includes('chat'))) {
-            return PLATFORMS.GOOGLE_CHAT;
-        } else if (hostname.includes('instagram.com')) {
-            // Instagram is only relevant in the direct messages section
-            if (pathname.startsWith('/direct')) {
-                return PLATFORMS.INSTAGRAM;
+            if (document.querySelector('#pane-side') || document.querySelector('[data-testid="chat-list"]')) {
+                return PLATFORMS.WHATSAPP;
             }
+            return PLATFORMS.WHATSAPP; // Fallback to URL
+        }
+
+        // Discord Signature: URL + app container
+        else if (hostname.includes('discord.com')) {
+            if (document.querySelector('.app-3sdY60') || document.querySelector('[class*="appMount_"]')) {
+                return PLATFORMS.DISCORD;
+            }
+            return PLATFORMS.DISCORD; // Fallback to URL
+        }
+
+        // Google Chat Signature: URL + chat workspace
+        else if (hostname.includes('chat.google.com') || (hostname.includes('mail.google.com') && window.location.hash.includes('chat'))) {
+            return PLATFORMS.GOOGLE_CHAT;
+        }
+
+        // Instagram Signature: URL + direct path
+        else if (hostname.includes('instagram.com') && pathname.startsWith('/direct')) {
+            return PLATFORMS.INSTAGRAM;
         }
 
         return null;

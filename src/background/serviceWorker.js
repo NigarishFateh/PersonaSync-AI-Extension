@@ -398,8 +398,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'RECORD_FEEDBACK':
       (async () => {
         const { platform, conversationId, original, sent } = message.data;
-        const accuracy = (original === sent) ? 1.0 : 0.5; // Simple proxy for now
-        await personaSyncDB.saveMetadata(`feedback_${platform}_${conversationId}`, { accuracy, timestamp: Date.now() });
+        const accuracy = (original === sent) ? 1.0 : 0.5;
+
+        const storageKey = `profile_${platform}_${conversationId}`;
+        const currentProfile = await personaSyncDB.getProfile(storageKey);
+
+        if (currentProfile) {
+          if (!currentProfile.metadata) currentProfile.metadata = {};
+          currentProfile.metadata.lastFeedback = { accuracy, timestamp: Date.now() };
+          await personaSyncDB.saveProfile(storageKey, currentProfile);
+
+          // Trigger immediate re-calibration if accuracy is low
+          if (accuracy < 1.0) {
+            await handlePersonalityExtraction(platform, conversationId);
+          }
+        }
         sendResponse({ success: true });
       })();
       return true;
@@ -510,11 +523,12 @@ async function handlePersonalityExtraction(platform, conversationId) {
     }
 
     // Pass ALL messages so the engine can calculate response latency and timing
-    const profile = self.personaSyncEngine?.analyzeMessages(messages);
+    const storageKey = `profile_${platform}_${conversationId}`;
+    const existingProfile = await personaSyncDB.getProfile(storageKey);
+    const profile = self.personaSyncEngine?.analyzeMessages(messages, existingProfile);
 
     if (profile) {
       // Store profile locally (for quick access)
-      const storageKey = `profile_${platform}_${conversationId}`;
       await chrome.storage.local.set({ [storageKey]: profile });
 
       // Store in IndexedDB (for persistence)

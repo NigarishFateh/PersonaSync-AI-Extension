@@ -12,9 +12,10 @@ class PersonalityEngine {
     /**
      * Analyze a collection of messages to generate a comprehensive Style Profile
      * @param {Array<Object>} messages - Array of message objects
+     * @param {Object} profile - Existing profile object for metadata context
      * @returns {Object} Style profile
      */
-    analyzeMessages(messages) {
+    analyzeMessages(messages, profile = null) {
         if (!messages || messages.length === 0) return null;
 
         // Filter for outgoing messages for linguistic analysis
@@ -80,6 +81,13 @@ class PersonalityEngine {
         const msgCount = outgoingMessages.length;
         const timingStats = this.analyzeTiming(messages);
 
+        // Learning Feedback Loop: Incorporate user edits if metadata exists
+        const lastFeedback = profile && profile.metadata ? profile.metadata.lastFeedback : null;
+        let feedbackNote = "";
+        if (lastFeedback && lastFeedback.accuracy < 1.0) {
+            feedbackNote = "Note: User recently corrected AI style. Prioritizing manual edits in baseline.";
+        }
+
         // Find most common phrases
         const commonPhrases = Object.entries(phraseFrequencies)
             .filter(([phrase, count]) => count >= 2)
@@ -87,7 +95,7 @@ class PersonalityEngine {
             .slice(0, 10)
             .map(entry => entry[0]);
 
-        const profile = {
+        const profileData = {
             stats: {
                 msgCount,
                 avgLength: totalLength / msgCount,
@@ -109,13 +117,14 @@ class PersonalityEngine {
             commonPhrases,
             emotionalTone: this.estimateTone(outgoingMessages),
             timing: timingStats,
+            feedbackNote,
             lastAnalyzed: Date.now()
         };
 
-        profile.vector = this.generateVector(profile);
-        profile.summary = this.generateSummary(profile);
+        profileData.vector = this.generateVector(profileData);
+        profileData.summary = this.generateSummary(profileData);
 
-        return profile;
+        return profileData;
     }
 
     /**
@@ -268,13 +277,14 @@ class PersonalityEngine {
      * Generate a human-readable style summary for the LLM injection
      */
     generateSummary(profile) {
-        const { traits, commonPhrases } = profile;
+        const { traits, commonPhrases, feedbackNote } = profile;
+        const prefix = feedbackNote ? `${feedbackNote} ` : "";
         const phrasesText = commonPhrases.length > 0 ? `Commonly uses phrases like: "${commonPhrases.slice(0, 3).join('", "')}".` : '';
         const emojisText = (traits.preferredEmojis && traits.preferredEmojis.length > 0) ? `Regularly uses these emojis: ${traits.preferredEmojis.join(' ')}.` : '';
 
         const voiceHint = traits.voiceImitation === 'enabled' ? "User likely uses voice-to-text; use longer sentences with minimal punctuation." : "";
 
-        return `User style: ${traits.tone} and ${traits.lengthPreference}. ` +
+        return prefix + `User style: ${traits.tone} and ${traits.lengthPreference}. ` +
             `Grammar: ${traits.grammarStyle}. ` +
             `Emoji usage: ${traits.emojiUsage}. ${emojisText} ` +
             `Punctuation habits: ${traits.punctuationHabit}. ` +
