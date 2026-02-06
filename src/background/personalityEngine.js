@@ -101,7 +101,9 @@ class PersonalityEngine {
                 emojiUsage: this.getEmojiUsageLevel(emojiCount / msgCount),
                 tone: this.calculateTone(formalCount, slangCount, totalWords),
                 punctuationHabit: this.getPunctuationHabit(exclamationCount / msgCount, dotDotDotCount / msgCount),
-                caseStyle: (lowercaseStartCount / msgCount) > 0.7 ? 'relaxed' : 'standard'
+                caseStyle: (lowercaseStartCount / msgCount) > 0.7 ? 'relaxed' : 'standard',
+                grammarStyle: this.getGrammarStyle(outgoingMessages),
+                preferredEmojis: this.getPreferredEmojis(outgoingMessages)
             },
             commonPhrases,
             emotionalTone: this.estimateTone(outgoingMessages),
@@ -141,15 +143,54 @@ class PersonalityEngine {
         return 'neutral/balanced';
     }
 
+    getGrammarStyle(messages) {
+        let errorLikelihood = 0;
+        const commonTypos = ['your', 'youre', 'their', 'there', 'its', 'its', 'dont', 'doesnt'];
+        let foundErrors = 0;
+
+        messages.forEach(msg => {
+            const text = (msg.message || '').toLowerCase();
+            commonTypos.forEach(typo => {
+                if (text.includes(typo)) foundErrors++;
+            });
+        });
+
+        errorLikelihood = foundErrors / (messages.length || 1);
+        if (errorLikelihood > 0.5) return 'casual/imperfect';
+        if (errorLikelihood > 0.1) return 'occasionally loose';
+        return 'precise';
+    }
+
+    getPreferredEmojis(messages) {
+        const emojiFreq = {};
+        const emojiRegex = /[\u{1F300}-\u{1F9FF}]|[\u{2700}-\u{27BF}]|[\u{1F600}-\u{1F64F}]|[\u{1F680}-\u{1F6FF}]|[\u{2600}-\u{26FF}]/gu;
+
+        messages.forEach(msg => {
+            const emojis = (msg.message || '').match(emojiRegex);
+            if (emojis) {
+                emojis.forEach(e => {
+                    emojiFreq[e] = (emojiFreq[e] || 0) + 1;
+                });
+            }
+        });
+
+        return Object.entries(emojiFreq)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 5)
+            .map(e => e[0]);
+    }
+
     /**
      * Generate a human-readable style summary for the LLM injection
      */
     generateSummary(profile) {
         const { traits, commonPhrases } = profile;
         const phrasesText = commonPhrases.length > 0 ? `Commonly uses phrases like: "${commonPhrases.slice(0, 3).join('", "')}".` : '';
+        const emojisText = (traits.preferredEmojis && traits.preferredEmojis.length > 0) ? `Regularly uses these emojis: ${traits.preferredEmojis.join(' ')}.` : '';
 
         return `User style: ${traits.tone} and ${traits.lengthPreference}. ` +
-            `Emoji usage: ${traits.emojiUsage}. ` +
+            `Grammar: ${traits.grammarStyle}. ` +
+            `Emoji usage: ${traits.emojiUsage}. ${emojisText} ` +
             `Punctuation habits: ${traits.punctuationHabit}. ` +
             `Sentence casing: ${traits.caseStyle}. ` +
             phrasesText;
@@ -213,6 +254,16 @@ class PersonalityEngine {
     }
 }
 
-const personaSyncEngine = new PersonalityEngine();
-// No export needed for importScripts in background context
+// Export for service worker - self is the global scope in background worker
+(function () {
+    const globalScope = (typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope')
+        ? self
+        : (typeof window !== 'undefined' ? window : globalThis);
+
+    if (globalScope) {
+        globalScope.PersonalityEngine = PersonalityEngine;
+        globalScope.personaSyncEngine = new PersonalityEngine();
+        console.log('PersonaSync AI: Personality Engine initialized');
+    }
+})();
 

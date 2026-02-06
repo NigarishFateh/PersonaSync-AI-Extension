@@ -17,6 +17,8 @@ class RiskMitigationService {
       nonReplyChance: 0.1,    // 10% chance to skip a reply
       metricsRetentionHours: 24, // Keep metrics for 24 hours
       perConversationLimit: 5,    // Max 5 replies per conversation per hour
+      burstLimit: 3,             // Max replies in a short time frame (burst)
+      burstWindowMs: 5 * 60 * 1000 // 5 minutes burst window
     };
 
     this.storageKey = 'PersonaSyncRiskMetrics';
@@ -107,6 +109,24 @@ class RiskMitigationService {
         reason: `Conversation rate limit exceeded (${conversationReplies}/${this.config.perConversationLimit} per hour)`,
         delayMs: 0,
         type: 'conversation-limit'
+      };
+    }
+
+    // Check for Bursts (Too many replies in a very short window)
+    const burstStart = now - this.config.burstWindowMs;
+    const burstReplies = metrics.filter(m =>
+      m.platform === platform &&
+      m.conversationId === conversationId &&
+      m.timestamp > burstStart &&
+      m.type === 'reply'
+    ).length;
+
+    if (burstReplies >= this.config.burstLimit) {
+      return {
+        allowed: false,
+        reason: 'Burst limit detected (too many rapid replies)',
+        delayMs: 0,
+        type: 'burst-limit'
       };
     }
 

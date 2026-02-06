@@ -87,6 +87,12 @@ class ReplyGenerationService {
         } = params;
 
         const styleSummary = profile ? profile.summary : "Casual and friendly.";
+        const grammarHint = (profile && profile.traits.grammarStyle === 'casual/imperfect')
+            ? "Occasionally use minor typos or informal grammar (e.g., 'dont' instead of 'don't')."
+            : "Use correct grammar.";
+        const emojiHint = (profile && profile.traits.preferredEmojis && profile.traits.preferredEmojis.length > 0)
+            ? `Occasionally use these emojis: ${profile.traits.preferredEmojis.join(' ')}.`
+            : "Use emojis sparingly.";
 
         return `
 # ROLE
@@ -95,11 +101,14 @@ You are the user in a chat conversation. Respond naturally, briefly, and strictl
 # USER STYLE PROFILE
 ${styleSummary}
 
+# STYLE GUIDELINES
+1. GRAMMAR: ${grammarHint}
+2. EMOJIS: ${emojiHint}
+
 # CONTEXT & PLATFORM
 Platform: ${platformTone}
 Conversation Context: 
 ${context}
-
 # GUARDRAILS
 1. LENGTH: Keep reply under 2 sentences (max 40 words).
 2. SAFETY: Never discuss politics, religion, or sensitive topics.
@@ -262,4 +271,14 @@ User Message: "${inputMessage}"
     }
 }
 
-// Class is valid in global scope for Service Worker
+// Export for service worker
+(function () {
+    const globalScope = (typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope')
+        ? self
+        : (typeof window !== 'undefined' ? window : globalThis);
+
+    if (globalScope) {
+        globalScope.ReplyGenerationService = ReplyGenerationService;
+        console.log('PersonaSync AI: Reply Generation Service loaded');
+    }
+})();

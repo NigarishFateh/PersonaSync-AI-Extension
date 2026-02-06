@@ -268,5 +268,15 @@ class ChatDatabase {
     }
 }
 
-// Global instance
-const personaSyncDB = new ChatDatabase();
+// Export for service worker
+(function () {
+    const globalScope = (typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope')
+        ? self
+        : (typeof window !== 'undefined' ? window : globalThis);
+
+    if (globalScope) {
+        globalScope.ChatDatabase = ChatDatabase;
+        globalScope.personaSyncDB = new ChatDatabase();
+        console.log('PersonaSync AI: Database Service initialized');
+    }
+})();

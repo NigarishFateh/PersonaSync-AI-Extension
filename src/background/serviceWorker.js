@@ -255,6 +255,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
       return true;
 
+    case 'FORCE_SYNC':
+      (async () => {
+        try {
+          console.log('PersonaSync AI: Manual sync triggered');
+          // For now, just ensure db is init
+          await personaSyncDB.init();
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
     case 'SET_MASTER_SWITCH':
       (async () => {
         await privacyManager.toggleMasterSwitch(message.data.enabled);
