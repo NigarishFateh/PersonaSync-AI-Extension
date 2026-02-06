@@ -73,13 +73,13 @@
                     await globalScope.PersonaSyncEnvLoader.initialize();
                 }
 
-                chrome.storage.local.get(['aiProviders', 'aiApiKeys'], (data) => {
+                chrome.storage.local.get(['aiProviders', 'aiApiKeys'], async (data) => {
                     this.providers = data.aiProviders || ['groq', 'gemini', 'openrouter'];
                     this.apiKeys = data.aiApiKeys || {};
 
                     // Load environment variables as fallback
                     if (globalScope.PersonaSyncEnvLoader) {
-                        const envKeys = globalScope.PersonaSyncEnvLoader.getApiKeys();
+                        const envKeys = await globalScope.PersonaSyncEnvLoader.getApiKeys();
                         Object.keys(envKeys).forEach(provider => {
                             if (envKeys[provider] && !this.apiKeys[provider]) {
                                 this.apiKeys[provider] = envKeys[provider];
@@ -167,6 +167,11 @@
                 model = this.getBestAvailableModel();
             }
 
+            if (!model) {
+                console.error('PersonaSync AI: No model specified and no suitable provider available.');
+                return fallback || "";
+            }
+
             // Parse model string (format: "provider:model")
             const [provider, modelName] = model.includes(':')
                 ? model.split(':')
@@ -174,30 +179,39 @@
 
             // Try primary provider
             try {
-                return await this._callProvider(provider, modelName, prompt, options);
+                console.log(`PersonaSync AI: Attempting primary provider [${provider}] with model [${modelName}]...`);
+                const result = await this._callProvider(provider, modelName, prompt, options);
+                console.log(`PersonaSync AI: Primary provider [${provider}] succeeded!`);
+                return result;
             } catch (error) {
-                console.error(`PersonaSync AI: Primary provider ${provider} failed:`, error);
+                console.error(`PersonaSync AI: Primary provider [${provider}] failed:`, error.message);
 
                 // Try fallback providers
                 for (const fallbackProvider of this.providers) {
                     if (fallbackProvider === provider) continue;
+                    if (!this.getApiKey(fallbackProvider)) {
+                        console.log(`PersonaSync AI: Skipping fallback [${fallbackProvider}] - No API key.`);
+                        continue;
+                    }
 
                     try {
                         const fallbackModel = PROVIDER_CONFIGS[fallbackProvider]?.defaultModel;
-                        console.log(`PersonaSync AI: Trying fallback provider ${fallbackProvider}...`);
-                        return await this._callProvider(fallbackProvider, fallbackModel, prompt, options);
+                        console.log(`PersonaSync AI: Trying fallback provider [${fallbackProvider}] with model [${fallbackModel}]...`);
+                        const result = await this._callProvider(fallbackProvider, fallbackModel, prompt, options);
+                        console.log(`PersonaSync AI: Fallback provider [${fallbackProvider}] succeeded!`);
+                        return result;
                     } catch (fallbackError) {
-                        console.error(`PersonaSync AI: Fallback provider ${fallbackProvider} failed:`, fallbackError);
+                        console.error(`PersonaSync AI: Fallback provider [${fallbackProvider}] failed:`, fallbackError.message);
                         continue;
                     }
                 }
 
                 // All providers failed
                 if (fallback) {
-                    console.warn('PersonaSync AI: All providers failed. Returning fallback response.');
+                    console.warn('PersonaSync AI: ALL AI PROVIDERS FAILED or exhausted. Returning fallback default reply.');
                     return fallback;
                 }
-                throw new Error('All AI providers failed');
+                throw new Error('All AI providers failed to respond.');
             }
         }
 
@@ -208,16 +222,9 @@
             for (const provider of providerPriority) {
                 const apiKey = this.getApiKey(provider);
                 if (apiKey) {
-                    // Return a default model for each provider
-                    switch (provider) {
-                        case 'groq':
-                            return 'groq:llama-3.1-8b-instant';
-                        case 'gemini':
-                            return 'gemini:gemini-pro';
-                        case 'openrouter':
-                            return 'openrouter:meta-llama/llama-3.1-8b-instruct:free';
-                        case 'huggingface':
-                            return 'huggingface:microsoft/DialoGPT-medium';
+                    const config = PROVIDER_CONFIGS[provider];
+                    if (config && config.defaultModel) {
+                        return `${provider}:${config.defaultModel}`;
                     }
                 }
             }

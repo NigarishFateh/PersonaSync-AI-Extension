@@ -84,11 +84,19 @@
         observeAdditions(selector, callback, target = document.body) {
             const observerId = `additions_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
             const effectiveTarget = target || document.body || document.documentElement;
+            const selectorStr = Array.isArray(selector) ? selector.join(',') : selector;
+
+            console.log(`PersonaSync AI: [MutationObserver] Monitoring additions for [${selectorStr}] on`, effectiveTarget);
 
             try {
-                const selectorStr = Array.isArray(selector) ? selector.join(',') : selector;
-                this.querySelectorAllDeep(selectorStr, effectiveTarget).forEach(node => callback(node));
-            } catch (err) { }
+                const currentNodes = this.querySelectorAllDeep(selectorStr, effectiveTarget);
+                if (currentNodes.length > 0) {
+                    console.log(`PersonaSync AI: [MutationObserver] Found ${currentNodes.length} existing nodes for [${selectorStr}]`);
+                    currentNodes.forEach(node => callback(node));
+                }
+            } catch (err) {
+                console.warn('PersonaSync AI: [MutationObserver] Error during initial node search:', err);
+            }
 
             const observer = new MutationObserver((mutations) => {
                 mutations.forEach(mutation => {
@@ -96,9 +104,17 @@
                         if (node.nodeType === Node.ELEMENT_NODE) {
                             try {
                                 const isMatch = Array.isArray(selector) ? selector.some(s => node.matches(s)) : node.matches(selector);
-                                if (isMatch) callback(node);
-                                const selectorStr = Array.isArray(selector) ? selector.join(',') : selector;
-                                node.querySelectorAll(selectorStr).forEach(match => callback(match));
+                                if (isMatch) {
+                                    console.log('PersonaSync AI: [MutationObserver] Direct match found for added node');
+                                    callback(node);
+                                }
+
+                                const matchesInside = node.querySelectorAll(selectorStr);
+                                if (matchesInside.length > 0) {
+                                    console.log(`PersonaSync AI: [MutationObserver] Found ${matchesInside.length} matches inside added subtree`);
+                                    matchesInside.forEach(match => callback(match));
+                                }
+
                                 if (node.shadowRoot) this.observeShadowRoot(node.shadowRoot, selector, callback);
                             } catch (err) { }
                         }

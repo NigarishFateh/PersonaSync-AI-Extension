@@ -24,8 +24,9 @@ class ReplyService {
      * @returns {Promise} Resolves with { success, suggestion, requiresApproval }
      */
     async generateReply(data) {
+        const { platform, conversationId, incomingMessage, sender, selectedModel } = data;
+        console.log(`PersonaSync AI: [ReplyService] Generating reply for ${platform}/${conversationId} (Model: ${selectedModel})`);
         try {
-            const { platform, conversationId, incomingMessage, sender, selectedModel } = data;
 
             // Ensure approval mode is up to date
             await this.loadSettings();
@@ -212,14 +213,16 @@ User Message: "${inputMessage}"
         try {
             // Initialize AI client if not already done
             if (!this.aiClient) {
-                this.aiClient = new window.PersonaSyncAIClient();
+                const globalScope = (typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope')
+                    ? self : (typeof window !== 'undefined' ? window : globalThis);
+                this.aiClient = new globalScope.PersonaSyncAIClient();
             }
-            
+
             const response = await this.aiClient.generateResponse(model, prompt, {
                 temperature: 0.7,
                 max_tokens: 60
             }, fallback);
-            
+
             return response || fallback || "";
         } catch (error) {
             console.error('AI generation error:', error);

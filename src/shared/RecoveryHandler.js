@@ -106,38 +106,53 @@ class RecoveryHandler {
 
     async saveErrorLog() {
         try {
-            const globalScope = typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : globalThis;
-            if (globalScope && globalScope.localStorage) {
-                globalScope.localStorage.setItem(this.logStorageKey, JSON.stringify(this.errorLog));
-            } else {
+            if (typeof chrome !== 'undefined' && chrome.storage) {
                 await chrome.storage.local.set({ [this.logStorageKey]: this.errorLog });
+            } else {
+                const globalScope = typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : globalThis;
+                if (globalScope && globalScope.localStorage) {
+                    globalScope.localStorage.setItem(this.logStorageKey, JSON.stringify(this.errorLog));
+                }
             }
         } catch (e) { }
     }
 
-    saveRecoveryConfig() {
+    async saveRecoveryConfig() {
         try {
             const config = {
                 disabledFeatures: Array.from(this.disabledFeatures),
                 errorCounts: this.featureErrorCount,
                 timestamp: new Date().toISOString()
             };
-            const globalScope = typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : globalThis;
-            if (globalScope && globalScope.localStorage) {
-                globalScope.localStorage.setItem(this.configStorageKey, JSON.stringify(config));
+            if (typeof chrome !== 'undefined' && chrome.storage) {
+                await chrome.storage.local.set({ [this.configStorageKey]: config });
+            } else {
+                const globalScope = typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : globalThis;
+                if (globalScope && globalScope.localStorage) {
+                    globalScope.localStorage.setItem(this.configStorageKey, JSON.stringify(config));
+                }
             }
         } catch (e) { }
     }
 
-    loadRecoveryConfig() {
+    async loadRecoveryConfig() {
         try {
-            const globalScope = typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : globalThis;
-            if (globalScope && globalScope.localStorage) {
-                const stored = globalScope.localStorage.getItem(this.configStorageKey);
-                if (stored) {
-                    const config = JSON.parse(stored);
+            if (typeof chrome !== 'undefined' && chrome.storage) {
+                const res = await chrome.storage.local.get([this.configStorageKey]);
+                const config = res[this.configStorageKey];
+                if (config) {
                     this.disabledFeatures = new Set(config.disabledFeatures || []);
                     this.featureErrorCount = config.errorCounts || {};
+                }
+            } else {
+                const globalScope = typeof window !== 'undefined' ? window : typeof self !== 'undefined' ? self : globalThis;
+                if (globalScope && globalScope.localStorage) {
+                    const stored = globalScope.localStorage.getItem(this.configStorageKey);
+                    if (stored) {
+                        const config = JSON.parse(stored);
+                        this.disabledFeatures = new Set(config.disabledFeatures || []);
+                        this.featureErrorCount = config.errorCounts || {};
+                    }
                 }
             }
         } catch (e) { }

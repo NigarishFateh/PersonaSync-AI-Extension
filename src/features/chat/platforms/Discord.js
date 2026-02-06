@@ -13,22 +13,31 @@
             sendBtn: '[data-testid="send-button"]'
         },
         parser: (node) => {
-            const content = node.querySelector('[class*="messageContent_"]') || 
-                          node.querySelector('[class*="content_"]') ||
-                          node.querySelector('[data-slate-object="true"]');
-            
+            const content = node.querySelector('[class*="messageContent_"]') ||
+                node.querySelector('[class*="content_"]') ||
+                node.querySelector('[data-slate-object="true"]');
+
             if (!content) return null;
 
-            const isOutgoing = !!node.querySelector('[class*="isSending_"]') || 
-                             !!node.querySelector('[data-author-id]');
-            
+            // Discord doesn't easily mark outgoing messages in the DOM once they're stable
+            // We'll consider them incoming by default unless we see sending indicators
+            const isSending = !!node.querySelector('[class*="isSending_"]') ||
+                node.classList.contains('isSending') ||
+                node.getAttribute('aria-disabled') === 'true';
+
+            // If it's being sent or edited by current user local session, it might have these
+            const isOutgoing = isSending;
+
             const text = content.textContent?.trim();
-            const sender = node.querySelector('[class*="username_"]')?.textContent || 
-                         node.querySelector('[data-username]')?.textContent ||
-                         node.querySelector('[class*="headerText_"]')?.textContent || 
-                         'Unknown';
+            const senderNode = node.querySelector('[class*="username_"]') ||
+                node.querySelector('[data-username]') ||
+                node.querySelector('[class*="headerText_"]');
+
+            const sender = senderNode?.textContent || 'Unknown';
 
             if (!text || text.length === 0) return null;
+
+            console.log(`PersonaSync AI: Discord Parser - Text: "${text.substring(0, 20)}", Sender: ${sender}, isOutgoing: ${isOutgoing}`);
 
             return { text, sender, isOutgoing, timestamp: Date.now() };
         }
@@ -38,7 +47,7 @@
         ...DISCORD_CONFIG,
         onMessage: (data) => {
             console.log('Discord message detected:', data);
-            
+
             // Only process incoming messages (not from user)
             if (!data.isOutgoing) {
                 window.PersonaSyncSuggestionManager?.requestSuggestion(data);
@@ -51,10 +60,10 @@
         async sendMessage(message) {
             try {
                 // Find the input box
-                const input = document.querySelector('[data-slate-editor="true"]') || 
-                             document.querySelector('[role="textbox"]') ||
-                             document.querySelector('[contenteditable="true"]');
-                
+                const input = document.querySelector('[data-slate-editor="true"]') ||
+                    document.querySelector('[role="textbox"]') ||
+                    document.querySelector('[contenteditable="true"]');
+
                 if (!input) {
                     console.error('PersonaSync AI: Discord input not found');
                     return false;
@@ -62,11 +71,11 @@
 
                 // Focus and type the message
                 input.focus();
-                
+
                 // Clear existing content
                 input.textContent = '';
                 input.innerHTML = '';
-                
+
                 // Type the new message
                 if (input.isContentEditable) {
                     input.textContent = message;
@@ -80,9 +89,9 @@
                 // Find and click send button
                 setTimeout(() => {
                     const sendBtn = document.querySelector('[data-testid="send-button"]') ||
-                                   document.querySelector('[aria-label*="Send"]') ||
-                                   document.querySelector('[class*="sendButton_"]');
-                    
+                        document.querySelector('[aria-label*="Send"]') ||
+                        document.querySelector('[class*="sendButton_"]');
+
                     if (sendBtn && !sendBtn.disabled) {
                         sendBtn.click();
                         console.log('PersonaSync AI: Discord message sent');
@@ -112,7 +121,7 @@
     if (window.location.hostname.includes('discord.com')) {
         console.log('PersonaSync AI: Initializing Discord platform');
         observer.startObserving();
-        
+
         // Make sender globally available
         window.PersonaSyncDiscordSender = DiscordSender;
     }

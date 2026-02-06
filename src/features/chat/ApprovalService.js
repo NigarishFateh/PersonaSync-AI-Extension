@@ -33,4 +33,14 @@ class ApprovalService {
     }
 }
 
-window.PersonaSyncApprovalService = ApprovalService;
+// Global export
+(function () {
+    const globalScope = (typeof self !== 'undefined' &&
+        (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
+        ? self : (typeof window !== 'undefined' ? window : globalThis);
+
+    if (globalScope) {
+        globalScope.PersonaSyncApprovalService = new ApprovalService();
+        console.log('PersonaSync AI: Approval Service initialized');
+    }
+})();

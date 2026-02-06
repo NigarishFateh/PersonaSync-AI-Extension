@@ -104,11 +104,16 @@ class PrivacyManager {
         globalScope.fetch = async function (...args) {
             const url = args[0] instanceof Request ? args[0].url : args[0];
 
-            if (
-                !url.includes('localhost') &&
-                !url.includes('127.0.0.1') &&
-                !url.includes('chrome-extension://')
-            ) {
+            const isSafeUrl =
+                url.includes('localhost') ||
+                url.includes('127.0.0.1') ||
+                url.includes('chrome-extension://') ||
+                url.includes('api.groq.com') ||
+                url.includes('generativelanguage.googleapis.com') ||
+                url.includes('openrouter.ai') ||
+                url.includes('api-inference.huggingface.co');
+
+            if (!isSafeUrl) {
                 console.warn(`PersonaSync AI Privacy: Blocked external request to ${url}`);
                 return new Response(JSON.stringify({ error: 'External requests blocked' }), { status: 403 });
             }

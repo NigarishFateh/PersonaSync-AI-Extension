@@ -9,11 +9,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 		'clearDataBtn', 'testGenerateBtn', 'testInput', 'testOutput', 'aiStatus',
 		'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn',
 		'styleOverrideSelect', 'emojiIntensity', 'responseSpeed', 'calibratePersonalityBtn', 'disabledChatsList',
-		'activeContextSection', 'activeContactName', 'activePlatformName', 'tuneContactBtn'
+		'activeContextSection', 'activeContactName', 'activePlatformName', 'tuneContactBtn', 'modelSelect'
 	];
 
 	const els = {};
-	ids.forEach(id => { els[id] = document.getElementById(id); });
+	console.log('PersonaSync AI: [Popup] Registering elements...');
+	ids.forEach(id => {
+		const el = document.getElementById(id);
+		if (el) {
+			els[id] = el;
+		} else {
+			console.warn(`PersonaSync AI: [Popup] Element not found with ID: ${id}`);
+		}
+	});
 
 	// Custom Modal Logic
 	const modal = {
@@ -164,7 +172,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 			tag.querySelector('.remove-blacklist').addEventListener('click', () => {
 				chrome.runtime.sendMessage({ type: 'BLACKLIST_CHAT', data: { platform, conversationId: id, disabled: false } }, (res) => {
-					updateDisabledChatsList(res.list || []);
+					if (chrome.runtime.lastError) {
+						console.warn('PersonaSync AI: Failed to update blacklist:', chrome.runtime.lastError.message);
+						return;
+					}
+					updateDisabledChatsList(res?.list || []);
 				});
 			});
 
@@ -260,6 +272,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	function updateRiskStatus() {
 		chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, (response) => {
+			if (chrome.runtime.lastError) {
+				console.warn('PersonaSync AI: Failed to get risk statistics:', chrome.runtime.lastError.message);
+				return;
+			}
 			if (response && response.data) {
 				const stats = response.data;
 				const totalReplies = stats.lastHour.totalReplies || 0;
@@ -283,22 +299,42 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 			try {
 				const models = await AIClient.getModels();
-				if (models && models.length > 0) {
-					// Auto-select best model (prefer Groq, then Gemini, then others)
-					const bestModel = models.find(m => m.value.includes('groq')) || 
-								   models.find(m => m.value.includes('gemini')) || 
-								   models[0];
-					
-					// Save the auto-selected model
-					chrome.storage.sync.get(['uiPrefs'], (data) => {
-						const uiPrefs = data.uiPrefs || {};
-						uiPrefs.selectedModel = bestModel.value;
-						chrome.storage.sync.set({ uiPrefs });
-						console.log('PersonaSync AI: Auto-selected model:', bestModel.name);
+				if (models && models.length > 0 && els.modelSelect) {
+					els.modelSelect.innerHTML = '';
+					models.forEach(m => {
+						const opt = document.createElement('option');
+						opt.value = m.value;
+						opt.textContent = m.name;
+						els.modelSelect.appendChild(opt);
 					});
+
+					// Load saved selection from prefs
+					chrome.storage.sync.get(['uiPrefs'], (data) => {
+						const prefs = data.uiPrefs || {};
+						if (prefs.selectedModel && els.modelSelect) {
+							els.modelSelect.value = prefs.selectedModel;
+						} else if (els.modelSelect) {
+							// Auto-select best model (prefer Groq, then Gemini, then others)
+							const bestModel = models.find(m => m.value.includes('groq')) ||
+								models.find(m => m.value.includes('gemini')) ||
+								models[0];
+
+							if (bestModel) {
+								els.modelSelect.value = bestModel.value;
+								// Save auto-selection
+								const uiPrefs = data.uiPrefs || {};
+								uiPrefs.selectedModel = bestModel.value;
+								chrome.storage.sync.set({ uiPrefs });
+								console.log('PersonaSync AI: Auto-selected model:', bestModel.name);
+							}
+						}
+					});
+				} else if (els.modelSelect) {
+					els.modelSelect.innerHTML = '<option value="">No models available</option>';
 				}
 			} catch (e) {
-				console.error("Error checking models", e);
+				console.error("PersonaSync AI: Error checking models", e);
+				if (els.modelSelect) els.modelSelect.innerHTML = '<option value="">Error loading models</option>';
 			}
 		} else {
 			els.aiStatus.textContent = 'No API Key';
@@ -314,7 +350,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 	['emojiIntensity', 'responseSpeed'].forEach(id => {
 		if (els[id]) {
 			els[id].addEventListener('input', () => {
-				document.getElementById(`${id}Val`).textContent = `${els[id].value}%`;
+				const valEl = document.getElementById(`${id}Val`);
+				if (valEl && els[id]) valEl.textContent = `${els[id].value}%`;
 			});
 			els[id].addEventListener('change', saveSettings);
 		}
@@ -327,6 +364,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 			els.calibratePersonalityBtn.innerHTML = '<span>⏳</span> CALIBRATING...';
 
 			chrome.runtime.sendMessage({ type: 'FORCE_CALIBRATION' }, () => {
+				if (chrome.runtime.lastError) {
+					console.warn('PersonaSync AI: Failed to calibrate:', chrome.runtime.lastError.message);
+					els.calibratePersonalityBtn.innerHTML = originalText;
+					els.calibratePersonalityBtn.disabled = false;
+					return;
+				}
 				setTimeout(() => {
 					els.calibratePersonalityBtn.innerHTML = '<span>✅</span> DONE';
 					setTimeout(() => {
@@ -348,38 +391,50 @@ document.addEventListener('DOMContentLoaded', async () => {
 	});
 
 	// Test Generation
-	els.testGenerateBtn.addEventListener('click', async () => {
-		const promptText = els.testInput.value;
-		const model = els.modelSelect.value;
+	if (els.testGenerateBtn) {
+		els.testGenerateBtn.addEventListener('click', async () => {
+			if (!els.testInput || !els.modelSelect) {
+				console.error("PersonaSync AI: Test input or model select element missing");
+				return;
+			}
 
-		if (!promptText || !model) {
-			if (!model) alert("Please select a model.");
-			return;
-		}
+			const promptText = els.testInput.value;
+			const model = els.modelSelect.value;
 
-		els.testGenerateBtn.disabled = true;
-		els.testGenerateBtn.innerHTML = '<span>⏳</span> Generating...';
-		els.testOutput.textContent = "Thinking...";
-		els.testOutput.classList.add('active');
+			if (!promptText || !model) {
+				if (!model) alert("Please select a model.");
+				return;
+			}
 
-		try {
-			const fullPrompt = PromptEngine.buildPrompt({
-				personality: "casual",
-				context: "Testing PersonaSync",
-				platformTone: "neutral",
-				inputMessage: promptText
-			});
+			els.testGenerateBtn.disabled = true;
+			els.testGenerateBtn.innerHTML = '<span>⏳</span> Generating...';
 
-			const reply = await AIClient.generateResponse(model, fullPrompt, {}, "Fallback reply.");
-			els.testOutput.innerHTML = '';
-			await TypingSimulator.type(els.testOutput, reply);
-		} catch (error) {
-			els.testOutput.textContent = "Error: " + error.message;
-		} finally {
-			els.testGenerateBtn.disabled = false;
-			els.testGenerateBtn.innerHTML = '<span>⚡</span> GENERATE REPLY';
-		}
-	});
+			if (els.testOutput) {
+				els.testOutput.textContent = "Thinking...";
+				els.testOutput.classList.add('active');
+			}
+
+			try {
+				const fullPrompt = PromptEngine.buildPrompt({
+					personality: "casual",
+					context: "Testing PersonaSync",
+					platformTone: "neutral",
+					inputMessage: promptText
+				});
+
+				const reply = await AIClient.generateResponse(model, fullPrompt, {}, "Fallback reply.");
+				if (els.testOutput) {
+					els.testOutput.innerHTML = '';
+					await TypingSimulator.type(els.testOutput, reply);
+				}
+			} catch (error) {
+				if (els.testOutput) els.testOutput.textContent = "Error: " + error.message;
+			} finally {
+				els.testGenerateBtn.disabled = false;
+				els.testGenerateBtn.innerHTML = '<span>⚡</span> GENERATE REPLY';
+			}
+		});
+	}
 
 	// Actions
 	if (els.syncNowBtn) {
@@ -390,6 +445,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 			btn.disabled = true;
 
 			chrome.runtime.sendMessage({ type: 'FORCE_SYNC' }, (response) => {
+				if (chrome.runtime.lastError) {
+					console.warn('PersonaSync AI: Failed to sync:', chrome.runtime.lastError.message);
+					btn.innerHTML = originalText;
+					btn.disabled = false;
+					return;
+				}
 				setTimeout(() => {
 					btn.innerHTML = '<span>✅</span> SYNCED';
 					setTimeout(() => {
@@ -403,6 +464,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	const handleExport = (encrypted = false) => {
 		chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, async (response) => {
+			if (chrome.runtime.lastError) {
+				console.warn('PersonaSync AI: Failed to get risk statistics for export:', chrome.runtime.lastError.message);
+				return;
+			}
 			if (response && response.data) {
 				const stats = response.data;
 				const timestamp = new Date().toLocaleString();
@@ -448,6 +513,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 		const confirmed = await customConfirm('Clear All Data', 'Are you sure you want to clear all PersonaSync data? This action cannot be undone.');
 		if (confirmed) {
 			chrome.runtime.sendMessage({ type: 'CLEAR_ALL_DATA' }, (res) => {
+				if (chrome.runtime.lastError) {
+					console.warn('PersonaSync AI: Failed to clear data:', chrome.runtime.lastError.message);
+					return;
+				}
 				if (res && res.success) {
 					chrome.storage.sync.remove('uiPrefs', () => loadSettings());
 				}
@@ -459,7 +528,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 		els.resetRiskMetricsBtn.addEventListener('click', async () => {
 			const confirmed = await customConfirm('Reset Metrics', 'Reset all risk mitigation activity history?');
 			if (confirmed) {
-				chrome.runtime.sendMessage({ type: 'RESET_RISK_METRICS' }, () => updateRiskStatus());
+				chrome.runtime.sendMessage({ type: 'RESET_RISK_METRICS' }, () => {
+					if (chrome.runtime.lastError) {
+						console.warn('PersonaSync AI: Failed to reset metrics:', chrome.runtime.lastError.message);
+						return;
+					}
+					updateRiskStatus();
+				});
 			}
 		});
 	}
@@ -468,7 +543,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 		if (els[id]) {
 			els[id].addEventListener('change', () => {
 				const type = id === 'toggleMasterSwitch' ? 'SET_MASTER_SWITCH' : 'SET_DATA_COLLECTION';
-				chrome.runtime.sendMessage({ type, data: { enabled: els[id].checked } });
+				chrome.runtime.sendMessage({ type, data: { enabled: els[id].checked } }, () => {
+					if (chrome.runtime.lastError) {
+						console.warn('PersonaSync AI: Failed to update setting:', chrome.runtime.lastError.message);
+					}
+				});
 			});
 		}
 	});
@@ -477,10 +556,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 	riskConfigInputs.forEach(id => {
 		const el = document.getElementById(id);
 		if (el) {
-			el.addEventListener('change', async () => {
+			el.addEventListener('change', () => {
 				let val = el.id === 'nonReplyChance' ? parseFloat(el.value) / 100 : parseInt(el.value);
-				await chrome.runtime.sendMessage({ type: 'UPDATE_RISK_CONFIG', data: { key: id, value: val } });
-				updateRiskStatus();
+				chrome.runtime.sendMessage({ type: 'UPDATE_RISK_CONFIG', data: { key: id, value: val } }, () => {
+					if (chrome.runtime.lastError) {
+						console.warn('PersonaSync AI: Failed to update risk config:', chrome.runtime.lastError.message);
+						return;
+					}
+					updateRiskStatus();
+				});
 			});
 		}
 	});

@@ -44,16 +44,29 @@
 
         handleNewNode(node) {
             if (!this.config || !this.config.parser) return;
-            if (document.visibilityState !== 'visible') return;
+            if (document.visibilityState !== 'visible') {
+                console.log('PersonaSync AI: Skipping node - document not visible');
+                return;
+            }
             if (this.processedNodes.has(node)) return;
 
+            console.log(`PersonaSync AI: Analyzing potential message node for ${this.config.platform}`);
             const messageData = this.config.parser(node);
-            if (!messageData) return;
+
+            if (!messageData) {
+                // Too noisy to log every failed parse, but good to know it's trying
+                return;
+            }
 
             this.processedNodes.add(node);
-            if (messageData.isOutgoing) return;
+            if (messageData.isOutgoing) {
+                console.log('PersonaSync AI: Detected outgoing message, skipping suggestion');
+                return;
+            }
 
             const { text, sender, timestamp } = messageData;
+            console.log(`PersonaSync AI: New incoming message detected from ${sender}: "${text.substring(0, 30)}..."`);
+
             if (text) {
                 this.config.onMessage({
                     platform: this.config.platform,

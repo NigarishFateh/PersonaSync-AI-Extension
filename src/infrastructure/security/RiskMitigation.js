@@ -72,10 +72,13 @@ class RiskMitigation {
         if (isBulk) return { allowed: false, reason: 'Potential bulk messaging detected', delayMs: 0, type: 'bulk-limit' };
 
         const isRepetitive = await this.checkRepetition(platform, conversationId, metrics);
-        if (isRepetitive) return { allowed: false, reason: 'Repetitive pattern detected', delayMs: 0, type: 'repetition-limit' };
+        if (isRepetitive) {
+            console.warn('PersonaSync AI: [RiskMitigation] Blocking due to high repetition variance');
+            return { allowed: false, reason: 'Repetitive pattern detected', delayMs: 0, type: 'repetition-limit' };
+        }
 
         const delayMs = Math.floor(Math.random() * (this.config.randomDelayMax - this.config.randomDelayMin) + this.config.randomDelayMin);
-
+        console.log(`PersonaSync AI: [RiskMitigation] Check passed. Will proceed with ${delayMs}ms delay.`);
         return { allowed: true, reason: 'Within rate limits', delayMs, type: 'allowed' };
     }
 
@@ -108,6 +111,12 @@ class RiskMitigation {
     async recordReply(platform, conversationId, messageId = null) {
         const metrics = await this.getMetrics();
         metrics.push({ platform, conversationId, messageId, timestamp: Date.now(), type: 'reply' });
+        await this.saveMetrics(metrics);
+    }
+
+    async recordSkip(platform, conversationId) {
+        const metrics = await this.getMetrics();
+        metrics.push({ platform, conversationId, timestamp: Date.now(), type: 'skip' });
         await this.saveMetrics(metrics);
     }
 

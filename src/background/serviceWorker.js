@@ -284,15 +284,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case 'SET_MASTER_SWITCH':
       (async () => {
-        await privacyManager.toggleMasterSwitch(message.data.enabled);
-        sendResponse({ success: true });
+        try {
+          await privacyManager.toggleMasterSwitch(message.data.enabled);
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
       })();
       return true;
 
     case 'SET_DATA_COLLECTION':
       (async () => {
-        await privacyManager.toggleDataCollection(message.data.enabled);
-        sendResponse({ success: true });
+        try {
+          await privacyManager.toggleDataCollection(message.data.enabled);
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
       })();
       return true;
 
@@ -315,86 +323,122 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case 'GET_PRIVACY_STATUS':
       (async () => {
-        await privacyManager.loadSettings();
-        sendResponse({
-          success: true,
-          data: {
-            isEnabled: privacyManager.isEnabled,
-            consentGiven: privacyManager.consentGiven,
-            dataCollectionEnabled: privacyManager.dataCollectionEnabled
-          }
-        });
+        try {
+          await privacyManager.loadSettings();
+          sendResponse({
+            success: true,
+            data: {
+              isEnabled: privacyManager.isEnabled,
+              consentGiven: privacyManager.consentGiven,
+              dataCollectionEnabled: privacyManager.dataCollectionEnabled
+            }
+          });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
       })();
       return true;
 
     case 'CHECK_RATE_LIMIT':
       (async () => {
-        const { platform, conversationId } = message.data;
-        const result = await riskMitigation.checkRateLimit(platform, conversationId);
-        sendResponse({ success: true, data: result });
+        try {
+          const { platform, conversationId } = message.data;
+          const result = await riskMitigation.checkRateLimit(platform, conversationId);
+          sendResponse({ success: true, data: result });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
       })();
       return true;
 
     case 'RECORD_REPLY':
       (async () => {
-        const { platform, conversationId, messageId } = message.data;
-        await riskMitigation.recordReply(platform, conversationId, messageId);
-        sendResponse({ success: true });
+        try {
+          const { platform, conversationId, messageId } = message.data;
+          await riskMitigation.recordReply(platform, conversationId, messageId);
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
       })();
       return true;
 
     case 'RECORD_SKIP':
       (async () => {
-        const { platform, conversationId } = message.data;
-        await riskMitigation.recordSkip(platform, conversationId);
-        sendResponse({ success: true });
+        try {
+          const { platform, conversationId } = message.data;
+          await riskMitigation.recordSkip(platform, conversationId);
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
       })();
       return true;
 
     case 'GET_RISK_STATISTICS':
       (async () => {
-        const stats = await riskMitigation.getStatistics();
-        sendResponse({ success: true, data: stats });
+        try {
+          const stats = await riskMitigation.getStatistics();
+          sendResponse({ success: true, data: stats });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
       })();
       return true;
 
     case 'GET_PLATFORM_RISK_METRICS':
       (async () => {
-        const metrics = await riskMitigation.getPlatformMetrics(message.data.platform);
-        sendResponse({ success: true, data: metrics });
+        try {
+          const metrics = await riskMitigation.getPlatformMetrics(message.data.platform);
+          sendResponse({ success: true, data: metrics });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
       })();
       return true;
 
     case 'UPDATE_RISK_CONFIG':
       (async () => {
-        const { key, value } = message.data;
-        await riskMitigation.updateConfig(key, value);
-        sendResponse({ success: true });
+        try {
+          const { key, value } = message.data;
+          await riskMitigation.updateConfig(key, value);
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
       })();
       return true;
 
     case 'RESET_RISK_METRICS':
       (async () => {
-        await riskMitigation.resetMetrics();
-        sendResponse({ success: true });
+        try {
+          await riskMitigation.resetMetrics();
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
       })();
       return true;
 
     case 'BLACKLIST_CHAT':
       (async () => {
-        const { platform, conversationId, disabled } = message.data;
-        const key = `${platform}:${conversationId}`;
-        chrome.storage.local.get(['disabledChats'], (res) => {
-          let list = res.disabledChats || [];
-          if (disabled) {
-            if (!list.includes(key)) list.push(key);
-          } else {
-            list = list.filter(k => k !== key);
-          }
-          chrome.storage.local.set({ disabledChats: list }, () => {
-            sendResponse({ success: true, list });
+        try {
+          const { platform, conversationId, disabled } = message.data;
+          const key = `${platform}:${conversationId}`;
+          chrome.storage.local.get(['disabledChats'], (res) => {
+            let list = res.disabledChats || [];
+            if (disabled) {
+              if (!list.includes(key)) list.push(key);
+            } else {
+              list = list.filter(k => k !== key);
+            }
+            chrome.storage.local.set({ disabledChats: list }, () => {
+              sendResponse({ success: true, list });
+            });
           });
-        });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
       })();
       return true;
 

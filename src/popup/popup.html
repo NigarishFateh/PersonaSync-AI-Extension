@@ -834,13 +834,15 @@
         <div class="section-header">
           <span>ACTIVE CONTEXT</span>
         </div>
-        <div class="info-card" style="background: var(--bg-secondary); border-color: var(--accent-primary); border-left: 3px solid var(--accent-primary);">
+        <div class="info-card"
+          style="background: var(--bg-secondary); border-color: var(--accent-primary); border-left: 3px solid var(--accent-primary);">
           <div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
             <div>
               <div id="activeContactName" style="font-size: 14px; font-weight: bold;">Loading contact...</div>
               <div id="activePlatformName" style="font-size: 10px; opacity: 0.6;">Detecting platform...</div>
             </div>
-            <button class="setting-button" id="tuneContactBtn" style="width: auto; margin-top: 0; padding: 4px 10px; font-size: 10px;">
+            <button class="setting-button" id="tuneContactBtn"
+              style="width: auto; margin-top: 0; padding: 4px 10px; font-size: 10px;">
               🎯 TUNE
             </button>
           </div>
@@ -860,6 +862,9 @@
               <span id="aiStatus">Checking...</span>
             </div>
           </div>
+          <select class="model-select" id="modelSelect">
+            <option value="">Detecting models...</option>
+          </select>
         </div>
       </div>
 
@@ -874,7 +879,7 @@
             <span>⚡</span>
             GENERATE REPLY
           </button>
-          <div class="test-output" id="testOutput"></div>
+          <div class="test-output" id="testOutput" contenteditable="true" spellcheck="false"></div>
         </div>
       </div>
     </div>

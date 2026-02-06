@@ -4,6 +4,7 @@
 
 (function () {
     'use strict';
+    console.log('PersonaSync AI: Platform Detector Script starting...');
 
     const PLATFORMS = {
         WHATSAPP: 'whatsapp',

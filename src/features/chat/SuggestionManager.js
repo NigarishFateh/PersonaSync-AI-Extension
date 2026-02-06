@@ -15,7 +15,7 @@ class SuggestionManager {
             await new Promise(r => setTimeout(r, 100));
             attempts++;
         }
-        if (window.PersonaSyncApprovalService) this.approvalService = new window.PersonaSyncApprovalService();
+        if (window.PersonaSyncApprovalService) this.approvalService = window.PersonaSyncApprovalService;
 
         chrome.storage.sync.get(['approvalMode'], (data) => { this.approvalMode = data.approvalMode || 'auto-send'; });
 
@@ -46,13 +46,24 @@ class SuggestionManager {
     }
 
     async requestSuggestion(data) {
+        console.log('PersonaSync AI: [SuggestionManager] Requesting suggestion for:', data.text.substring(0, 30));
         this.showThinkingIndicator();
+
         chrome.storage.sync.get(['uiPrefs'], (prefs) => {
-            // Let AIClient auto-select the best available model
-            const selectedModel = null; // null = auto-detect
+            const uiPrefs = prefs.uiPrefs || {};
+            const selectedModel = uiPrefs.selectedModel || null;
+
+            console.log(`PersonaSync AI: [SuggestionManager] Sending GENERATE_REPLY to background (Model: ${selectedModel})...`);
             chrome.runtime.sendMessage({ type: 'GENERATE_REPLY', data: { ...data, selectedModel } }, (response) => {
+                console.log('PersonaSync AI: [SuggestionManager] Background response received:', response);
                 this.hideThinkingIndicator();
-                if (response?.success && response.data?.success) this.showSuggestion(response.data);
+
+                if (response?.success && response.data?.success) {
+                    console.log('PersonaSync AI: [SuggestionManager] Suggestion ready:', response.data.suggestion.substring(0, 30));
+                    this.showSuggestion(response.data);
+                } else {
+                    console.warn('PersonaSync AI: [SuggestionManager] Generation failed or returned no data', response?.error);
+                }
             });
         });
     }
@@ -117,7 +128,7 @@ class SuggestionManager {
             border: 2px solid #2e7d32;
             animation: slideIn 0.3s ease-out;
         `;
-        
+
         suggestionBox.innerHTML = `
             <div style="display: flex; align-items: flex-start; gap: 12px;">
                 <span style="font-size: 18px;">💬</span>
@@ -199,4 +210,14 @@ class SuggestionManager {
     }
 }
 
-window.PersonaSyncSuggestionManager = SuggestionManager;
+// Global export
+(function () {
+    const globalScope = (typeof self !== 'undefined' &&
+        (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
+        ? self : (typeof window !== 'undefined' ? window : globalThis);
+
+    if (globalScope) {
+        globalScope.PersonaSyncSuggestionManager = new SuggestionManager();
+        console.log('PersonaSync AI: Suggestion Manager initialized');
+    }
+})();
