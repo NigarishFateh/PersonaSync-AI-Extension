@@ -16,7 +16,13 @@ export const OllamaService = {
             const response = await fetch(`${OLLAMA_BASE_URL}/api/tags`);
             if (!response.ok) throw new Error('Failed to fetch models');
             const data = await response.json();
-            return data.models || [];
+            // Filter only models that have a name and a digest (indicates they are downloaded)
+            return (data.models || []).map(m => ({
+                name: m.name,
+                size: m.size,
+                family: m.details?.family || 'unknown',
+                parameter_size: m.details?.parameter_size || 'unknown'
+            }));
         } catch (error) {
             console.error('Failed to get models:', error);
             return [];

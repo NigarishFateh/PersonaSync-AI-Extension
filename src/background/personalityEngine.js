@@ -111,10 +111,77 @@ class PersonalityEngine {
             lastAnalyzed: Date.now()
         };
 
-        // Generate human-readable summary
+        profile.vector = this.generateVector(profile);
         profile.summary = this.generateSummary(profile);
 
         return profile;
+    }
+
+    /**
+     * Generate a numerical fingerprint (vector) of the personality
+     * @param {Object} profile 
+     * @returns {Array<number>}
+     */
+    generateVector(profile) {
+        const { stats, traits } = profile;
+        return [
+            stats.avgLength / 100, // Normalized length
+            stats.emojiDensity,    // Emoji frequency
+            stats.slangRate * 10,  // Slang intensity
+            stats.formalRate * 10, // Formality intensity
+            stats.lowercaseStartRate, // Relaxes/Professional casing
+            traits.tone === 'formal/professional' ? 1 : 0.5,
+            profile.timing.avgResponseTimeMs / 60000 // Speed factor
+        ];
+    }
+
+    /**
+     * Average behavioral data across multiple profiles
+     * @param {Array<Object>} profiles 
+     * @returns {Object} Global personality baseline
+     */
+    averageProfiles(profiles) {
+        if (!profiles || profiles.length === 0) return null;
+
+        const baseline = {
+            stats: { avgLength: 0, emojiDensity: 0, slangRate: 0, formalRate: 0, lowercaseStartRate: 0 },
+            timing: { avgResponseTimeMs: 0 },
+            commonPhrases: []
+        };
+
+        profiles.forEach(p => {
+            baseline.stats.avgLength += p.stats.avgLength;
+            baseline.stats.emojiDensity += p.stats.emojiDensity;
+            baseline.stats.slangRate += p.stats.slangRate;
+            baseline.stats.formalRate += p.stats.formalRate;
+            baseline.stats.lowercaseStartRate += p.stats.lowercaseStartRate;
+            baseline.timing.avgResponseTimeMs += p.timing.avgResponseTimeMs;
+            baseline.commonPhrases.push(...(p.commonPhrases || []));
+        });
+
+        const count = profiles.length;
+        baseline.stats.avgLength /= count;
+        baseline.stats.emojiDensity /= count;
+        baseline.stats.slangRate /= count;
+        baseline.stats.formalRate /= count;
+        baseline.stats.lowercaseStartRate /= count;
+        baseline.timing.avgResponseTimeMs /= count;
+
+        // Dedupe and limit phrases
+        baseline.commonPhrases = Array.from(new Set(baseline.commonPhrases)).slice(0, 15);
+
+        // Re-generate traits based on averages
+        baseline.traits = {
+            lengthPreference: this.getLenPref(baseline.stats.avgLength),
+            emojiUsage: this.getEmojiUsageLevel(baseline.stats.emojiDensity),
+            tone: this.calculateTone(baseline.stats.formalRate, baseline.stats.slangRate, 1),
+            caseStyle: baseline.stats.lowercaseStartRate > 0.7 ? 'relaxed' : 'standard'
+        };
+
+        baseline.summary = this.generateSummary(baseline);
+        baseline.vector = this.generateVector(baseline);
+
+        return baseline;
     }
 
     getLenPref(avg) {
@@ -225,7 +292,6 @@ class PersonalityEngine {
             avgResponseTimeMs: Math.round(avgResponseTime)
         };
     }
-
     /**
      * Rough emotional tone estimation
      */

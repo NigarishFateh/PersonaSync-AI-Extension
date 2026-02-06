@@ -39,12 +39,24 @@ class ReplyGenerationService {
                 chrome.storage.local.get([profileKey], res => resolve(res[profileKey]));
             });
 
+            // Detect intent for better awareness
+            const intent = this.detectIntent(incomingMessage);
+
+            // Fetch a "Global Persona" if this chat is young
+            let styleSummary = profile ? profile.summary : "Casual and friendly.";
+            if (!profile || profile.stats.msgCount < 5) {
+                const globalProfile = await this.getGlobalBaseline();
+                if (globalProfile) styleSummary = globalProfile.summary;
+            }
+
             // Build prompt
             const prompt = this.buildPrompt({
                 profile: profile,
+                styleSummary,
                 context: contextData.contextSummary || `Responding to ${sender}`,
                 platformTone: this.getPlatformTone(platform),
-                inputMessage: incomingMessage
+                inputMessage: incomingMessage,
+                intent
             });
 
             // Generate suggestion using Ollama API directly
@@ -81,12 +93,13 @@ class ReplyGenerationService {
     buildPrompt(params) {
         const {
             profile,
+            styleSummary,
             context = "No previous context",
             platformTone = "casual",
-            inputMessage
+            inputMessage,
+            intent = "reply"
         } = params;
 
-        const styleSummary = profile ? profile.summary : "Casual and friendly.";
         const grammarHint = (profile && profile.traits.grammarStyle === 'casual/imperfect')
             ? "Occasionally use minor typos or informal grammar (e.g., 'dont' instead of 'don't')."
             : "Use correct grammar.";
@@ -105,10 +118,11 @@ ${styleSummary}
 1. GRAMMAR: ${grammarHint}
 2. EMOJIS: ${emojiHint}
 
-# CONTEXT & PLATFORM
-Platform: ${platformTone}
+# CONTEXT & INTENT
+Expected Intent: ${intent}
 Conversation Context: 
 ${context}
+
 # GUARDRAILS
 1. LENGTH: Keep reply under 2 sentences (max 40 words).
 2. SAFETY: Never discuss politics, religion, or sensitive topics.
@@ -120,6 +134,35 @@ ${context}
 User Message: "${inputMessage}"
 
 # YOUR REPLY:`.trim();
+    }
+
+    /**
+     * Identify high-level intent from incoming message
+     */
+    detectIntent(message) {
+        const msg = (message || '').toLowerCase();
+        if (msg.includes('?') || msg.startsWith('how') || msg.startsWith('why') || msg.startsWith('where')) return 'question';
+        if (msg.includes('thank') || msg.includes('thanks')) return 'gratitude';
+        if (msg.includes('hi ') || msg.includes('hello') || msg.includes('hey')) return 'greeting';
+        if (msg.includes('bye') || msg.includes('see you')) return 'closing';
+        if (msg.length < 5) return 'short-ack';
+        return 'statement-response';
+    }
+
+    /**
+     * Aggregate messaging baseline from all stored history
+     */
+    async getGlobalBaseline() {
+        try {
+            const allMessages = await personaSyncDB.getAllMessages();
+            if (allMessages.length < 10) return null;
+
+            // Re-analyze all messages to create a global profile
+            return personaSyncEngine.analyzeMessages(allMessages);
+        } catch (error) {
+            console.error('Failed to generate global baseline:', error);
+            return null;
+        }
     }
 
     /**

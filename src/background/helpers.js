@@ -6,11 +6,11 @@
 
   // Simple emotion keyword lists (small, offline heuristic)
   const EMOTION_KEYWORDS = {
-    joy: ['happy', 'joy', 'glad', 'pleased', 'delighted', 'love', 'awesome', 'great', 'yay'],
-    sadness: ['sad', 'unhappy', 'depressed', 'down', 'sorrow', 'miss', 'sorry'],
-    anger: ['angry', 'mad', 'furious', 'irritat', 'annoy', 'hate'],
-    fear: ['scared', 'afraid', 'fear', 'worried', 'anxious'],
-    surprise: ['wow', 'surprise', 'surprised', 'oh'],
+    joy: ['happy', 'joy', 'glad', 'pleased', 'delighted', 'love', 'awesome', 'great', 'yay', 'excellent', 'fantastic', 'wonderful', 'blessed', 'excited'],
+    sadness: ['sad', 'unhappy', 'depressed', 'down', 'sorrow', 'miss', 'sorry', 'disappointed', 'lonely', 'hurt', 'pain', 'tear'],
+    anger: ['angry', 'mad', 'furious', 'irritat', 'annoy', 'hate', 'frustrated', 'outraged', 'pissed', 'stupid', 'ridiculous'],
+    fear: ['scared', 'afraid', 'fear', 'worried', 'anxious', 'nervous', 'terrified', 'panic', 'shaking'],
+    surprise: ['wow', 'surprise', 'surprised', 'oh', 'shock', 'unbelievable', 'incredible', 'actually', 'really'],
     neutral: []
   };
 
