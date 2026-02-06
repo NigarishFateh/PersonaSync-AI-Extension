@@ -68,12 +68,26 @@ class ReplyGenerationService {
                 }
             });
 
-            // Generate suggestion using Ollama API directly
-            const suggestion = await this.generateFromOllama(
+            // 1. Generate suggestion using Ollama API directly
+            let suggestion = await this.generateFromOllama(
                 selectedModel,
                 prompt,
                 "I appreciate your message. Let me think about that."
             );
+
+            // 2. Humanization/Variability Check (Anti-pattern repetition detection)
+            const recentMsgs = await personaSyncDB.getMessages(platform, conversationId, 3);
+            const outgoing = recentMsgs.filter(m => m.isOutgoing).map(m => m.message.toLowerCase().trim());
+
+            if (outgoing.includes(suggestion.toLowerCase().trim())) {
+                console.log('PersonaSync AI: Repetitive reply detected. Re-generating with variability hint...');
+                const betterPrompt = prompt + "\n\n# VARIABILITY HINT\nYour previous response was too similar. Change the wording or structure significantly while keeping the style.";
+                suggestion = await this.generateFromOllama(
+                    selectedModel,
+                    betterPrompt,
+                    suggestion // fallback to original if second try fails
+                );
+            }
 
             // Determine if approval is needed
             const requiresApproval = this.approvalMode === 'manual';

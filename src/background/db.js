@@ -4,14 +4,14 @@
  */
 
 const DB_NAME = 'PersonaSyncHistory';
-const DB_VERSION = 1;
-const STORE_NAME = 'messages';
-const PROFILE_STORE = 'profiles';
-const MAX_MESSAGES_PER_PLATFORM = 2000;
+const METADATA_STORE = 'behavioral_metadata';
+const DB_VERSION = 3; // Bump version for new stores
 
 class ChatDatabase {
     constructor() {
         this.db = null;
+        this.encryptionEnabled = false;
+        this.encryptionKey = "PersonaSync-Internal-Vault-2026";
     }
 
     /**
@@ -19,8 +19,15 @@ class ChatDatabase {
      */
     async init() {
         if (this.db) return this.db;
+
+        // Load encryption setting
+        const settings = await new Promise(resolve => {
+            chrome.storage.local.get(['encryptedStorage'], res => resolve(res || {}));
+        });
+        this.encryptionEnabled = !!settings.encryptedStorage;
+
         return new Promise((resolve, reject) => {
-            const request = indexedDB.open(DB_NAME, DB_VERSION + 1); // Bump version for new store
+            const request = indexedDB.open(DB_NAME, DB_VERSION);
 
             request.onerror = (event) => {
                 console.error('PersonaSync AI: IndexedDB error:', event.target.error);
@@ -29,7 +36,7 @@ class ChatDatabase {
 
             request.onsuccess = (event) => {
                 this.db = event.target.result;
-                console.log('PersonaSync AI: IndexedDB initialized');
+                console.log('PersonaSync AI: IndexedDB initialized (Encryption: ' + this.encryptionEnabled + ')');
                 resolve(this.db);
             };
 
@@ -44,21 +51,54 @@ class ChatDatabase {
                 }
 
                 if (!db.objectStoreNames.contains(PROFILE_STORE)) {
-                    db.createObjectStore(PROFILE_STORE, { keyPath: 'profileId' }); // platform_conversationId
+                    db.createObjectStore(PROFILE_STORE, { keyPath: 'profileId' });
+                }
+
+                if (!db.objectStoreNames.contains(METADATA_STORE)) {
+                    db.createObjectStore(METADATA_STORE, { keyPath: 'key' });
                 }
             };
         });
     }
 
     /**
+     * Simple XOR-based encryption for local storage
+     * (Human-readable protection for FS-level access)
+     */
+    _crypt(text) {
+        if (!this.encryptionEnabled) return text;
+        const key = this.encryptionKey;
+        let out = "";
+        for (let i = 0; i < text.length; i++) {
+            out += String.fromCharCode(text.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+        }
+        return btoa(out);
+    }
+
+    _decrypt(b64) {
+        if (!this.encryptionEnabled) return b64;
+        try {
+            const text = atob(b64);
+            const key = this.encryptionKey;
+            let out = "";
+            for (let i = 0; i < text.length; i++) {
+                out += String.fromCharCode(text.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+            }
+            return out;
+        } catch (e) {
+            return b64; // Fallback for unencrypted data
+        }
+    }
+
+    /**
      * Save a message to the database
-     * @param {Object} messageData 
      */
     async saveMessage(messageData) {
         if (!this.db) await this.init();
 
         const data = {
             ...messageData,
+            message: this._crypt(messageData.message),
             createdAt: Date.now()
         };
 
@@ -68,22 +108,16 @@ class ChatDatabase {
             const request = store.add(data);
 
             request.onsuccess = () => {
-                // Trigger pruning check asynchronously
                 this.pruneOldMessages(data.platform);
                 resolve(request.result);
             };
 
-            request.onerror = (event) => {
-                reject(event.target.error);
-            };
+            request.onerror = (event) => reject(event.target.error);
         });
     }
 
     /**
      * Retrieve messages for a specific conversation
-     * @param {string} platform 
-     * @param {string} conversationId 
-     * @param {number} limit 
      */
     async getMessages(platform, conversationId, limit = 50) {
         if (!this.db) await this.init();
@@ -94,28 +128,55 @@ class ChatDatabase {
             const index = store.index('platform_conversation');
             const range = IDBKeyRange.only([platform, conversationId]);
 
-            const request = index.openCursor(range, 'prev'); // Get latest messages first
+            const request = index.openCursor(range, 'prev');
             const results = [];
 
             request.onsuccess = (event) => {
                 const cursor = event.target.result;
                 if (cursor && results.length < limit) {
-                    results.push(cursor.value);
+                    const val = { ...cursor.value };
+                    val.message = this._decrypt(val.message);
+                    results.push(val);
                     cursor.continue();
                 } else {
-                    resolve(results.reverse()); // Return in chronological order
+                    resolve(results.reverse());
                 }
             };
 
-            request.onerror = (event) => {
-                reject(event.target.error);
-            };
+            request.onerror = (event) => reject(event.target.error);
+        });
+    }
+
+    /**
+     * Save/Update behavioral metadata
+     */
+    async saveMetadata(key, value) {
+        if (!this.db) await this.init();
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([METADATA_STORE], 'readwrite');
+            const store = transaction.objectStore(METADATA_STORE);
+            const request = store.put({ key, value, updatedAt: Date.now() });
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    /**
+     * Get behavioral metadata
+     */
+    async getMetadata(key) {
+        if (!this.db) await this.init();
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([METADATA_STORE], 'readonly');
+            const store = transaction.objectStore(METADATA_STORE);
+            const request = store.get(key);
+            request.onsuccess = () => resolve(request.result ? request.result.value : null);
+            request.onerror = () => reject(request.error);
         });
     }
 
     /**
      * Prune old messages to stay within limits
-     * @param {string} platform 
      */
     async pruneOldMessages(platform) {
         if (!this.db) await this.init();
@@ -131,9 +192,6 @@ class ChatDatabase {
             const count = countRequest.result;
             if (count > MAX_MESSAGES_PER_PLATFORM) {
                 const toDelete = count - MAX_MESSAGES_PER_PLATFORM;
-                console.log(`PersonaSync AI: Pruning ${toDelete} old messages for ${platform}`);
-
-                // Open cursor to delete oldest records
                 const cursorRequest = index.openCursor(range, 'next');
                 let deletedCount = 0;
 
@@ -151,7 +209,6 @@ class ChatDatabase {
 
     /**
      * Get all messages optionally filtered by platform
-     * @param {string|null} platform
      */
     async getAllMessages(platform = null) {
         if (!this.db) await this.init();
@@ -160,7 +217,6 @@ class ChatDatabase {
             const transaction = this.db.transaction([STORE_NAME], 'readonly');
             const store = transaction.objectStore(STORE_NAME);
             let request;
-
             const results = [];
 
             if (platform) {
@@ -174,7 +230,9 @@ class ChatDatabase {
             request.onsuccess = (event) => {
                 const cursor = event.target.result;
                 if (cursor) {
-                    results.push(cursor.value);
+                    const val = { ...cursor.value };
+                    val.message = this._decrypt(val.message);
+                    results.push(val);
                     cursor.continue();
                 } else {
                     resolve(results);
@@ -187,7 +245,6 @@ class ChatDatabase {
 
     /**
      * Import an array of message objects into the DB
-     * @param {Array<Object>} messages
      */
     async importMessages(messages = []) {
         if (!this.db) await this.init();
@@ -201,17 +258,19 @@ class ChatDatabase {
             transaction.onerror = (event) => reject(event.target.error);
 
             for (const msg of messages) {
+                const rawMsg = msg.message || msg.text || '';
                 const data = {
-                    platform: msg.platform || msg.platform,
-                    conversation_id: msg.conversation_id || msg.conversationId || msg.conversation || 'default',
+                    platform: msg.platform || 'unknown',
+                    conversation_id: msg.conversation_id || msg.conversationId || 'default',
                     sender: msg.sender || 'Unknown',
-                    message: msg.message || msg.text || '',
-                    timestamp: msg.timestamp || msg.createdAt || Date.now(),
-                    isOutgoing: !!msg.isOutgoing
+                    message: this._crypt(rawMsg),
+                    timestamp: msg.timestamp || Date.now(),
+                    isOutgoing: !!msg.isOutgoing,
+                    createdAt: Date.now()
                 };
 
-                const req = store.add(data);
-                req.onsuccess = () => { added++; };
+                store.add(data);
+                added++;
             }
         });
     }
@@ -249,18 +308,30 @@ class ChatDatabase {
     }
 
     /**
+     * Get all style profiles
+     */
+    async getAllProfiles() {
+        if (!this.db) await this.init();
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([PROFILE_STORE], 'readonly');
+            const store = transaction.objectStore(PROFILE_STORE);
+            const request = store.getAll();
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    /**
      * Clear all data from the database
      */
     async clearAllData() {
         if (!this.db) await this.init();
 
         return new Promise((resolve, reject) => {
-            const transaction = this.db.transaction([STORE_NAME, PROFILE_STORE], 'readwrite');
-            const messagesStore = transaction.objectStore(STORE_NAME);
-            const profilesStore = transaction.objectStore(PROFILE_STORE);
-
-            messagesStore.clear();
-            profilesStore.clear();
+            const transaction = this.db.transaction([STORE_NAME, PROFILE_STORE, METADATA_STORE], 'readwrite');
+            transaction.objectStore(STORE_NAME).clear();
+            transaction.objectStore(PROFILE_STORE).clear();
+            transaction.objectStore(METADATA_STORE).clear();
 
             transaction.oncomplete = () => resolve(true);
             transaction.onerror = (event) => reject(event.target.error);

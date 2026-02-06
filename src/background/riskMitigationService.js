@@ -130,6 +130,17 @@ class RiskMitigationService {
       };
     }
 
+    // Check for Repetition (Anti-pattern detection)
+    const isRepetitive = await this.checkRepetition(platform, conversationId, metrics);
+    if (isRepetitive) {
+      return {
+        allowed: false,
+        reason: 'Repetitive pattern detected (anti-bot protection)',
+        delayMs: 0,
+        type: 'repetition-limit'
+      };
+    }
+
     // Calculate random delay
     const delayMs = Math.floor(
       Math.random() * (this.config.randomDelayMax - this.config.randomDelayMin) +
@@ -142,6 +153,38 @@ class RiskMitigationService {
       delayMs,
       type: 'allowed'
     };
+  }
+
+  /**
+   * Check if recent replies are too similar (bot-like repetition)
+   */
+  async checkRepetition(platform, conversationId, metrics) {
+    const recentReplies = metrics.filter(m =>
+      m.platform === platform &&
+      m.conversationId === conversationId &&
+      m.type === 'reply'
+    ).slice(-3); // Check last 3 replies
+
+    if (recentReplies.length < 3) return false;
+
+    // We don't store plain text in metrics for privacy, 
+    // but we can store message hashes or rely on background engine
+    // For now, check if they happened too precisely at the same intervals
+    const intervals = [];
+    for (let i = 1; i < recentReplies.length; i++) {
+      intervals.push(recentReplies[i].timestamp - recentReplies[i - 1].timestamp);
+    }
+
+    const variance = this.calculateVariance(intervals);
+    if (variance < 500) return true; // Too consistent timing!
+
+    return false;
+  }
+
+  calculateVariance(arr) {
+    if (arr.length === 0) return 0;
+    const mean = arr.reduce((a, b) => a + b) / arr.length;
+    return arr.reduce((a, b) => a + (b - mean) ** 2, 0) / arr.length;
   }
 
   /**
