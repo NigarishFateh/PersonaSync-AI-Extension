@@ -48,7 +48,8 @@ class SuggestionManager {
     async requestSuggestion(data) {
         this.showThinkingIndicator();
         chrome.storage.sync.get(['uiPrefs'], (prefs) => {
-            const selectedModel = (prefs.uiPrefs && prefs.uiPrefs.selectedModel) || 'groq:llama-3.1-8b-instant';
+            // Let AIClient auto-select the best available model
+            const selectedModel = null; // null = auto-detect
             chrome.runtime.sendMessage({ type: 'GENERATE_REPLY', data: { ...data, selectedModel } }, (response) => {
                 this.hideThinkingIndicator();
                 if (response?.success && response.data?.success) this.showSuggestion(response.data);

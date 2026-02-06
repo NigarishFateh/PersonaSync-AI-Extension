@@ -140,17 +140,22 @@
             return models;
         }
 
-        async generateResponse(modelString, prompt, options = {}, fallback = null) {
+        async generateResponse(model, prompt, options = {}, fallback = null) {
             await this.loadSettings();
-
+            
+            // Auto-select best model if none specified
+            if (!model) {
+                model = this.getBestAvailableModel();
+            }
+            
             // Parse model string (format: "provider:model")
-            const [provider, model] = modelString.includes(':')
-                ? modelString.split(':')
+            const [provider, modelName] = model.includes(':')
+                ? model.split(':')
                 : [this.providers[0], PROVIDER_CONFIGS[this.providers[0]]?.defaultModel];
 
             // Try primary provider
             try {
-                return await this._callProvider(provider, model, prompt, options);
+                return await this._callProvider(provider, modelName, prompt, options);
             } catch (error) {
                 console.error(`PersonaSync AI: Primary provider ${provider} failed:`, error);
 
@@ -175,6 +180,30 @@
                 }
                 throw new Error('All AI providers failed');
             }
+        }
+
+        getBestAvailableModel() {
+            // Priority order: Groq > Gemini > OpenRouter > HuggingFace
+            const providerPriority = ['groq', 'gemini', 'openrouter', 'huggingface'];
+            
+            for (const provider of providerPriority) {
+                const apiKey = this.getApiKey(provider);
+                if (apiKey) {
+                    // Return a default model for each provider
+                    switch (provider) {
+                        case 'groq':
+                            return 'groq:llama-3.1-8b-instant';
+                        case 'gemini':
+                            return 'gemini:gemini-pro';
+                        case 'openrouter':
+                            return 'openrouter:meta-llama/llama-3.1-8b-instruct:free';
+                        case 'huggingface':
+                            return 'huggingface:microsoft/DialoGPT-medium';
+                    }
+                }
+            }
+            
+            return null;
         }
 
         async _callProvider(provider, model, prompt, options) {

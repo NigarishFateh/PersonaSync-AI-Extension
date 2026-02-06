@@ -6,7 +6,7 @@ const TypingSimulator = window.PersonaSyncTypingSimulator;
 document.addEventListener('DOMContentLoaded', async () => {
 	const ids = [
 		'toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
-		'clearDataBtn', 'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'aiStatus',
+		'clearDataBtn', 'testGenerateBtn', 'testInput', 'testOutput', 'aiStatus',
 		'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn',
 		'styleOverrideSelect', 'emojiIntensity', 'responseSpeed', 'calibratePersonalityBtn', 'disabledChatsList',
 		'activeContextSection', 'activeContactName', 'activePlatformName', 'tuneContactBtn'
@@ -278,39 +278,36 @@ document.addEventListener('DOMContentLoaded', async () => {
 	async function initAI() {
 		const isConnected = await AIClient.checkConnection();
 		if (isConnected) {
-			els.aiStatus.textContent = 'Ready';
+			els.aiStatus.textContent = 'Connected';
 			els.aiStatus.parentElement.querySelector('.status-dot').style.background = 'var(--success)';
 
 			try {
 				const models = await AIClient.getModels();
-				const currentSelection = els.modelSelect.value;
-				els.modelSelect.innerHTML = '<option value="" disabled>Select Model</option>';
-
-				models.forEach(m => {
-					const opt = document.createElement('option');
-					opt.value = m.value;
-					opt.textContent = m.name;
-					els.modelSelect.appendChild(opt);
-				});
-
-				if (currentSelection && models.some(m => m.value === currentSelection)) {
-					els.modelSelect.value = currentSelection;
-				} else if (models.length > 0) {
-					const preferred = models.find(m => m.name.includes('mistral') || m.name.includes('phi'));
-					els.modelSelect.value = preferred ? preferred.value : models[0].value;
-					saveSettings();
+				if (models && models.length > 0) {
+					// Auto-select best model (prefer Groq, then Gemini, then others)
+					const bestModel = models.find(m => m.value.includes('groq')) || 
+								   models.find(m => m.value.includes('gemini')) || 
+								   models[0];
+					
+					// Save the auto-selected model
+					chrome.storage.sync.get(['uiPrefs'], (data) => {
+						const uiPrefs = data.uiPrefs || {};
+						uiPrefs.selectedModel = bestModel.value;
+						chrome.storage.sync.set({ uiPrefs });
+						console.log('PersonaSync AI: Auto-selected model:', bestModel.name);
+					});
 				}
 			} catch (e) {
-				console.error("Error fetching models", e);
+				console.error("Error checking models", e);
 			}
 		} else {
-			els.aiStatus.textContent = 'Offline';
+			els.aiStatus.textContent = 'No API Key';
 			els.aiStatus.parentElement.querySelector('.status-dot').style.background = 'var(--danger)';
 		}
 	}
 
 	// Config Listeners
-	['toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'modelSelect', 'styleOverrideSelect'].forEach(id => {
+	['toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'styleOverrideSelect'].forEach(id => {
 		if (els[id]) els[id].addEventListener('change', saveSettings);
 	});
 
