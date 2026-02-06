@@ -7,7 +7,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 		'toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
 		'clearDataBtn', 'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'ollamaStatus',
 		'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn',
-		'styleOverrideSelect', 'emojiIntensity', 'responseSpeed', 'calibratePersonalityBtn', 'disabledChatsList'
+		'styleOverrideSelect', 'emojiIntensity', 'responseSpeed', 'calibratePersonalityBtn', 'disabledChatsList',
+		'activeContextSection', 'activeContactName', 'activePlatformName', 'tuneContactBtn'
 	];
 
 	const els = {};
@@ -134,6 +135,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 			updateDisabledChatsList(res.disabledChats || []);
 		});
 
+		updateActiveContext();
 		updateRiskStatus();
 		setInterval(updateRiskStatus, 5000);
 	}
@@ -214,6 +216,44 @@ document.addEventListener('DOMContentLoaded', async () => {
 			tabHome.classList.remove('active');
 			viewSettings.classList.add('active');
 			viewHome.classList.remove('active');
+		});
+	}
+
+	function updateActiveContext() {
+		chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+			if (!tabs[0]) return;
+			const url = tabs[0].url || '';
+			const title = tabs[0].title || '';
+
+			let platform = null;
+			if (url.includes('whatsapp.com')) platform = 'WhatsApp';
+			else if (url.includes('discord.com')) platform = 'Discord';
+			else if (url.includes('chat.google.com')) platform = 'Google Chat';
+			else if (url.includes('instagram.com')) platform = 'Instagram';
+
+			if (platform && els.activeContextSection) {
+				els.activeContextSection.style.display = 'block';
+				els.activePlatformName.textContent = platform;
+				// Extract contact name from title if possible
+				let contactName = title.split('|')[0].split('(')[0].trim();
+				if (contactName === 'WhatsApp') contactName = 'Active Web Session';
+				els.activeContactName.textContent = contactName || 'Unknown Contact';
+			} else if (els.activeContextSection) {
+				els.activeContextSection.style.display = 'none';
+			}
+		});
+	}
+
+	if (els.tuneContactBtn) {
+		els.tuneContactBtn.addEventListener('click', () => {
+			customConfirm('🎯 Personality Tuning', 'Would you like to force a re-calibration for this specific contact? This will overwrite the current learned style with fresh analysis.')
+				.then(confirmed => {
+					if (confirmed) {
+						chrome.runtime.sendMessage({ type: 'FORCE_CALIBRATION' }, (res) => {
+							if (res.success) alert('Tuning complete. New personality model applied.');
+						});
+					}
+				});
 		});
 	}
 

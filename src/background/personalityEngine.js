@@ -103,7 +103,8 @@ class PersonalityEngine {
                 punctuationHabit: this.getPunctuationHabit(exclamationCount / msgCount, dotDotDotCount / msgCount),
                 caseStyle: (lowercaseStartCount / msgCount) > 0.7 ? 'relaxed' : 'standard',
                 grammarStyle: this.getGrammarStyle(outgoingMessages),
-                preferredEmojis: this.getPreferredEmojis(outgoingMessages)
+                preferredEmojis: this.getPreferredEmojis(outgoingMessages),
+                voiceImitation: this.detectVoicePattern(outgoingMessages)
             },
             commonPhrases,
             emotionalTone: this.estimateTone(outgoingMessages),
@@ -247,6 +248,22 @@ class PersonalityEngine {
             .map(e => e[0]);
     }
 
+    detectVoicePattern(messages) {
+        let dictationProbability = 0;
+        messages.forEach(msg => {
+            const text = msg.message || '';
+            const words = text.split(' ').length;
+            const hasPunctuation = /[.!?,]/.test(text);
+
+            // If message is long (>15 words) and has zero punctuation, it might be dictation
+            if (words > 15 && !hasPunctuation) dictationProbability += 0.4;
+            // Spelled out punctuation names (common in some dictation tools)
+            if (/\b(period|comma|question mark)\b/i.test(text)) dictationProbability += 0.6;
+        });
+
+        return (dictationProbability / messages.length) > 0.3 ? 'enabled' : 'disabled';
+    }
+
     /**
      * Generate a human-readable style summary for the LLM injection
      */
@@ -255,11 +272,14 @@ class PersonalityEngine {
         const phrasesText = commonPhrases.length > 0 ? `Commonly uses phrases like: "${commonPhrases.slice(0, 3).join('", "')}".` : '';
         const emojisText = (traits.preferredEmojis && traits.preferredEmojis.length > 0) ? `Regularly uses these emojis: ${traits.preferredEmojis.join(' ')}.` : '';
 
+        const voiceHint = traits.voiceImitation === 'enabled' ? "User likely uses voice-to-text; use longer sentences with minimal punctuation." : "";
+
         return `User style: ${traits.tone} and ${traits.lengthPreference}. ` +
             `Grammar: ${traits.grammarStyle}. ` +
             `Emoji usage: ${traits.emojiUsage}. ${emojisText} ` +
             `Punctuation habits: ${traits.punctuationHabit}. ` +
             `Sentence casing: ${traits.caseStyle}. ` +
+            voiceHint + " " +
             phrasesText;
     }
 

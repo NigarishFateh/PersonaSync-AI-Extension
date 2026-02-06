@@ -59,6 +59,7 @@ class ReplyGenerationService {
                 profile: profile,
                 styleSummary,
                 context: contextData.contextSummary || `Responding to ${sender}`,
+                mood: contextData.tone ? contextData.tone.dominant : 'neutral',
                 platformTone: this.getPlatformTone(platform),
                 inputMessage: incomingMessage,
                 intent,
@@ -159,6 +160,10 @@ ${finalStyleSummary}
 Expected Intent: ${intent}
 Conversation Context: 
 ${context}
+
+# DYNAMIC MOOD
+Detected Emotional Tone: ${params.mood || 'neutral'}
+Instruction: Subtly match or validate the detected mood in your response.
 
 # GUARDRAILS
 1. LENGTH: Keep reply under 2 sentences (max 40 words).

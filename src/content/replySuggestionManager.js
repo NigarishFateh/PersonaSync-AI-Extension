@@ -250,7 +250,8 @@ class ReplySuggestionManager {
                                 platform,
                                 conversationId,
                                 message: approvedMessage,
-                                sender
+                                sender,
+                                originalSuggestion: suggestion
                             });
                             resolve({ approved: true, message: approvedMessage });
                         },
@@ -280,7 +281,8 @@ class ReplySuggestionManager {
                 platform,
                 conversationId,
                 message: suggestion,
-                sender
+                sender,
+                originalSuggestion: suggestion
             });
             return { approved: true, message: suggestion };
         }
@@ -324,15 +326,33 @@ class ReplySuggestionManager {
      */
     sendApprovedMessage(data) {
         console.log('PersonaSync AI: Sending approval to background...');
+
+        // Record feedback loop
+        if (data.originalSuggestion && data.message) {
+            chrome.runtime.sendMessage({
+                type: 'RECORD_FEEDBACK',
+                data: {
+                    platform: data.platform,
+                    conversationId: data.conversationId,
+                    original: data.originalSuggestion,
+                    sent: data.message
+                }
+            });
+        }
+
         chrome.runtime.sendMessage(
             {
                 type: 'APPROVE_MESSAGE',
-                data
+                data: {
+                    platform: data.platform,
+                    conversationId: data.conversationId,
+                    message: data.message,
+                    sender: data.sender
+                }
             },
             (response) => {
                 if (response && response.success) {
                     console.log('PersonaSync AI: Message sent successfully');
-                    // Show a small success toast
                     this.showBriefToast('✓ Message sent');
                 } else {
                     console.error('PersonaSync AI: Failed to send message', response?.error);

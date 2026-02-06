@@ -395,6 +395,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })();
       return true;
 
+    case 'RECORD_FEEDBACK':
+      (async () => {
+        const { platform, conversationId, original, sent } = message.data;
+        const accuracy = (original === sent) ? 1.0 : 0.5; // Simple proxy for now
+        await personaSyncDB.saveMetadata(`feedback_${platform}_${conversationId}`, { accuracy, timestamp: Date.now() });
+        sendResponse({ success: true });
+      })();
+      return true;
+
     case 'FORCE_CALIBRATION':
       (async () => {
         try {
