@@ -6,7 +6,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 	const ids = [
 		'toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
 		'clearDataBtn', 'modelSelect', 'testGenerateBtn', 'testInput', 'testOutput', 'ollamaStatus',
-		'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn'
+		'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn',
+		'styleOverrideSelect', 'emojiIntensity', 'responseSpeed', 'calibratePersonalityBtn', 'disabledChatsList'
 	];
 
 	const els = {};
@@ -68,6 +69,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 				els.approvalModeSelect.value = approvalMode;
 			}
 
+			// Personalization
+			if (els.styleOverrideSelect) els.styleOverrideSelect.value = prefs.styleOverride || 'auto';
+			if (els.emojiIntensity) {
+				els.emojiIntensity.value = prefs.emojiIntensity || 50;
+				document.getElementById('emojiIntensityVal').textContent = `${els.emojiIntensity.value}%`;
+			}
+			if (els.responseSpeed) {
+				els.responseSpeed.value = prefs.responseSpeed || 50;
+				document.getElementById('responseSpeedVal').textContent = `${els.responseSpeed.value}%`;
+			}
+
 			if (prefs.selectedModel && els.modelSelect) {
 				els.modelSelect.value = prefs.selectedModel;
 			}
@@ -118,14 +130,52 @@ document.addEventListener('DOMContentLoaded', async () => {
 			});
 		});
 
+		chrome.storage.local.get(['disabledChats'], (res) => {
+			updateDisabledChatsList(res.disabledChats || []);
+		});
+
 		updateRiskStatus();
 		setInterval(updateRiskStatus, 5000);
+	}
+
+	function updateDisabledChatsList(list) {
+		if (!els.disabledChatsList) return;
+		if (list.length === 0) {
+			els.disabledChatsList.textContent = 'No conversations disabled';
+			return;
+		}
+
+		els.disabledChatsList.innerHTML = '';
+		list.forEach(key => {
+			const tag = document.createElement('div');
+			tag.style.cssText = 'display: inline-flex; align-items: center; background: var(--bg-tertiary); border: 1px solid var(--border-color); padding: 4px 8px; border-radius: 4px; margin: 2px; font-size: 10px;';
+
+			const platform = key.split(':')[0];
+			const id = key.split(':')[1];
+
+			tag.innerHTML = `
+				<span style="opacity: 0.6; margin-right: 4px;">${platform}:</span>
+				<span>${id}</span>
+				<span class="remove-blacklist" data-key="${key}" style="margin-left: 8px; cursor: pointer; color: var(--danger);">dims;</span>
+			`;
+
+			tag.querySelector('.remove-blacklist').addEventListener('click', () => {
+				chrome.runtime.sendMessage({ type: 'BLACKLIST_CHAT', data: { platform, conversationId: id, disabled: false } }, (res) => {
+					updateDisabledChatsList(res.list || []);
+				});
+			});
+
+			els.disabledChatsList.appendChild(tag);
+		});
 	}
 
 	function saveSettings() {
 		const prefs = {
 			autoSync: els.toggleAutoSync ? !!els.toggleAutoSync.checked : true,
 			privacyShield: els.togglePrivacyShield ? !!els.togglePrivacyShield.checked : true,
+			styleOverride: els.styleOverrideSelect ? els.styleOverrideSelect.value : 'auto',
+			emojiIntensity: els.emojiIntensity ? parseInt(els.emojiIntensity.value) : 50,
+			responseSpeed: els.responseSpeed ? parseInt(els.responseSpeed.value) : 50,
 			status: 'Active',
 			selectedModel: els.modelSelect ? els.modelSelect.value : '',
 			platforms: {}
@@ -139,6 +189,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 		const approvalMode = els.approvalModeSelect ? els.approvalModeSelect.value : 'auto-send';
 		chrome.storage.sync.set({ uiPrefs: prefs, approvalMode: approvalMode });
+
+		// Update speed labels
+		if (els.emojiIntensity) document.getElementById('emojiIntensityVal').textContent = `${els.emojiIntensity.value}%`;
+		if (els.responseSpeed) document.getElementById('responseSpeedVal').textContent = `${els.responseSpeed.value}%`;
 	}
 
 	// Tab Switching Logic
@@ -215,9 +269,36 @@ document.addEventListener('DOMContentLoaded', async () => {
 	}
 
 	// Config Listeners
-	['toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'modelSelect'].forEach(id => {
+	['toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'modelSelect', 'styleOverrideSelect'].forEach(id => {
 		if (els[id]) els[id].addEventListener('change', saveSettings);
 	});
+
+	['emojiIntensity', 'responseSpeed'].forEach(id => {
+		if (els[id]) {
+			els[id].addEventListener('input', () => {
+				document.getElementById(`${id}Val`).textContent = `${els[id].value}%`;
+			});
+			els[id].addEventListener('change', saveSettings);
+		}
+	});
+
+	if (els.calibratePersonalityBtn) {
+		els.calibratePersonalityBtn.addEventListener('click', () => {
+			els.calibratePersonalityBtn.disabled = true;
+			const originalText = els.calibratePersonalityBtn.innerHTML;
+			els.calibratePersonalityBtn.innerHTML = '<span>⏳</span> CALIBRATING...';
+
+			chrome.runtime.sendMessage({ type: 'FORCE_CALIBRATION' }, () => {
+				setTimeout(() => {
+					els.calibratePersonalityBtn.innerHTML = '<span>✅</span> DONE';
+					setTimeout(() => {
+						els.calibratePersonalityBtn.innerHTML = originalText;
+						els.calibratePersonalityBtn.disabled = false;
+					}, 2000);
+				}, 2000);
+			});
+		});
+	}
 
 	document.querySelectorAll('.platform-card').forEach(card => {
 		card.addEventListener('click', () => {
@@ -282,23 +363,48 @@ document.addEventListener('DOMContentLoaded', async () => {
 		});
 	}
 
-	const handleExport = () => {
-		chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, (response) => {
+	const handleExport = (encrypted = false) => {
+		chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, async (response) => {
 			if (response && response.data) {
 				const stats = response.data;
-				const report = `PersonaSync AI Risk Report\nGenerated: ${new Date().toLocaleString()}\n\nReplies: ${stats.lastHour.totalReplies}/${stats.config.maxRepliesPerHour}\nRisk: ${stats.lastHour.totalReplies > (stats.config.maxRepliesPerHour * 0.7) ? 'HIGH' : 'LOW'}`;
-				const blob = new Blob([report], { type: 'text/plain' });
+				const timestamp = new Date().toLocaleString();
+				const reportData = {
+					title: 'PersonaSync AI Risk Report',
+					generated: timestamp,
+					stats: {
+						repliesHour: `${stats.lastHour.totalReplies}/${stats.config.maxRepliesPerHour}`,
+						risk: stats.lastHour.totalReplies > (stats.config.maxRepliesPerHour * 0.7) ? 'HIGH' : 'LOW'
+					}
+				};
+
+				let finalContent = JSON.stringify(reportData, null, 2);
+				let filename = `PersonaSync-Report-${Date.now()}.json`;
+
+				if (encrypted) {
+					// Extremely simple XOR "encryption" for demonstration as per requirement
+					// In a real app we would use subtle.crypto
+					const key = "PersonaSync-Secret-Key-2026";
+					let encryptedContent = "";
+					for (let i = 0; i < finalContent.length; i++) {
+						encryptedContent += String.fromCharCode(finalContent.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+					}
+					finalContent = btoa(encryptedContent);
+					filename = `PersonaSync-Report-Encrypted-${Date.now()}.psync`;
+				}
+
+				const blob = new Blob([finalContent], { type: encrypted ? 'application/octet-stream' : 'application/json' });
 				const url = URL.createObjectURL(blob);
 				const a = document.createElement('a');
 				a.href = url;
-				a.download = `PersonaSync-Report-${Date.now()}.txt`;
+				a.download = filename;
 				a.click();
+				URL.revokeObjectURL(url);
 			}
 		});
 	};
 
-	if (els.exportBtnAlt) els.exportBtnAlt.addEventListener('click', handleExport);
-	if (els.viewRiskStatsBtn) els.viewRiskStatsBtn.addEventListener('click', handleExport);
+	if (els.exportBtnAlt) els.exportBtnAlt.addEventListener('click', () => handleExport(true));
+	if (els.viewRiskStatsBtn) els.viewRiskStatsBtn.addEventListener('click', () => handleExport(false));
 
 	els.clearDataBtn.addEventListener('click', async () => {
 		const confirmed = await customConfirm('Clear All Data', 'Are you sure you want to clear all PersonaSync data? This action cannot be undone.');

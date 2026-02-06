@@ -105,18 +105,17 @@
             return new Promise((resolve, reject) => {
                 let timeoutId = null;
 
-                const find = () => {
+                const find = (root = document) => {
                     if (typeof selector === 'function') {
                         try { return selector(); } catch (e) { return null; }
                     }
-                    if (Array.isArray(selector)) {
-                        for (const s of selector) {
-                            const el = document.querySelector(s);
-                            if (el) return el;
-                        }
-                        return null;
+
+                    const selectors = Array.isArray(selector) ? selector : [selector];
+                    for (const s of selectors) {
+                        const el = this.querySelectorDeep(s, root);
+                        if (el) return el;
                     }
-                    return document.querySelector(selector);
+                    return null;
                 };
 
                 // Check immediately
@@ -162,7 +161,7 @@
         }
 
         /**
-         * Observe element additions matching a selector
+         * Observe element additions matching a selector (including Shadow DOM)
          * @param {string} selector - CSS selector
          * @param {function} callback - Called when matching element is added
          * @param {Element} target - Element to observe (defaults to document.body)
@@ -172,10 +171,10 @@
             const observerId = `additions_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
             const effectiveTarget = target || document.body || document.documentElement;
 
-            // 1. Check existing nodes
+            // 1. Check existing nodes (Deep search)
             try {
                 const selectorStr = Array.isArray(selector) ? selector.join(',') : selector;
-                const existing = effectiveTarget.querySelectorAll(selectorStr);
+                const existing = this.querySelectorAllDeep(selectorStr, effectiveTarget);
                 existing.forEach(node => callback(node));
             } catch (err) {
                 // Selector might be invalid for this target
@@ -195,10 +194,15 @@
                                     callback(node);
                                 }
 
-                                // Check children
+                                // Check children (Deep search)
                                 const selectorStr = Array.isArray(selector) ? selector.join(',') : selector;
                                 const matches = node.querySelectorAll(selectorStr);
                                 matches.forEach(match => callback(match));
+
+                                // Monitor Shadow Roots of added nodes
+                                if (node.shadowRoot) {
+                                    this.observeShadowRoot(node.shadowRoot, selector, callback);
+                                }
                             } catch (err) {
                                 // node.matches might fail on some elements
                             }
@@ -214,6 +218,63 @@
 
             this.observers.set(observerId, observer);
             return observerId;
+        }
+
+        /**
+         * Helper to query within Shadow DOM
+         */
+        querySelectorDeep(selector, root = document) {
+            let element = root.querySelector(selector);
+            if (element) return element;
+
+            const children = root.querySelectorAll('*');
+            for (const child of children) {
+                if (child.shadowRoot) {
+                    element = this.querySelectorDeep(selector, child.shadowRoot);
+                    if (element) return element;
+                }
+            }
+            return null;
+        }
+
+        /**
+         * Helper to query all within Shadow DOM
+         */
+        querySelectorAllDeep(selector, root = document) {
+            let results = Array.from(root.querySelectorAll(selector));
+
+            const children = root.querySelectorAll('*');
+            for (const child of children) {
+                if (child.shadowRoot) {
+                    results = results.concat(this.querySelectorAllDeep(selector, child.shadowRoot));
+                }
+            }
+            return results;
+        }
+
+        /**
+         * Helper to observe Shadow Roots
+         */
+        observeShadowRoot(shadowRoot, selector, callback) {
+            const shadowObserver = new MutationObserver((mutations) => {
+                mutations.forEach(mutation => {
+                    mutation.addedNodes.forEach(node => {
+                        if (node.nodeType === Node.ELEMENT_NODE) {
+                            const isMatch = Array.isArray(selector)
+                                ? selector.some(s => node.matches(s))
+                                : node.matches(selector);
+                            if (isMatch) callback(node);
+
+                            const selectorStr = Array.isArray(selector) ? selector.join(',') : selector;
+                            node.querySelectorAll(selectorStr).forEach(m => callback(m));
+
+                            if (node.shadowRoot) this.observeShadowRoot(node.shadowRoot, selector, callback);
+                        }
+                    });
+                });
+            });
+
+            shadowObserver.observe(shadowRoot, { childList: true, subtree: true });
         }
     }
 

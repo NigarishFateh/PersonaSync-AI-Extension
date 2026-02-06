@@ -13,18 +13,31 @@ export const TypingSimulator = {
      * @param {Object} profile - The personality profile from storage
      * @returns {Object} Config object for type()
      */
-    getSimulationOptionsFromProfile(profile) {
+    async getSimulationOptionsFromProfile(profile) {
         if (!profile) return {};
 
         const opts = {};
+
+        // Adjust based on UI Speed Preference
+        const uiPrefs = await new Promise(resolve => {
+            chrome.storage.sync.get(['uiPrefs'], res => resolve(res.uiPrefs || {}));
+        });
+        const speedFactor = (uiPrefs.responseSpeed || 50) / 100; // 0.0 to 1.0 (Higher speed = lower delay)
 
         // Use timing stats if available
         if (profile.timing) {
             opts.wpm = profile.timing.estimatedWPM || 60;
             // Use a portion of the average response time as the initial delay
             if (profile.timing.avgResponseTimeMs) {
-                opts.initialDelay = Math.min(10000, profile.timing.avgResponseTimeMs * 0.5);
+                // Apply speed factor: 0.2x to 1.5x of the average timing
+                const baseDelay = profile.timing.avgResponseTimeMs * 0.5;
+                opts.initialDelay = Math.min(10000, baseDelay * (2 - speedFactor * 1.5));
             }
+        }
+
+        // Ensure some delay even if no profile
+        if (!opts.initialDelay) {
+            opts.initialDelay = 5000 * (2 - speedFactor * 1.5);
         }
 
         // Adjust mistakes based on formality

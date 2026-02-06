@@ -199,8 +199,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'GENERATE_REPLY':
       (async () => {
         try {
-          // Check rate limits first
           const { platform, conversationId } = message.data;
+
+          // 1. Check if chat is blacklisted/disabled
+          const blacklistData = await new Promise(resolve => {
+            chrome.storage.local.get(['disabledChats'], res => resolve(res.disabledChats || []));
+          });
+          if (blacklistData.includes(`${platform}:${conversationId}`)) {
+            console.log(`PersonaSync AI: Reply SKIPPED. Conversation ${conversationId} is disabled.`);
+            sendResponse({ success: false, error: 'Conversation disabled' });
+            return;
+          }
+
+          // 2. Check rate limits
           const rateCheck = await riskMitigation.checkRateLimit(platform, conversationId);
 
           if (!rateCheck.allowed) {
@@ -363,6 +374,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       (async () => {
         await riskMitigation.resetMetrics();
         sendResponse({ success: true });
+      })();
+      return true;
+
+    case 'BLACKLIST_CHAT':
+      (async () => {
+        const { platform, conversationId, disabled } = message.data;
+        const key = `${platform}:${conversationId}`;
+        chrome.storage.local.get(['disabledChats'], (res) => {
+          let list = res.disabledChats || [];
+          if (disabled) {
+            if (!list.includes(key)) list.push(key);
+          } else {
+            list = list.filter(k => k !== key);
+          }
+          chrome.storage.local.set({ disabledChats: list }, () => {
+            sendResponse({ success: true, list });
+          });
+        });
+      })();
+      return true;
+
+    case 'FORCE_CALIBRATION':
+      (async () => {
+        try {
+          // Get baseline profiles and clear/reset them for extraction
+          const profiles = await personaSyncDB.getAllProfiles();
+          for (const p of profiles) {
+            await handlePersonalityExtraction(p.platform, p.conversation_id);
+          }
+          sendResponse({ success: true });
+        } catch (err) {
+          sendResponse({ success: false, error: err.message });
+        }
       })();
       return true;
 

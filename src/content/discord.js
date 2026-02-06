@@ -114,7 +114,7 @@
             });
 
             const typingOptions = window.PersonaSyncTypingSimulator
-                ? window.PersonaSyncTypingSimulator.getSimulationOptionsFromProfile(profile)
+                ? await window.PersonaSyncTypingSimulator.getSimulationOptionsFromProfile(profile)
                 : {};
 
             await window.PersonaSyncDOMSimulator.typeHumanLike(inputElement, message, typingOptions);

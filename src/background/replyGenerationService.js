@@ -49,6 +49,11 @@ class ReplyGenerationService {
                 if (globalProfile) styleSummary = globalProfile.summary;
             }
 
+            // Fetch overrides for prompt
+            const uiPrefsData = await new Promise(resolve => {
+                chrome.storage.sync.get(['uiPrefs'], res => resolve(res.uiPrefs || {}));
+            });
+
             // Build prompt
             const prompt = this.buildPrompt({
                 profile: profile,
@@ -56,7 +61,11 @@ class ReplyGenerationService {
                 context: contextData.contextSummary || `Responding to ${sender}`,
                 platformTone: this.getPlatformTone(platform),
                 inputMessage: incomingMessage,
-                intent
+                intent,
+                overrides: {
+                    style: uiPrefsData.styleOverride || 'auto',
+                    emoji: uiPrefsData.emojiIntensity || 50
+                }
             });
 
             // Generate suggestion using Ollama API directly
@@ -95,24 +104,38 @@ class ReplyGenerationService {
             profile,
             styleSummary,
             context = "No previous context",
-            platformTone = "casual",
             inputMessage,
             intent = "reply"
         } = params;
 
-        const grammarHint = (profile && profile.traits.grammarStyle === 'casual/imperfect')
+        // Load Overrides from Storage (Synced from popup)
+        // Note: In a production app, we'd pass these in as params to avoid async wait inside buildPrompt if possible
+        // but for now we'll assume they were passed or use defaults
+        const overrides = params.overrides || { style: 'auto', emoji: 50 };
+
+        let finalStyleSummary = styleSummary;
+        if (overrides.style === 'formal') finalStyleSummary = "User style: professional, formal, and precise. No slang.";
+        if (overrides.style === 'casual') finalStyleSummary = "User style: very casual, informal, and relaxed. Uses slang.";
+
+        const grammarHint = (overrides.style === 'casual' || (profile && profile.traits.grammarStyle === 'casual/imperfect'))
             ? "Occasionally use minor typos or informal grammar (e.g., 'dont' instead of 'don't')."
             : "Use correct grammar.";
-        const emojiHint = (profile && profile.traits.preferredEmojis && profile.traits.preferredEmojis.length > 0)
-            ? `Occasionally use these emojis: ${profile.traits.preferredEmojis.join(' ')}.`
-            : "Use emojis sparingly.";
+
+        const emojiIntensity = overrides.emoji || 50;
+        let emojiHint = "Use emojis sparingly.";
+        if (emojiIntensity > 80) emojiHint = "Use many emojis, including stringing 2-3 together.";
+        else if (emojiIntensity > 40) {
+            emojiHint = (profile && profile.traits.preferredEmojis && profile.traits.preferredEmojis.length > 0)
+                ? `Occasionally use these emojis: ${profile.traits.preferredEmojis.join(' ')}.`
+                : "Use emojis occasionally.";
+        } else if (emojiIntensity < 10) emojiHint = "Do not use any emojis.";
 
         return `
 # ROLE
 You are the user in a chat conversation. Respond naturally, briefly, and strictly following the user's personal writing style.
 
 # USER STYLE PROFILE
-${styleSummary}
+${finalStyleSummary}
 
 # STYLE GUIDELINES
 1. GRAMMAR: ${grammarHint}

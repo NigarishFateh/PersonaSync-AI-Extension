@@ -18,16 +18,28 @@
         /**
          * Generate typing configuration based on a personality profile
          */
-        getSimulationOptionsFromProfile(profile) {
-            if (!profile) return {};
+        async getSimulationOptionsFromProfile(profile) {
             const opts = {};
-            if (profile.timing) {
+
+            // Adjust based on UI Speed Preference
+            const uiPrefs = await new Promise(resolve => {
+                chrome.storage.sync.get(['uiPrefs'], res => resolve(res.uiPrefs || {}));
+            });
+            const speedFactor = (uiPrefs.responseSpeed || 50) / 100;
+
+            if (profile && profile.timing) {
                 opts.wpm = profile.timing.estimatedWPM || 60;
                 if (profile.timing.avgResponseTimeMs) {
-                    opts.initialDelay = Math.min(10000, profile.timing.avgResponseTimeMs * 0.5);
+                    const baseDelay = profile.timing.avgResponseTimeMs * 0.5;
+                    opts.initialDelay = Math.min(10000, baseDelay * (2 - speedFactor * 1.5));
                 }
             }
-            if (profile.linguisticFeatures && profile.linguisticFeatures.formalityScore) {
+
+            if (!opts.initialDelay) {
+                opts.initialDelay = 5000 * (2 - speedFactor * 1.5);
+            }
+
+            if (profile && profile.linguisticFeatures && profile.linguisticFeatures.formalityScore) {
                 const formality = profile.linguisticFeatures.formalityScore;
                 opts.mistakeRate = formality > 0.8 ? 0.01 : 0.05;
             }
