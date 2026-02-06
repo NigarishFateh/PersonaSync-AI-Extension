@@ -130,6 +130,17 @@ class RiskMitigationService {
       };
     }
 
+    // Check for Bulk Messaging (Safety protection)
+    const isBulk = await this.checkBulkMessaging(metrics);
+    if (isBulk) {
+      return {
+        allowed: false,
+        reason: 'Potential bulk messaging detected. Operation suspended for safety.',
+        delayMs: 0,
+        type: 'bulk-limit'
+      };
+    }
+
     // Check for Repetition (Anti-pattern detection)
     const isRepetitive = await this.checkRepetition(platform, conversationId, metrics);
     if (isRepetitive) {
@@ -153,6 +164,22 @@ class RiskMitigationService {
       delayMs,
       type: 'allowed'
     };
+  }
+
+  /**
+   * Detect if AI is sending messages to multiple people at once (Bulk behavior)
+   */
+  async checkBulkMessaging(metrics) {
+    const now = Date.now();
+    const oneMinuteAgo = now - 60000;
+
+    // Get unique conversation IDs from the last minute
+    const recentConvos = new Set(
+      metrics.filter(m => m.timestamp > oneMinuteAgo && m.type === 'reply')
+        .map(m => `${m.platform}:${m.conversationId}`)
+    );
+
+    return recentConvos.size >= 3; // Block if talking to 3+ different people simultaneously
   }
 
   /**

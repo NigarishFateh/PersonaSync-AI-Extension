@@ -49,6 +49,8 @@ class ReplySuggestionManager {
         // Show thinking indicator
         this.showThinkingIndicator();
 
+        this.abortCurrentGeneration = false;
+
         // Get selected model from storage
         chrome.storage.sync.get(['uiPrefs'], (prefs) => {
             const selectedModel = (prefs.uiPrefs && prefs.uiPrefs.selectedModel) || 'phi3';
@@ -69,6 +71,11 @@ class ReplySuggestionManager {
                 },
                 (response) => {
                     this.hideThinkingIndicator();
+
+                    if (this.abortCurrentGeneration) {
+                        console.log('PersonaSync AI: Ignoring reply as user cancelled.');
+                        return;
+                    }
 
                     if (response && response.success) {
                         const replyData = response.data;
@@ -112,9 +119,19 @@ class ReplySuggestionManager {
         indicator.innerHTML = `
             <span style="font-size: 16px;">🤖</span>
             <span>AI is syncing...</span>
-            <div class="persona-dots">
+            <div class="persona-dots" style="margin-right: 10px;">
                 <span class="dot">.</span><span class="dot">.</span><span class="dot">.</span>
             </div>
+            <button id="persona-cancel-reply" style="
+                background: #d93025;
+                color: white;
+                border: none;
+                border-radius: 12px;
+                padding: 2px 8px;
+                font-size: 10px;
+                cursor: pointer;
+                font-weight: bold;
+            ">CANCEL</button>
             <style>
                 @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
                 .persona-dots .dot { animation: blink 1.4s infinite; opacity: 0.3; }
@@ -124,6 +141,12 @@ class ReplySuggestionManager {
             </style>
         `;
         this.safeAppend(indicator, 'body');
+
+        indicator.querySelector('#persona-cancel-reply').addEventListener('click', () => {
+            this.abortCurrentGeneration = true;
+            indicator.remove();
+            console.log('PersonaSync AI: User cancelled reply generation.');
+        });
     }
 
     /**

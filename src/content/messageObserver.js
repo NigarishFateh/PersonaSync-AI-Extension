@@ -65,6 +65,11 @@
         handleNewNode(node) {
             if (!this.config || !this.config.parser) return;
 
+            // ETHICAL SCRAPING: Only scrape when the user is actively viewing the tab
+            if (document.visibilityState !== 'visible') {
+                return;
+            }
+
             // No duplicate detections
             if (this.processedNodes.has(node)) return;
 
