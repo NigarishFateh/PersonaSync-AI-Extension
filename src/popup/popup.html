@@ -35,6 +35,9 @@
     <nav class="nav-container">
       <button class="nav-btn active" id="tabHome">Dashboard</button>
       <button class="nav-btn" id="tabSettings">Intelligence Settings</button>
+      <!-- Placeholders for backward compatibility (hidden) -->
+      <input type="checkbox" id="toggleAutoSync" checked style="display:none">
+      <input type="checkbox" id="togglePrivacyShield" checked style="display:none">
     </nav>
   </header>
 
@@ -77,6 +80,23 @@
               <div class="tile-status"><span class="status-indicator-dot"></span>Ready</div>
             </div>
             <div class="check-mark">✓</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Auto Reply Toggle (Quick Access) -->
+      <section class="section">
+        <span class="section-label">Auto Reply</span>
+        <div class="card">
+          <div class="setting-row">
+            <div class="setting-meta">
+              <span class="setting-title">Full Pilot (Auto-Send)</span>
+              <span class="setting-hint">AI replies automatically without asking for approval</span>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="toggleAutoReply">
+              <span class="slider"></span>
+            </label>
           </div>
         </div>
       </section>
@@ -214,7 +234,7 @@
               <span class="setting-title">Hourly Reply Cap</span>
               <span class="setting-hint">Max AI replies across all chats</span>
             </div>
-            <input type="number" class="side-input" id="maxRepliesPerHour" value="20">
+            <input type="number" class="side-input" id="maxRepliesPerHour" value="100">
           </div>
 
           <div class="setting-row">
@@ -234,7 +254,7 @@
               <span class="setting-title">Organic Skip Chance (%)</span>
               <span class="setting-hint">Chance to skip auto-reply for realism</span>
             </div>
-            <input type="number" class="side-input" id="nonReplyChance" value="10">
+            <input type="number" class="side-input" id="nonReplyChance" value="2">
           </div>
 
           <div class="setting-row">
@@ -242,7 +262,7 @@
               <span class="setting-title">Reply-Loop Limit</span>
               <span class="setting-hint">Max consecutive auto-responses</span>
             </div>
-            <input type="number" class="side-input" id="perConversationLimit" value="5">
+            <input type="number" class="side-input" id="perConversationLimit" value="50">
           </div>
         </div>
 

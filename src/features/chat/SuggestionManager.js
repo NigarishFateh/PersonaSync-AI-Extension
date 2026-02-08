@@ -46,15 +46,28 @@ class SuggestionManager {
     }
 
     async requestSuggestion(data) {
-        console.log('PersonaSync AI: [SuggestionManager] Requesting suggestion for:', data.text.substring(0, 30));
+        const text = data.text || data.incomingMessage || '';
+        console.log('PersonaSync AI: [SuggestionManager] Requesting suggestion for:', text.substring(0, 30));
         this.showThinkingIndicator();
+
+        const payload = {
+            ...data,
+            incomingMessage: text,
+            conversationId: data.conversationId || data.contact || data.sender,
+            selectedModel: null
+        };
 
         chrome.storage.sync.get(['uiPrefs'], (prefs) => {
             const uiPrefs = prefs.uiPrefs || {};
-            const selectedModel = uiPrefs.selectedModel || null;
+            payload.selectedModel = uiPrefs.selectedModel || null;
 
-            console.log(`PersonaSync AI: [SuggestionManager] Sending GENERATE_REPLY to background (Model: ${selectedModel})...`);
-            chrome.runtime.sendMessage({ type: 'GENERATE_REPLY', data: { ...data, selectedModel } }, (response) => {
+            console.log(`PersonaSync AI: [SuggestionManager] Sending GENERATE_REPLY (Model: ${payload.selectedModel})...`);
+            chrome.runtime.sendMessage({ type: 'GENERATE_REPLY', data: payload }, (response) => {
+                if (chrome.runtime.lastError) {
+                    console.error('PersonaSync AI: [SuggestionManager] Runtime error:', chrome.runtime.lastError.message);
+                    this.hideThinkingIndicator();
+                    return;
+                }
                 console.log('PersonaSync AI: [SuggestionManager] Background response received:', response);
                 this.hideThinkingIndicator();
 
@@ -106,8 +119,21 @@ class SuggestionManager {
 
     async showSuggestion(data) {
         const { suggestion, platform, conversationId, sender } = data;
+        const convId = conversationId || data.contact || data.sender;
         const storage = await new Promise(resolve => chrome.storage.sync.get(['approvalMode'], resolve));
         this.approvalMode = storage.approvalMode || 'auto-send';
+
+        // Auto-send mode: skip UI, send immediately
+        if (this.approvalMode === 'auto-send') {
+            this.sendApprovedMessage({
+                platform,
+                conversationId: convId,
+                message: suggestion,
+                sender: sender || 'Unknown',
+                originalSuggestion: suggestion
+            });
+            return { approved: true, message: suggestion };
+        }
 
         // Create suggestion display
         const suggestionBox = document.createElement('div');
@@ -169,7 +195,7 @@ class SuggestionManager {
         // Add event listeners
         document.getElementById('ps-accept').onclick = () => {
             suggestionBox.remove();
-            this.sendApprovedMessage({ platform, conversationId, message: suggestion, sender, originalSuggestion: suggestion });
+            this.sendApprovedMessage({ platform, conversationId: convId, message: suggestion, sender: sender || 'Unknown', originalSuggestion: suggestion });
         };
 
         document.getElementById('ps-reject').onclick = () => {
@@ -187,7 +213,7 @@ class SuggestionManager {
             return new Promise(resolve => {
                 this.approvalService.modal.show(suggestion, (approved) => {
                     suggestionBox.remove();
-                    this.sendApprovedMessage({ platform, conversationId, message: approved, sender, originalSuggestion: suggestion });
+                    this.sendApprovedMessage({ platform, conversationId: convId, message: approved, sender: sender || 'Unknown', originalSuggestion: suggestion });
                     resolve({ approved: true, message: approved });
                 }, () => {
                     suggestionBox.remove();
@@ -196,7 +222,7 @@ class SuggestionManager {
             });
         }
 
-        this.sendApprovedMessage({ platform, conversationId, message: suggestion, sender, originalSuggestion: suggestion });
+        this.sendApprovedMessage({ platform, conversationId: convId, message: suggestion, sender: sender || 'Unknown', originalSuggestion: suggestion });
         return { approved: true, message: suggestion };
     }
 

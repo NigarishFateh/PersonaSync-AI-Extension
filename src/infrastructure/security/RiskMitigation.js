@@ -6,15 +6,15 @@
 class RiskMitigation {
     constructor() {
         this.config = {
-            maxRepliesPerHour: 20,
-            randomDelayMin: 2000,
-            randomDelayMax: 8000,
-            nonReplyChance: 0.1,
+            maxRepliesPerHour: 100,
+            randomDelayMin: 1000,
+            randomDelayMax: 4000,
+            nonReplyChance: 0.02,
             metricsRetentionHours: 24,
-            perConversationLimit: 5,
-            burstLimit: 3,
+            perConversationLimit: 50,
+            burstLimit: 8,
             burstWindowMs: 5 * 60 * 1000,
-            maxConsecutiveReplies: 3
+            maxConsecutiveReplies: 20
         };
 
         this.storageKey = 'PersonaSyncRiskMetrics';
@@ -27,6 +27,15 @@ class RiskMitigation {
             chrome.storage.local.get([this.configKey], (data) => {
                 if (data[this.configKey]) {
                     this.config = { ...this.config, ...data[this.configKey] };
+                    const u = {};
+                    if (this.config.maxRepliesPerHour <= 20) u.maxRepliesPerHour = 100;
+                    if (this.config.nonReplyChance >= 0.1) u.nonReplyChance = 0.02;
+                    if (this.config.perConversationLimit <= 15) u.perConversationLimit = 50;
+                    if (this.config.maxConsecutiveReplies <= 5) u.maxConsecutiveReplies = 20;
+                    if (Object.keys(u).length) {
+                        this.config = { ...this.config, ...u };
+                        this.saveConfig();
+                    }
                 }
                 resolve();
             });
@@ -149,6 +158,10 @@ class RiskMitigation {
         const cutoff = now - (this.config.metricsRetentionHours * 60 * 60 * 1000);
         const cleaned = metrics.filter(m => m.timestamp > cutoff);
         if (cleaned.length !== metrics.length) await this.saveMetrics(cleaned);
+    }
+
+    async resetMetrics() {
+        await this.saveMetrics([]);
     }
 }
 

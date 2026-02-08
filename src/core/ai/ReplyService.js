@@ -24,7 +24,9 @@ class ReplyService {
      * @returns {Promise} Resolves with { success, suggestion, requiresApproval }
      */
     async generateReply(data) {
-        const { platform, conversationId, incomingMessage, sender, selectedModel } = data;
+        const incomingMessage = data.incomingMessage || data.text || '';
+        const conversationId = data.conversationId || data.contact || data.sender;
+        const { platform, sender, selectedModel } = data;
         console.log(`PersonaSync AI: [ReplyService] Generating reply for ${platform}/${conversationId} (Model: ${selectedModel})`);
         try {
 

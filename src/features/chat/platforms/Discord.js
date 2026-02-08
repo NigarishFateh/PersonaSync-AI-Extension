@@ -43,14 +43,40 @@
         }
     };
 
+    function getActiveChannel() {
+        const channelHeader = document.querySelector('[class*="title_"]') || document.querySelector('[class*="headerBar_"]');
+        if (channelHeader) {
+            const nameEl = channelHeader.querySelector('h1') || channelHeader.querySelector('[class*="name_"]');
+            return nameEl ? nameEl.textContent.trim() : null;
+        }
+        return null;
+    }
+
     const observer = new window.PersonaSyncMessageObserver({
         ...DISCORD_CONFIG,
         onMessage: (data) => {
-            console.log('Discord message detected:', data);
+            const channel = getActiveChannel() || data.sender || 'Unknown';
+            const fullData = { ...data, channel, conversationId: channel, contact: channel, incomingMessage: data.text };
 
-            // Only process incoming messages (not from user)
+            // 1. Persist for training
+            chrome.runtime.sendMessage({
+                type: 'MESSAGE_DETECTED',
+                data: {
+                    platform: 'discord',
+                    channel,
+                    message: data.text,
+                    sender: data.sender,
+                    direction: data.isOutgoing ? 'outgoing' : 'incoming',
+                    isOutgoing: data.isOutgoing,
+                    timestamp: data.timestamp
+                }
+            });
+
+            chrome.runtime.sendMessage({ type: 'CONTACT_DETECTED', data: { platform: 'discord', contactName: channel } });
+
+            // 2. Auto-reply on incoming
             if (!data.isOutgoing) {
-                window.PersonaSyncSuggestionManager?.requestSuggestion(data);
+                window.PersonaSyncSuggestionManager?.requestSuggestion(fullData);
             }
         }
     });
@@ -130,14 +156,22 @@
         detectActiveContact();
     });
 
+    function startContactMonitoring() {
+        const mainContent = document.querySelector('[class*="chat_"]') || document.body;
+        if (mainContent && mainContent instanceof Node) {
+            contactObserver.observe(mainContent, { childList: true, subtree: true });
+            detectActiveContact();
+        } else if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', startContactMonitoring);
+        } else {
+            setTimeout(startContactMonitoring, 500);
+        }
+    }
+
     if (window.location.hostname.includes('discord.com')) {
         console.log('PersonaSync AI: Initializing Discord platform');
         observer.startObserving();
-
-        // Start monitoring contact changes
-        const mainContent = document.querySelector('[class*="chat_"]') || document.body;
-        contactObserver.observe(mainContent, { childList: true, subtree: true });
-        detectActiveContact();
+        startContactMonitoring();
 
         // Make sender globally available
         window.PersonaSyncDiscordSender = DiscordSender;

@@ -83,15 +83,22 @@
 
         observeAdditions(selector, callback, target = document.body) {
             const observerId = `additions_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-            const effectiveTarget = target || document.body || document.documentElement;
+            let effectiveTarget = target;
+            if (!effectiveTarget || !(effectiveTarget instanceof Node)) {
+                effectiveTarget = document.body || document.documentElement;
+            }
+            if (!effectiveTarget || !(effectiveTarget instanceof Node)) {
+                console.error('PersonaSync AI: [MutationObserver] No valid target Node for observe');
+                return observerId;
+            }
             const selectorStr = Array.isArray(selector) ? selector.join(',') : selector;
 
-            console.log(`PersonaSync AI: [MutationObserver] Monitoring additions for [${selectorStr}] on`, effectiveTarget);
+            console.log('PersonaSync AI: [MutationObserver] Monitoring additions for [' + selectorStr + ']');
 
             try {
                 const currentNodes = this.querySelectorAllDeep(selectorStr, effectiveTarget);
                 if (currentNodes.length > 0) {
-                    console.log(`PersonaSync AI: [MutationObserver] Found ${currentNodes.length} existing nodes for [${selectorStr}]`);
+                    console.log(`PersonaSync AI: [MutationObserver] Found ${currentNodes.length} existing nodes`);
                     currentNodes.forEach(node => callback(node));
                 }
             } catch (err) {
@@ -122,7 +129,13 @@
                 });
             });
 
-            observer.observe(effectiveTarget, { childList: true, subtree: true });
+            const observeTarget = (effectiveTarget && effectiveTarget.nodeType) ? effectiveTarget : document.documentElement;
+            if (observeTarget && observeTarget.nodeType) {
+                observer.observe(observeTarget, { childList: true, subtree: true });
+            }
+            // Also observe shadow roots (WhatsApp Web uses Shadow DOM for chat)
+            this._observeShadowRootsRecursive(observeTarget, selectorStr, callback);
+            setTimeout(() => this._observeShadowRootsRecursive(observeTarget, selectorStr, callback), 2000);
             this.observers.set(observerId, observer);
             return observerId;
         }
@@ -145,6 +158,36 @@
                 if (child.shadowRoot) results = results.concat(this.querySelectorAllDeep(selector, child.shadowRoot));
             }
             return results;
+        }
+
+        _observeShadowRootsRecursive(root, selectorStr, callback) {
+            if (!root) return;
+            const walk = (node) => {
+                if (!node.querySelectorAll) return;
+                node.querySelectorAll('*').forEach((child) => {
+                    if (child.shadowRoot) {
+                        try {
+                            const sr = child.shadowRoot;
+                            const mo = new MutationObserver((mutations) => {
+                                mutations.forEach((m) => {
+                                    m.addedNodes.forEach((n) => {
+                                        if (n.nodeType === Node.ELEMENT_NODE) {
+                                            const sel = typeof selectorStr === 'string' ? selectorStr.split(',').map(s => s.trim()) : [selectorStr];
+                                            const match = sel.some(s => n.matches?.(s));
+                                            if (match) callback(n);
+                                            const inside = n.querySelectorAll?.(selectorStr);
+                                            if (inside?.length) inside.forEach((m) => callback(m));
+                                        }
+                                    });
+                                });
+                            });
+                            mo.observe(sr, { childList: true, subtree: true });
+                            walk(sr);
+                        } catch (e) { /* ignore */ }
+                    }
+                });
+            };
+            walk(root);
         }
 
         observeShadowRoot(shadowRoot, selector, callback) {

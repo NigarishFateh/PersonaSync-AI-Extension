@@ -5,7 +5,7 @@ const TypingSimulator = window.PersonaSyncTypingSimulator;
 
 document.addEventListener('DOMContentLoaded', async () => {
 	const ids = [
-		'toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
+		'toggleAutoSync', 'togglePrivacyShield', 'toggleAutoReply', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
 		'clearDataBtn', 'testGenerateBtn', 'testInput', 'testOutput', 'aiStatus',
 		'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn',
 		'styleOverrideSelect', 'emojiIntensity', 'responseSpeed', 'calibratePersonalityBtn', 'disabledChatsList',
@@ -17,11 +17,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 	console.log('PersonaSync AI: [Popup] Registering elements...');
 	ids.forEach(id => {
 		const el = document.getElementById(id);
-		if (el) {
-			els[id] = el;
-		} else {
-			console.warn(`PersonaSync AI: [Popup] Element not found with ID: ${id}`);
-		}
+		if (el) els[id] = el;
 	});
 
 	// Custom Modal Logic
@@ -36,20 +32,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	const customConfirm = (title, message) => {
 		return new Promise((resolve) => {
-			modal.title.textContent = title;
-			modal.body.textContent = message;
-			modal.overlay.classList.add('active');
+			if (modal.title) modal.title.textContent = title;
+			if (modal.body) modal.body.textContent = message;
+			if (modal.overlay) modal.overlay.classList.add('active');
 			modal.resolve = resolve;
 		});
 	};
 
-	modal.confirm.addEventListener('click', () => {
-		modal.overlay.classList.remove('active');
+	if (modal.confirm) modal.confirm.addEventListener('click', () => {
+		if (modal.overlay) modal.overlay.classList.remove('active');
 		if (modal.resolve) modal.resolve(true);
 	});
 
-	modal.cancel.addEventListener('click', () => {
-		modal.overlay.classList.remove('active');
+	if (modal.cancel) modal.cancel.addEventListener('click', () => {
+		if (modal.overlay) modal.overlay.classList.remove('active');
 		if (modal.resolve) modal.resolve(false);
 	});
 
@@ -75,9 +71,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 			if (els.toggleAutoSync) els.toggleAutoSync.checked = !!prefs.autoSync;
 			if (els.togglePrivacyShield) els.togglePrivacyShield.checked = !!prefs.privacyShield;
-
 			if (els.approvalModeSelect) {
 				els.approvalModeSelect.value = approvalMode;
+			}
+			if (els.toggleAutoReply) {
+				els.toggleAutoReply.checked = approvalMode === 'auto-send';
 			}
 
 			// Personalization
@@ -123,18 +121,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 		chrome.storage.local.get(['PersonaSyncRiskConfig'], (res) => {
 			const config = res.PersonaSyncRiskConfig || {};
 			const mapping = {
-				maxRepliesPerHour: 20,
-				randomDelayMin: 2000,
-				randomDelayMax: 8000,
-				nonReplyChance: 10,
-				perConversationLimit: 5
+				maxRepliesPerHour: 100,
+				randomDelayMin: 1000,
+				randomDelayMax: 4000,
+				nonReplyChance: 2,
+				perConversationLimit: 50
 			};
 
 			Object.keys(mapping).forEach(key => {
 				const el = document.getElementById(key);
 				if (el) {
 					let val = config[key];
-					if (key === 'nonReplyChance') val = (val !== undefined ? val : 0.1) * 100;
+					if (key === 'nonReplyChance') val = ((val !== undefined ? val : 0.02) * 100);
 					else val = val !== undefined ? val : mapping[key];
 					el.value = val;
 				}
@@ -156,8 +154,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 			} else if (message.type === 'CONTACT_DETECTED') {
 				if (els.activeContactName) {
 					els.activeContactName.textContent = message.data.contactName;
-					els.activePlatformName.textContent = message.data.platform.charAt(0).toUpperCase() + message.data.platform.slice(1);
-					els.activeContextSection.style.display = 'block';
+					if (els.activePlatformName) els.activePlatformName.textContent = message.data.platform.charAt(0).toUpperCase() + message.data.platform.slice(1);
+					if (els.activeContextSection?.style) els.activeContextSection.style.display = 'block';
 				}
 			}
 		});
@@ -265,13 +263,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 			else if (url.includes('instagram.com')) platform = 'instagram';
 
 			if (platform && els.activeContextSection) {
-				els.activeContextSection.style.display = 'block';
-				els.activePlatformName.textContent = platform.charAt(0).toUpperCase() + platform.slice(1);
+				if (els.activeContextSection.style) els.activeContextSection.style.display = 'block';
+				if (els.activePlatformName) els.activePlatformName.textContent = platform.charAt(0).toUpperCase() + platform.slice(1);
 
 				let contactName = stored ? stored.contactName : title.split('|')[0].split('(')[0].trim();
 				if (contactName === 'WhatsApp') contactName = 'Active Web Session';
-				els.activeContactName.textContent = contactName || 'Unknown Contact';
-			} else if (els.activeContextSection) {
+				if (els.activeContactName) els.activeContactName.textContent = contactName || 'Unknown Contact';
+			} else if (els.activeContextSection?.style) {
 				els.activeContextSection.style.display = 'none';
 			}
 		});
@@ -316,13 +314,34 @@ document.addEventListener('DOMContentLoaded', async () => {
 	}
 
 	async function initAI() {
+		try {
+		if (!AIClient) {
+			if (els.aiStatus) els.aiStatus.textContent = 'AI Client not loaded';
+			return;
+		}
+		// Ensure EnvLoader has finished loading .env before checking API keys
+		if (window.PersonaSyncEnvLoader) {
+			await window.PersonaSyncEnvLoader.initialize();
+		}
 		const isConnected = await AIClient.checkConnection();
 		if (isConnected) {
-			els.aiStatus.textContent = 'Connected';
-			els.aiStatus.parentElement.querySelector('.status-dot').style.background = 'var(--success)';
+			if (els.aiStatus) els.aiStatus.textContent = 'Connected';
+			const statusDot = els.aiStatus?.parentElement?.querySelector('.status-indicator-dot, .status-dot');
+			if (statusDot) statusDot.style.background = 'var(--success)';
+
+			async function populateModels() {
+				let models = await AIClient.getModels();
+				// Retry once if empty (race with EnvLoader)
+				if ((!models || models.length === 0) && window.PersonaSyncEnvLoader) {
+					await new Promise(r => setTimeout(r, 500));
+					await AIClient.loadSettings();
+					models = await AIClient.getModels();
+				}
+				return models;
+			}
 
 			try {
-				const models = await AIClient.getModels();
+				const models = await populateModels();
 				if (models && models.length > 0 && els.modelSelect) {
 					els.modelSelect.innerHTML = '';
 					models.forEach(m => {
@@ -332,37 +351,36 @@ document.addEventListener('DOMContentLoaded', async () => {
 						els.modelSelect.appendChild(opt);
 					});
 
-					// Load saved selection from prefs
-					chrome.storage.sync.get(['uiPrefs'], (data) => {
-						const prefs = data.uiPrefs || {};
-						if (prefs.selectedModel && els.modelSelect) {
-							els.modelSelect.value = prefs.selectedModel;
-						} else if (els.modelSelect) {
-							// Auto-select best model (prefer Groq, then Gemini, then others)
-							const bestModel = models.find(m => m.value.includes('groq')) ||
-								models.find(m => m.value.includes('gemini')) ||
-								models[0];
+					// Load saved selection from prefs or auto-select
+					const data = await new Promise(r => chrome.storage.sync.get(['uiPrefs'], res => r(res)));
+					const prefs = (data && data.uiPrefs) || {};
+					const bestModel = prefs.selectedModel && models.some(m => m.value === prefs.selectedModel)
+						? models.find(m => m.value === prefs.selectedModel)
+						: models.find(m => m.value.includes('llama-3.1-8b-instruct:free')) || models.find(m => m.value.includes('openrouter')) || models.find(m => m.value.includes('groq')) || models.find(m => m.value.includes('gemini')) || models[0];
 
-							if (bestModel) {
-								els.modelSelect.value = bestModel.value;
-								// Save auto-selection
-								const uiPrefs = data.uiPrefs || {};
-								uiPrefs.selectedModel = bestModel.value;
-								chrome.storage.sync.set({ uiPrefs });
-								console.log('PersonaSync AI: Auto-selected model:', bestModel.name);
-							}
-						}
-					});
+					if (bestModel) {
+						els.modelSelect.value = bestModel.value;
+						const uiPrefs = data.uiPrefs || {};
+						uiPrefs.selectedModel = bestModel.value;
+						chrome.storage.sync.set({ uiPrefs });
+						console.log('PersonaSync AI: Selected model:', bestModel.name);
+					}
 				} else if (els.modelSelect) {
-					els.modelSelect.innerHTML = '<option value="">No models available</option>';
+					els.modelSelect.innerHTML = '<option value="">No models available – check API keys</option>';
 				}
 			} catch (e) {
 				console.error("PersonaSync AI: Error checking models", e);
 				if (els.modelSelect) els.modelSelect.innerHTML = '<option value="">Error loading models</option>';
 			}
 		} else {
-			els.aiStatus.textContent = 'No API Key';
-			els.aiStatus.parentElement.querySelector('.status-dot').style.background = 'var(--danger)';
+			if (els.aiStatus) els.aiStatus.textContent = 'No API Key';
+			const statusDotErr = els.aiStatus?.parentElement?.querySelector('.status-indicator-dot, .status-dot');
+			if (statusDotErr) statusDotErr.style.background = 'var(--danger)';
+			if (els.modelSelect) els.modelSelect.innerHTML = '<option value="">Add API keys in .env</option>';
+		}
+		} catch (e) {
+			console.error('PersonaSync AI: initAI error', e);
+			if (els.aiStatus) els.aiStatus.textContent = 'Error';
 		}
 	}
 
@@ -370,6 +388,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 	['toggleAutoSync', 'togglePrivacyShield', 'approvalModeSelect', 'styleOverrideSelect'].forEach(id => {
 		if (els[id]) els[id].addEventListener('change', saveSettings);
 	});
+
+	// Auto Reply toggle: syncs with approvalMode
+	if (els.toggleAutoReply) {
+		els.toggleAutoReply.addEventListener('change', () => {
+			const mode = els.toggleAutoReply.checked ? 'auto-send' : 'manual';
+			chrome.storage.sync.set({ approvalMode: mode });
+			if (els.approvalModeSelect) els.approvalModeSelect.value = mode;
+			// Notify SuggestionManager/ReplyService
+			chrome.runtime.sendMessage({ type: 'SET_APPROVAL_MODE', data: { mode } }, () => {});
+		});
+	}
 
 	['emojiIntensity', 'responseSpeed'].forEach(id => {
 		if (els[id]) {
@@ -439,10 +468,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 			}
 
 			const promptText = els.testInput.value;
-			const model = els.modelSelect.value;
+			let model = els.modelSelect.value;
+			// Fallback: use best available model if none selected (e.g. models just loaded)
+			if (!model && AIClient) {
+				model = AIClient.getBestAvailableModel?.() || null;
+				if (model && els.modelSelect) els.modelSelect.value = model;
+			}
 
 			if (!promptText || !model) {
-				if (!model) alert("Please select a model.");
+				if (!model) alert("Please select a model. Make sure API keys are in .env and reload the popup.");
 				return;
 			}
 
@@ -549,7 +583,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 	if (els.exportBtnAlt) els.exportBtnAlt.addEventListener('click', () => handleExport(true));
 	if (els.viewRiskStatsBtn) els.viewRiskStatsBtn.addEventListener('click', () => handleExport(false));
 
-	els.clearDataBtn.addEventListener('click', async () => {
+	if (els.clearDataBtn) els.clearDataBtn.addEventListener('click', async () => {
 		const confirmed = await customConfirm('Clear All Data', 'Are you sure you want to clear all PersonaSync data? This action cannot be undone.');
 		if (confirmed) {
 			chrome.runtime.sendMessage({ type: 'CLEAR_ALL_DATA' }, (res) => {

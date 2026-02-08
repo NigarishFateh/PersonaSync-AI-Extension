@@ -292,6 +292,51 @@ class ChatDatabase {
     }
 
     /**
+     * Import an array of messages (for history import)
+     * Each item: { platform, conversation_id, sender, message, timestamp, isOutgoing }
+     * @returns {{ added: number }}
+     */
+    async importMessages(messages) {
+        if (!this.db) await this.init();
+        if (!Array.isArray(messages) || messages.length === 0) return { added: 0 };
+
+        let added = 0;
+        const batchSize = 100;
+
+        for (let i = 0; i < messages.length; i += batchSize) {
+            const batch = messages.slice(i, i + batchSize);
+            const tx = this.db.transaction([STORE_NAME], 'readwrite');
+            const store = tx.objectStore(STORE_NAME);
+
+            for (const m of batch) {
+                const data = {
+                    platform: m.platform || 'unknown',
+                    conversation_id: m.conversation_id || m.conversationId || 'default',
+                    sender: m.sender || 'Unknown',
+                    message: this._crypt(String(m.message || '')),
+                    timestamp: m.timestamp || Date.now(),
+                    isOutgoing: !!m.isOutgoing,
+                    createdAt: Date.now()
+                };
+                store.add(data);
+                added++;
+            }
+
+            await new Promise((resolve, reject) => {
+                tx.oncomplete = resolve;
+                tx.onerror = () => reject(tx.error);
+            });
+        }
+
+        if (messages.length > 0) {
+            const platform = messages[0].platform || 'unknown';
+            await this.pruneOldMessages(platform);
+        }
+
+        return { added };
+    }
+
+    /**
      * Clear all data from the database
      */
     async clearAllData() {

@@ -40,6 +40,7 @@
             "matches": [
                 "https://web.whatsapp.com/*"
             ],
+            "all_frames": true,
             "js": [
                 "src/shared/RecoveryHandler.js",
                 "src/shared/BaseErrorBoundary.js",
@@ -53,7 +54,7 @@
                 "src/features/chat/SuggestionManager.js",
                 "src/features/chat/platforms/WhatsApp.js"
             ],
-            "run_at": "document_start"
+            "run_at": "document_idle"
         },
         {
             "matches": [
@@ -72,7 +73,7 @@
                 "src/features/chat/SuggestionManager.js",
                 "src/features/chat/platforms/Discord.js"
             ],
-            "run_at": "document_start"
+            "run_at": "document_idle"
         },
         {
             "matches": [
@@ -91,7 +92,7 @@
                 "src/features/chat/SuggestionManager.js",
                 "src/features/chat/platforms/GoogleChat.js"
             ],
-            "run_at": "document_start"
+            "run_at": "document_idle"
         },
         {
             "matches": [
@@ -110,7 +111,7 @@
                 "src/features/chat/SuggestionManager.js",
                 "src/features/chat/platforms/Instagram.js"
             ],
-            "run_at": "document_start"
+            "run_at": "document_idle"
         }
     ],
     "action": {

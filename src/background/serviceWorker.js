@@ -293,7 +293,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'APPROVE_MESSAGE':
       (async () => {
         try {
-          const result = await replyGenerator.handleApprovedMessage(message.data, sender.tab?.id);
+          let tabId = sender?.tab?.id;
+          if (!tabId && message.data?.platform === 'whatsapp') {
+            const [tab] = await chrome.tabs.query({ url: '*://web.whatsapp.com/*', active: true });
+            if (tab) tabId = tab.id;
+            if (!tabId) {
+              const [anyTab] = await chrome.tabs.query({ url: '*://web.whatsapp.com/*' });
+              if (anyTab) tabId = anyTab.id;
+            }
+          }
+          const result = await replyGenerator.handleApprovedMessage(message.data, tabId);
           sendResponse({ success: true, data: result });
         } catch (error) {
           console.error('Message approval error:', error);
@@ -555,10 +564,10 @@ async function handleMessageDetected(data) {
 
   switch (data.platform) {
     case 'whatsapp':
-      conversation_id = data.contact;
+      conversation_id = data.contact || data.sender || 'Unknown';
       break;
     case 'discord':
-      conversation_id = data.channel;
+      conversation_id = data.channel || data.sender || 'Unknown';
       break;
     case 'instagram':
       conversation_id = data.threadId;
@@ -584,14 +593,15 @@ async function handleMessageDetected(data) {
   // Save message
   await personaSyncDB.saveMessage(messageRecord);
 
-  // Per-contact style update: Trigger every 3 messages for faster adaptation if needed
+  // Train on every message for faster personality adaptation (outgoing = your style, incoming = context)
   chrome.storage.local.get(['messageCounters'], (result) => {
     const counters = result.messageCounters || {};
     const key = `${data.platform}_${conversation_id}`;
     counters[key] = (counters[key] || 0) + 1;
 
-    if (counters[key] % 3 === 0) {
-      console.log(`PersonaSync AI: Triggering style update for ${key}`);
+    // Trigger style update every message for continuous learning
+    if (counters[key] % 1 === 0) {
+      console.log(`PersonaSync AI: Training on message ${counters[key]} for ${key}`);
       handlePersonalityExtraction(data.platform, conversation_id);
     }
 

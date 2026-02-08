@@ -77,15 +77,21 @@
                     this.providers = data.aiProviders || ['groq', 'gemini', 'openrouter'];
                     this.apiKeys = data.aiApiKeys || {};
 
-                    // Load environment variables as fallback
+                    // Load environment variables as fallback (from .env via EnvLoader)
                     if (globalScope.PersonaSyncEnvLoader) {
                         const envKeys = await globalScope.PersonaSyncEnvLoader.getApiKeys();
+                        let keysUpdated = false;
                         Object.keys(envKeys).forEach(provider => {
                             if (envKeys[provider] && !this.apiKeys[provider]) {
                                 this.apiKeys[provider] = envKeys[provider];
+                                keysUpdated = true;
                                 console.log(`PersonaSync AI: Loaded ${provider} API key from environment`);
                             }
                         });
+                        // Persist to aiApiKeys so models load correctly and keys work in service worker
+                        if (keysUpdated) {
+                            await this.saveSettings();
+                        }
                     }
 
                     this.initialized = true;
@@ -216,8 +222,8 @@
         }
 
         getBestAvailableModel() {
-            // Priority order: Groq > Gemini > OpenRouter > HuggingFace
-            const providerPriority = ['groq', 'gemini', 'openrouter', 'huggingface'];
+            // Priority order: OpenRouter > Groq > Gemini > HuggingFace
+            const providerPriority = ['openrouter', 'groq', 'gemini', 'huggingface'];
 
             for (const provider of providerPriority) {
                 const apiKey = this.getApiKey(provider);
