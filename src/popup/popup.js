@@ -505,7 +505,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				if (els.testOutput) els.testOutput.textContent = "Error: " + error.message;
 			} finally {
 				els.testGenerateBtn.disabled = false;
-				els.testGenerateBtn.innerHTML = '<span>⚡</span> GENERATE REPLY';
+				els.testGenerateBtn.innerHTML = '<span>⚡</span> SIMULATE AI REPLY';
 			}
 		});
 	}
@@ -963,7 +963,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				// Success message with stats
 				const stats = parser.getStatistics(messages);
 				showToast(
-					`✅ Imported ${messages.length} messages! Language: ${languageDisplay[languageProfile.dominant]}. Avg length: ${stats.avgMessageLength} chars.`,
+					`✅ Imported ${messages.length} messages! Language: ${languageDisplay[languageProfile.dominant]}.`,
 					'success'
 				);
 
@@ -975,7 +975,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				// Hide progress after delay
 				setTimeout(() => {
 					if (progressDiv) {
-						progressDiv.style.display = 'none';
+						progressDiv.classList.add('hidden');
 						progressDiv.classList.remove('loading');
 					}
 				}, 2000);
@@ -984,7 +984,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 				console.error('Import error:', error);
 				showToast(`Import failed: ${error.message}`, 'error');
 				if (progressDiv) {
-					progressDiv.style.display = 'none';
+					progressDiv.classList.add('hidden');
 					progressDiv.classList.remove('loading');
 				}
 			} finally {

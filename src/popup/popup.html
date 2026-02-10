@@ -36,8 +36,8 @@
       <button class="nav-btn active" id="tabHome">Dashboard</button>
       <button class="nav-btn" id="tabSettings">Intelligence Settings</button>
       <!-- Placeholders for backward compatibility (hidden) -->
-      <input type="checkbox" id="toggleAutoSync" checked style="display:none">
-      <input type="checkbox" id="togglePrivacyShield" checked style="display:none">
+      <input type="checkbox" id="toggleAutoSync" checked class="hidden">
+      <input type="checkbox" id="togglePrivacyShield" checked class="hidden">
     </nav>
   </header>
 
@@ -102,7 +102,7 @@
       </section>
 
       <!-- Active Context Card -->
-      <section class="section" id="activeContextSection" style="display: none;">
+      <section class="section hidden" id="activeContextSection">
         <span class="section-label">Current Conversation Context</span>
         <div class="card premium-card active-ctx">
           <div class="ctx-left">
@@ -119,9 +119,9 @@
         <div class="card">
           <div class="input-group">
             <label class="input-label">AI Engine Provider</label>
-            <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
-              <span class="status-indicator-dot" style="background: var(--success); width: 8px; height: 8px;"></span>
-              <span id="aiStatus" style="font-size: 11px; font-weight: 700; color: var(--success);">Online</span>
+            <div class="ai-status-container">
+              <span class="status-indicator-dot online"></span>
+              <span id="aiStatus" class="status-text online">Online</span>
             </div>
             <select class="main-select" id="modelSelect">
               <option value="">Choosing best model...</option>
@@ -178,8 +178,7 @@
               <span class="setting-hint">Frequency of emoji usage</span>
             </div>
             <div class="range-wrap">
-              <input type="range" id="emojiIntensity" min="0" max="100" value="50"
-                style="width: 80px; accent-color: var(--accent-main);">
+              <input type="range" id="emojiIntensity" min="0" max="100" value="50" class="premium-range">
               <span class="range-val" id="emojiIntensityVal">50%</span>
             </div>
           </div>
@@ -190,14 +189,12 @@
               <span class="setting-hint">Human-like variance delay</span>
             </div>
             <div class="range-wrap">
-              <input type="range" id="responseSpeed" min="0" max="100" value="50"
-                style="width: 80px; accent-color: var(--accent-main);">
+              <input type="range" id="responseSpeed" min="0" max="100" value="50" class="premium-range">
               <span class="range-val" id="responseSpeedVal">50%</span>
             </div>
           </div>
 
-          <button class="setting-button action-btn" id="calibratePersonalityBtn"
-            style="width: 100%; margin-top: 12px; border-color: var(--accent-main); color: var(--accent-main);">
+          <button class="setting-button action-btn baseline-btn" id="calibratePersonalityBtn">
             <span>🎯</span> RE-CALIBRATE BASELINE
           </button>
         </div>
@@ -305,24 +302,24 @@
           <div class="input-group">
             <label class="input-label">Chat Export File (.txt)</label>
             <div class="file-upload-wrapper">
-              <input type="file" accept=".txt" id="chatImportFile" class="file-input" style="display: none;">
+              <input type="file" accept=".txt" id="chatImportFile" class="file-input hidden">
               <button class="file-upload-btn" id="fileUploadTrigger">
                 <span class="file-icon">📁</span>
                 <span class="file-text" id="fileUploadText">Choose File</span>
               </button>
               <span class="file-name" id="fileName"></span>
             </div>
-            <span class="setting-hint" style="margin-top: 6px; display: block;">
+            <span class="setting-hint hint-block">
               Export chat from WhatsApp: Chat → More → Export Chat → Without Media
             </span>
           </div>
 
-          <button class="action-btn hero" id="importChatBtn" style="width: 100%; margin-top: 16px;" disabled>
+          <button class="action-btn hero full-width-btn mt-16" id="importChatBtn" disabled>
             <span>📥</span> IMPORT & LEARN
           </button>
 
           <!-- Progress Section -->
-          <div id="importProgress" class="import-progress" style="display: none;">
+          <div id="importProgress" class="import-progress hidden">
             <div class="progress-container">
               <div class="progress-bar">
                 <div class="progress-fill" id="importProgressBar"></div>
@@ -350,13 +347,12 @@
           </div>
 
           <!-- Import Tips -->
-          <div class="import-tips" style="margin-top: 16px;">
+          <div class="import-tips mt-16">
             <details>
-              <summary style="cursor: pointer; font-size: 12px; font-weight: 600; color: var(--accent-main);">
+              <summary class="tip-summary">
                 💡 How to export WhatsApp chat
               </summary>
-              <ol
-                style="font-size: 11px; color: var(--text-muted); margin-top: 8px; padding-left: 20px; line-height: 1.6;">
+              <ol class="tip-list">
                 <li>Open WhatsApp and go to the chat you want to export</li>
                 <li>Tap the three dots (⋮) or chat name at the top</li>
                 <li>Select "More" → "Export Chat"</li>
@@ -372,11 +368,10 @@
       <!-- Advanced History -->
       <section class="section">
         <span class="section-label">Excluded History</span>
-        <div class="card" id="disabledChatsList"
-          style="max-height: 80px; overflow-y: auto; font-size: 11px; color: var(--text-muted); text-align: center; border-style: dashed;">
+        <div class="card quiet-list" id="disabledChatsList">
           Quiet list is empty.
         </div>
-        <button class="action-btn danger-btn" id="clearDataBtn" style="width: 100%; margin-top: 12px;">
+        <button class="action-btn danger-btn full-width-btn mt-12" id="clearDataBtn">
           <span>🗑️</span> FACTORY WIPE ALL DATA
         </button>
       </section>

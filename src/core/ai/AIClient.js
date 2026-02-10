@@ -17,8 +17,8 @@
         groq: {
             name: 'Groq',
             endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-            models: ['llama-3.1-70b-versatile', 'mixtral-8x7b-32768', 'llama-3.1-8b-instant'],
-            defaultModel: 'llama-3.1-8b-instant',
+            models: ['llama-3.3-70b-versatile', 'llama-3.1-70b-versatile', 'mixtral-8x7b-32768', 'llama-3.1-8b-instant'],
+            defaultModel: 'llama-3.3-70b-versatile',
             requiresKey: true,
             free: true,
             speed: 'very-fast'
@@ -26,7 +26,7 @@
         gemini: {
             name: 'Google Gemini',
             endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/',
-            models: ['gemini-1.5-flash', 'gemini-1.5-pro'],
+            models: ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash-exp'],
             defaultModel: 'gemini-1.5-flash',
             requiresKey: true,
             free: true,
@@ -35,7 +35,7 @@
         openrouter: {
             name: 'OpenRouter',
             endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-            models: ['meta-llama/llama-3.1-8b-instruct:free', 'mistralai/mistral-7b-instruct:free'],
+            models: ['meta-llama/llama-3.1-8b-instruct:free', 'mistralai/mistral-7b-instruct:free', 'google/gemini-flash-1.5-exp:free'],
             defaultModel: 'meta-llama/llama-3.1-8b-instruct:free',
             requiresKey: true,
             free: true,
@@ -55,7 +55,6 @@
     class MultiProviderAIClient {
         constructor() {
             this.providers = [];
-            this.currentProviderIndex = 0;
             this.apiKeys = {};
             this.initialized = false;
             this.initPromise = this.loadSettings();
@@ -96,7 +95,6 @@
 
                     this.initialized = true;
                     console.log('PersonaSync AI: AIClient initialized with providers:', this.providers);
-                    console.log('PersonaSync AI: Available API keys:', Object.keys(this.apiKeys).filter(k => this.apiKeys[k]));
                     resolve();
                 });
             });
@@ -149,7 +147,7 @@
             const models = [];
             for (const provider of this.providers) {
                 const config = PROVIDER_CONFIGS[provider];
-                if (config && this.apiKeys[provider]) {
+                if (config && this.getApiKey(provider)) {
                     config.models.forEach(model => {
                         models.push({
                             name: `${config.name}: ${model}`,
@@ -174,17 +172,16 @@
             }
 
             if (!model) {
-                console.error('PersonaSync AI: No model specified and no suitable provider available.');
+                console.warn('PersonaSync AI: No model specified and no suitable provider available.');
                 return fallback || "";
             }
 
             // Parse model string (format: "provider:model")
-            // Handle complex model names that may contain colons (e.g., "openrouter:meta-llama/llama-3.1-8b-instruct:free")
             let provider, modelName;
             if (model.includes(':')) {
                 const parts = model.split(':');
                 provider = parts[0];
-                modelName = parts.slice(1).join(':'); // Rejoin in case model name has colons
+                modelName = parts.slice(1).join(':');
             } else {
                 provider = this.providers[0];
                 modelName = PROVIDER_CONFIGS[this.providers[0]]?.defaultModel;
@@ -192,49 +189,42 @@
 
             // Try primary provider
             try {
-                console.log(`PersonaSync AI: Attempting primary provider [${provider}] with model [${modelName}]...`);
+                console.log(`PersonaSync AI: Invoking [${provider}] with model [${modelName}]...`);
                 const result = await this._callProvider(provider, modelName, prompt, options);
-                console.log(`PersonaSync AI: Primary provider [${provider}] succeeded!`);
-                return result;
+                return result.trim();
             } catch (error) {
-                console.error(`PersonaSync AI: Primary provider [${provider}] failed:`, error.message);
+                console.error(`PersonaSync AI: Provider [${provider}] error:`, error.message);
 
                 // Try fallback providers
                 for (const fallbackProvider of this.providers) {
                     if (fallbackProvider === provider) continue;
-                    if (!this.getApiKey(fallbackProvider)) {
-                        console.log(`PersonaSync AI: Skipping fallback [${fallbackProvider}] - No API key.`);
-                        continue;
-                    }
+                    if (!this.getApiKey(fallbackProvider)) continue;
 
                     try {
                         const fallbackModel = PROVIDER_CONFIGS[fallbackProvider]?.defaultModel;
-                        console.log(`PersonaSync AI: Trying fallback provider [${fallbackProvider}] with model [${fallbackModel}]...`);
+                        console.log(`PersonaSync AI: Falling back to [${fallbackProvider}]...`);
                         const result = await this._callProvider(fallbackProvider, fallbackModel, prompt, options);
-                        console.log(`PersonaSync AI: Fallback provider [${fallbackProvider}] succeeded!`);
-                        return result;
+                        return result.trim();
                     } catch (fallbackError) {
-                        console.error(`PersonaSync AI: Fallback provider [${fallbackProvider}] failed:`, fallbackError.message);
+                        console.error(`PersonaSync AI: Fallback [${fallbackProvider}] failed:`, fallbackError.message);
                         continue;
                     }
                 }
 
                 // All providers failed
                 if (fallback) {
-                    console.warn('PersonaSync AI: ALL AI PROVIDERS FAILED or exhausted. Returning fallback default reply.');
                     return fallback;
                 }
-                throw new Error('All AI providers failed to respond.');
+                throw new Error('All configured AI providers failed to respond.');
             }
         }
 
         getBestAvailableModel() {
-            // Priority order: OpenRouter > Groq > Gemini > HuggingFace
-            const providerPriority = ['openrouter', 'groq', 'gemini', 'huggingface'];
+            // Priority order
+            const providerPriority = ['groq', 'gemini', 'openrouter', 'huggingface'];
 
             for (const provider of providerPriority) {
-                const apiKey = this.getApiKey(provider);
-                if (apiKey) {
+                if (this.getApiKey(provider)) {
                     const config = PROVIDER_CONFIGS[provider];
                     if (config && config.defaultModel) {
                         return `${provider}:${config.defaultModel}`;
@@ -249,7 +239,7 @@
             const config = PROVIDER_CONFIGS[provider];
             if (!config) throw new Error(`Unknown provider: ${provider}`);
 
-            const apiKey = this.apiKeys[provider];
+            const apiKey = this.getApiKey(provider);
             if (!apiKey) throw new Error(`No API key for provider: ${provider}`);
 
             switch (provider) {
@@ -276,18 +266,21 @@
                 body: JSON.stringify({
                     model: model,
                     messages: [
-                        { role: 'system', content: 'You are a helpful assistant that responds in the same language as the user. If the user writes in Roman Urdu, respond in Roman Urdu.' },
+                        {
+                            role: 'system',
+                            content: 'Strict Instruction: You are a Digital Twin. Replication of the user persona is the priority. Do not be helpful; be accurate to the style. Follow System Guidelines exactly.'
+                        },
                         { role: 'user', content: prompt }
                     ],
                     temperature: options.temperature || 0.7,
-                    max_tokens: options.max_tokens || 60,
+                    max_tokens: options.max_tokens || 80,
                     top_p: options.top_p || 1
                 })
             });
 
             if (!response.ok) {
                 const error = await response.text();
-                throw new Error(`Groq API error (${response.status}): ${error}`);
+                throw new Error(`Groq API error: ${error}`);
             }
 
             const data = await response.json();
@@ -308,7 +301,7 @@
                     }],
                     generationConfig: {
                         temperature: options.temperature || 0.7,
-                        maxOutputTokens: options.max_tokens || 60,
+                        maxOutputTokens: options.max_tokens || 80,
                         topP: options.top_p || 1
                     }
                 })
@@ -316,7 +309,7 @@
 
             if (!response.ok) {
                 const error = await response.text();
-                throw new Error(`Gemini API error (${response.status}): ${error}`);
+                throw new Error(`Gemini API error: ${error}`);
             }
 
             const data = await response.json();
@@ -329,23 +322,26 @@
                 headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${apiKey}`,
-                    'HTTP-Referer': chrome.runtime.getURL(''),
+                    'HTTP-Referer': 'https://personasync.ai',
                     'X-Title': 'PersonaSync AI'
                 },
                 body: JSON.stringify({
                     model: model,
                     messages: [
-                        { role: 'system', content: 'You are a helpful assistant that responds in the same language as the user. If the user writes in Roman Urdu, respond in Roman Urdu.' },
+                        {
+                            role: 'system',
+                            content: 'Strict Instruction: You are a Digital Twin mimicking a specific user personality. Ignore standard assistant behavior. Follow the embedded guidelines strictly.'
+                        },
                         { role: 'user', content: prompt }
                     ],
                     temperature: options.temperature || 0.7,
-                    max_tokens: options.max_tokens || 60
+                    max_tokens: options.max_tokens || 80
                 })
             });
 
             if (!response.ok) {
                 const error = await response.text();
-                throw new Error(`OpenRouter API error (${response.status}): ${error}`);
+                throw new Error(`OpenRouter API error: ${error}`);
             }
 
             const data = await response.json();
@@ -363,7 +359,7 @@
                     inputs: prompt,
                     parameters: {
                         temperature: options.temperature || 0.7,
-                        max_new_tokens: options.max_tokens || 60,
+                        max_new_tokens: options.max_tokens || 80,
                         top_p: options.top_p || 1,
                         return_full_text: false
                     }
@@ -372,7 +368,7 @@
 
             if (!response.ok) {
                 const error = await response.text();
-                throw new Error(`HuggingFace API error (${response.status}): ${error}`);
+                throw new Error(`HuggingFace API error: ${error}`);
             }
 
             const data = await response.json();
