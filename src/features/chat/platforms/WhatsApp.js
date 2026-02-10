@@ -1,67 +1,110 @@
 /**
- * WhatsApp Platform Implementation
- * Auto-reply and train on messages when activated
+ * WhatsApp Platform Implementation - Enhanced Resilience v2.3
+ * Focus: Lexical structure discovery and robust parsing
  */
 
 (function () {
     'use strict';
 
-    function findAllInShadow(selector, root) {
-        if (!root) return [];
-        let r = Array.from(root.querySelectorAll(selector));
-        root.querySelectorAll('*').forEach(el => {
-            if (el.shadowRoot) r = r.concat(findAllInShadow(selector, el.shadowRoot));
-        });
-        try {
-            root.querySelectorAll('iframe').forEach(iframe => {
-                try {
-                    if (iframe.contentDocument) r = r.concat(findAllInShadow(selector, iframe.contentDocument.body || iframe.contentDocument));
-                } catch (e) { /* cross-origin */ }
-            });
-        } catch (e) { /* ignore */ }
-        return r;
-    }
+    // Performance and stability constants
+    const DETECTION_DELAY = 2000;
+    const POLL_INTERVAL = 3000;
+    const DEDUPE_TIMEOUT = 10000; // Shorter to allow repeated simple messages
+
+    console.log('PersonaSync AI: [WhatsApp] Intelligence Layer Active');
 
     function getActiveContact() {
-        const header = document.querySelector('header');
+        if (!window.PersonaSyncObserver) return null;
+
+        // Enhanced header detection for new WhatsApp UI
+        const selectors = [
+            'header',
+            '[data-testid="conversation-panel-header"]',
+            '#main header',
+            'div[data-testid="chat-header"]'
+        ];
+
+        let header = null;
+        for (const sel of selectors) {
+            header = window.PersonaSyncObserver.querySelectorDeep(sel);
+            if (header) break;
+        }
+
         if (!header) return null;
-        const nameEl = header.querySelector('[title]');
-        return nameEl ? nameEl.getAttribute('title') : null;
+
+        // Title detection
+        const titleNode = header.querySelector('[data-testid="conversation-info-header-chat-title"]') ||
+            header.querySelector('[data-testid="contact-name"]') ||
+            header.querySelector('[title]') ||
+            header.querySelector('.copyable-text[title]');
+
+        if (titleNode) {
+            const title = titleNode.getAttribute('title') || titleNode.textContent;
+            if (title && title.trim() && title !== 'WhatsApp') {
+                return title.trim();
+            }
+        }
+
+        return null;
     }
 
-    const WHATSAPP_SELECTORS = ['[data-pre-plain-text]', '[data-testid="msg-container"]', '[data-testid="msg-cell"]', '.copyable-text', '[class*="copyable-text"]', 'div[role="row"][data-id]'];
+    const WHATSAPP_SELECTORS = [
+        '[data-pre-plain-text]',
+        '[data-testid="msg-container"]',
+        '[data-testid="msg-cell"]',
+        '.copyable-text',
+        '.message-in',
+        '.message-out',
+        'div[role="row"][data-id]',
+        'div[data-testid^="msg-"]'
+    ];
 
     const WHATSAPP_CONFIG = {
         platform: 'whatsapp',
-        pollInterval: 2000,
+        pollInterval: POLL_INTERVAL,
         selectors: {
             messageItem: WHATSAPP_SELECTORS.join(', '),
             input: '[data-testid="conversation-compose-box-input"], div[contenteditable="true"][role="textbox"], div[contenteditable="true"], p[class*="selectable-text"][contenteditable], div[contenteditable="true"][data-tab="10"]',
             sendBtn: '[data-testid="compose-btn-send"], button[aria-label*="Send"], span[data-icon="send"]'
         },
         parser: (node) => {
-            if (node.closest?.('[contenteditable="true"]') || node.closest?.('footer')) return null;
-            const metaNode = node.classList?.contains?.('copyable-text') || node.getAttribute?.('data-pre-plain-text')
-                ? node : (node.querySelector('.copyable-text') || node.querySelector('[class*="copyable-text"]'));
-            const textNode = metaNode?.querySelector?.('span') ||
-                node.querySelector('.copyable-text span') ||
+            if (!node || !node.isConnected || !node.querySelector) return null;
+            // Skip elements that are likely not messages (input areas, footers, etc.)
+            if (node.closest?.('footer')) return null;
+
+            // Priority: Lexical span -> selectable text -> any span with text
+            const textNode = node.querySelector('span[data-lexical-text="true"]') ||
                 node.querySelector('.selectable-text span') ||
-                node.querySelector('[class*="selectable-text"] span') ||
-                node.querySelector('[class*="selectable-text"]') ||
-                node.querySelector('span[data-lexical-text="true"]');
-            const fallbackText = node.querySelector('span[dir="ltr"]') || node.querySelector('span[dir="auto"]') || node.querySelector('span');
+                node.querySelector('.copyable-text span') ||
+                node.querySelector('span[dir="ltr"]') ||
+                node.querySelector('span[dir="auto"]') ||
+                node.querySelector('span');
 
-            const el = textNode || fallbackText || (metaNode && metaNode !== node ? metaNode : null);
-            const text = (el?.textContent || node.textContent || '').trim();
-            if (!text || text.length === 0) return null;
+            const text = (textNode?.textContent || node.textContent || '').trim();
+            if (!text) return null;
 
+            // Skip common non-message strings (status indicators, time, etc.)
+            if (text.length < 1 || /^\d{1,2}:\d{2}\s?(AM|PM)?$/i.test(text)) return null;
+
+            // Determine direction - WhatsApp usually uses specific classes or data attributes
             const isOutgoing = node.classList?.contains?.('message-out') ||
-                node.closest?.('[class*="message-out"]') ||
+                node.closest?.('.message-out') ||
+                node.closest?.('[data-testid="msg-container-out"]') ||
                 node.getAttribute?.('data-id')?.includes?.('true');
 
+            // Determine sender
             let sender = 'Unknown';
+            const metaNode = node.querySelector('[data-pre-plain-text]') ||
+                (node.getAttribute?.('data-pre-plain-text') ? node : null);
+
             const prePlain = metaNode?.getAttribute?.('data-pre-plain-text');
-            if (prePlain) sender = prePlain.split(']')?.[1]?.trim()?.replace(':', '') || 'Unknown';
+            if (prePlain) {
+                // Handle various formats: [10:37 AM, 2/10/2026] Name: or [10:37] Name:
+                const match = prePlain.match(/\]\s*([^:]+):/);
+                if (match) sender = match[1].trim();
+                else sender = prePlain.split(']')?.[1]?.trim()?.replace(':', '') || 'Unknown';
+            }
+
             if (sender === 'Unknown' && isOutgoing) sender = 'Me';
 
             return { text, sender, isOutgoing, timestamp: Date.now() };
@@ -69,25 +112,24 @@
     };
 
     const recentMessages = new Map();
-    const dedupeKey = (text, ts) => (text || '').trim().substring(0, 80) + '|' + Math.floor((ts || Date.now()) / 8000);
+    const dedupeKey = (text, ts) => (text || '').trim().substring(0, 60) + '|' + Math.floor((ts || Date.now()) / 10000);
 
     const observer = new window.PersonaSyncMessageObserver({
         ...WHATSAPP_CONFIG,
         onMessage: (data) => {
-            const contact = getActiveContact() || data.sender || 'Unknown';
             const key = dedupeKey(data.text, data.timestamp);
             if (recentMessages.has(key)) return;
-            recentMessages.set(key, true);
-            setTimeout(() => recentMessages.delete(key), 20000);
 
-            const conversationId = contact;
-            const fullData = { ...data, contact, conversationId, incomingMessage: data.text };
+            recentMessages.set(key, true);
+            setTimeout(() => recentMessages.delete(key), DEDUPE_TIMEOUT);
+
+            const contact = getActiveContact() || data.sender || 'Unknown';
 
             chrome.runtime.sendMessage({
                 type: 'MESSAGE_DETECTED',
                 data: {
                     platform: 'whatsapp',
-                    contact: conversationId,
+                    contact: contact,
                     message: data.text,
                     sender: data.sender,
                     direction: data.isOutgoing ? 'outgoing' : 'incoming',
@@ -96,100 +138,100 @@
                 }
             });
 
-            chrome.runtime.sendMessage({ type: 'CONTACT_DETECTED', data: { platform: 'whatsapp', contactName: contact } });
+            chrome.runtime.sendMessage({
+                type: 'CONTACT_DETECTED',
+                data: { platform: 'whatsapp', contactName: contact }
+            });
 
             if (!data.isOutgoing) {
                 const mgr = window.PersonaSyncSuggestionManager;
                 if (mgr) {
-                    console.log('PersonaSync AI: Requesting suggestion for incoming:', data.text?.substring(0, 30));
-                    mgr.requestSuggestion(fullData);
-                } else {
-                    console.warn('PersonaSync AI: SuggestionManager not available');
+                    console.log('PersonaSync AI: [WhatsApp] New message detected, requesting suggestion');
+                    mgr.requestSuggestion({ ...data, contact, conversationId: contact, incomingMessage: data.text });
                 }
             }
         }
     });
 
-    // Message sending functionality - MUST target compose box, NOT search bar
-    function isSearchInput(el) {
-        const placeholder = (el.getAttribute?.('placeholder') || el.getAttribute?.('data-placeholder') || '').toLowerCase();
-        const ariaLabel = (el.getAttribute?.('aria-label') || '').toLowerCase();
-        if (placeholder.includes('search') || ariaLabel.includes('search')) return true;
-        if (el.closest?.('[data-testid="chat-list-search"]') || el.closest?.('[data-icon="search"]')) return true;
-        return false;
-    }
-
-    function findInput(root) {
-        const inputSelectors = WHATSAPP_CONFIG.selectors.input.split(', ').map(s => s.trim());
-        for (const sel of inputSelectors) {
-            const found = findAllInShadow(sel, root);
-            const editable = found.filter(el =>
-                el.isContentEditable && el.getAttribute?.('contenteditable') === 'true'
-                && !el.closest?.('[data-pre-plain-text]')
-                && !isSearchInput(el)
-            );
-            // Prefer compose box in footer / #main (right panel), NEVER search bar
-            const input = editable.find(el => el.closest?.('footer')) ||
-                editable.find(el => el.closest?.('#main')) ||
-                editable.find(el => el.closest?.('[data-testid="conversation-compose-box"]')) ||
-                editable.find(el => el.closest?.('[class*="compose"]')) ||
-                editable.find(el => el.closest?.('.copyable-area')) ||
-                editable.find(el => !el.closest?.('[data-testid="chat-list"]'));
-            if (input) return input;
-        }
-        return null;
-    }
-
-    function findSendButton(root) {
-        const btnSelectors = WHATSAPP_CONFIG.selectors.sendBtn.split(', ').map(s => s.trim());
-        for (const sel of btnSelectors) {
-            const found = findAllInShadow(sel, root);
-            if (found.length > 0) return found[0];
-        }
-        return null;
-    }
-
     const WhatsAppSender = {
         async sendMessage(message) {
+            console.log('PersonaSync AI: [WhatsApp] Sending automated message...');
             try {
                 const root = document.body || document.documentElement;
-                const input = findInput(root) || document.querySelector(WHATSAPP_CONFIG.selectors.input);
+
+                // Find input
+                const inputSelectors = WHATSAPP_CONFIG.selectors.input.split(',').map(s => s.trim());
+                let input = null;
+                for (const sel of inputSelectors) {
+                    const els = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
+                    const filtered = els.filter(el =>
+                        el.isContentEditable &&
+                        !el.closest?.('header') &&
+                        !(el.getAttribute?.('placeholder') || '').toLowerCase().includes('search')
+                    );
+                    if (filtered.length > 0) {
+                        input = filtered[0];
+                        break;
+                    }
+                }
 
                 if (!input) {
-                    console.error('PersonaSync AI: WhatsApp input not found');
+                    console.error('PersonaSync AI: [WhatsApp] Compose box not found or unreachable');
                     return false;
                 }
 
                 input.focus();
+
+                // Input methods
+                let inputSuccess = false;
                 const dt = new DataTransfer();
                 dt.setData('text/plain', message);
-                const pasteEvt = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true });
-                const pasted = input.dispatchEvent(pasteEvt);
-                if (!pasted || (input.textContent || '').trim().length === 0) {
+                const pasteEvt = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
+                input.dispatchEvent(pasteEvt);
+
+                if ((input.textContent || '').trim().length > 0) {
+                    inputSuccess = true;
+                } else {
                     if (window.PersonaSyncDOMSimulator) {
                         await window.PersonaSyncDOMSimulator.typeHumanLike(input, message);
+                        inputSuccess = true;
                     } else {
                         input.textContent = message;
                         input.dispatchEvent(new InputEvent('input', { data: message, bubbles: true }));
+                        inputSuccess = true;
                     }
                 }
 
-                await new Promise(r => setTimeout(r, 400));
-                const sendBtn = findSendButton(root) || document.querySelector(WHATSAPP_CONFIG.selectors.sendBtn);
+                if (!inputSuccess) return false;
+
+                await new Promise(r => setTimeout(r, 1000));
+
+                // Send
+                const btnSelectors = WHATSAPP_CONFIG.selectors.sendBtn.split(',').map(s => s.trim());
+                let sendBtn = null;
+                for (const sel of btnSelectors) {
+                    const found = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
+                    if (found.length > 0) {
+                        sendBtn = found[0];
+                        break;
+                    }
+                }
+
                 if (sendBtn) {
                     sendBtn.click();
-                    console.log('PersonaSync AI: WhatsApp message sent');
                     return true;
                 }
+
+                // Fallback Enter
                 if (window.PersonaSyncDOMSimulator) {
                     window.PersonaSyncDOMSimulator.simulateEnter(input);
                 } else {
                     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
                 }
-                console.log('PersonaSync AI: WhatsApp message sent via Enter');
+
                 return true;
             } catch (error) {
-                console.error('PersonaSync AI: Error sending WhatsApp message:', error);
+                console.error('PersonaSync AI: [WhatsApp] Message delivery failed:', error);
                 return false;
             }
         }
@@ -198,57 +240,43 @@
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (message.type === 'SEND_MESSAGE' && message.data.platform === 'whatsapp') {
             WhatsAppSender.sendMessage(message.data.message)
-                .then(success => {
-                    if (success) sendResponse({ success: true });
-                    else setTimeout(() => sendResponse({ success: false }), 150);
-                })
-                .catch(error => setTimeout(() => sendResponse({ success: false, error: error.message }), 150));
+                .then(success => sendResponse({ success }))
+                .catch(err => sendResponse({ success: false, error: err.message }));
             return true;
         }
     });
 
-    function scanWhatsAppMessages(root) {
-        const seen = new WeakSet();
-        const results = [];
-        WHATSAPP_SELECTORS.forEach(sel => {
-            try {
-                findAllInShadow(sel, root).forEach(node => {
-                    if (node?.isConnected && !seen.has(node)) {
-                        seen.add(node);
-                        results.push(node);
-                    }
-                });
-            } catch (e) { /* ignore */ }
-        });
-        return results;
-    }
+    const start = () => {
+        if (!window.location.hostname.includes('whatsapp.com')) return;
 
-    WHATSAPP_CONFIG.scanFn = scanWhatsAppMessages;
-
-    if (window.location.hostname.includes('whatsapp.com')) {
-        console.log('PersonaSync AI: Initializing WhatsApp platform');
-        const start = () => {
-            try {
-                observer.startObserving();
-            } catch (err) {
-                console.error('PersonaSync AI: WhatsApp observer failed, retrying in 500ms:', err);
-                setTimeout(start, 500);
-            }
-        };
-        const runDiscovery = () => {
-            const root = document.body || document.documentElement;
-            const sel = ['[data-testid="msg-container"]', '[data-testid="msg-cell"]', '[data-pre-plain-text]', '.copyable-text', '[class*="copyable-text"]', 'div[role="row"]'];
-            const counts = {};
-            sel.forEach(s => { counts[s] = findAllInShadow(s, root).length; });
-            if (Object.values(counts).some(v => v > 0)) {
-                console.log('PersonaSync AI: [Discovery] Selectors found:', JSON.stringify(counts));
-            }
-        };
-        if (document.readyState === 'complete') {
-            setTimeout(start, 200);
-            setTimeout(runDiscovery, 3000);
-        } else {
-            window.addEventListener('load', () => { setTimeout(start, 200); setTimeout(runDiscovery, 3000); });
+        if (!window.PersonaSyncMessageObserver || !window.PersonaSyncObserver) {
+            setTimeout(start, 500);
+            return;
         }
+
+        try {
+            observer.startObserving();
+            console.log('PersonaSync AI: [WhatsApp] Intelligence layer stabilized');
+
+            // Initial contact check
+            setTimeout(() => {
+                const contact = getActiveContact();
+                if (contact) {
+                    chrome.runtime.sendMessage({
+                        type: 'CONTACT_DETECTED',
+                        data: { platform: 'whatsapp', contactName: contact }
+                    });
+                }
+            }, DETECTION_DELAY);
+
+        } catch (err) {
+            setTimeout(start, 2000);
+        }
+    };
+
+    if (document.readyState === 'complete') {
+        setTimeout(start, 500);
+    } else {
+        window.addEventListener('load', start);
     }
 })();
