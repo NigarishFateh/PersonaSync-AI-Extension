@@ -7,14 +7,23 @@
     'use strict';
 
     // Performance and stability constants
-    const DETECTION_DELAY = 2000;
-    const POLL_INTERVAL = 3000;
-    const DEDUPE_TIMEOUT = 10000; // Shorter to allow repeated simple messages
+    // Performance and stability constants
+    const DETECTION_DELAY = 1000;
+    const POLL_INTERVAL = 1000;
+    const DEDUPE_TIMEOUT = 10000;
+
+    // State tracking
+    let currentContact = null;
+    let isChatLoading = false;
+    let chatLoadTimeout = null;
 
     console.log('PersonaSync AI: [WhatsApp] Intelligence Layer Active');
 
+    // Cache last valid contact to prevent flapping
+    let lastKnownContact = null;
+
     function getActiveContact() {
-        if (!window.PersonaSyncObserver) return null;
+        if (!window.PersonaSyncObserver) return lastKnownContact;
 
         // Enhanced header detection for new WhatsApp UI
         const selectors = [
@@ -41,11 +50,12 @@
         if (titleNode) {
             const title = titleNode.getAttribute('title') || titleNode.textContent;
             if (title && title.trim() && title !== 'WhatsApp') {
-                return title.trim();
+                lastKnownContact = title.trim();
+                return lastKnownContact;
             }
         }
 
-        return null;
+        return lastKnownContact; // Return cached value instead of null to prevent "Unknown" flapping
     }
 
     const WHATSAPP_SELECTORS = [
@@ -88,8 +98,19 @@
                 node.querySelector('span[dir="auto"]') ||
                 node.querySelector('span');
 
-            const text = (textNode?.textContent || node.textContent || '').trim();
+            // Fallback: Check direct text content if no spans found
+            let text = (textNode?.textContent || node.textContent || '').trim();
+
+            // If text is empty, it might be an emoji-only message or stickers
+            if (!text) {
+                const img = node.querySelector('img[alt]');
+                if (img) text = img.alt; // Capture emoji alt text
+            }
+
             if (!text) return null;
+
+            // Ignore "typing..." indicators
+            if (text.toLowerCase() === 'typing...' || text.toLowerCase() === 'recording audio...') return null;
 
             // Skip common non-message strings (status indicators, time, media placeholders, etc.)
             const systemPatterns = [
@@ -124,7 +145,7 @@
                 // Also check for messages that are just system notifications
                 /^(This message was deleted|Messages and calls are end-to-end encrypted|You created group|changed this group|left|was added|removed|Missed|security code changed|You're now an admin|changed group)$/
             ];
-            
+
             // Check if this looks like a system message
             const isSystemMessage = systemPatterns.some(pattern => pattern.test(text));
             if (isSystemMessage) return null;
@@ -155,24 +176,45 @@
     };
 
     const recentMessages = new Map();
-    const dedupeKey = (text, ts) => (text || '').trim().substring(0, 60) + '|' + Math.floor((ts || Date.now()) / 10000);
+    // Simplified dedupe: Key is JUST the text
+    // This prevents the same message being processed multiple times even if timestamp shifts slightly
+    const dedupeKey = (text) => (text || '').trim().substring(0, 60);
 
     const observer = new window.PersonaSyncMessageObserver({
         ...WHATSAPP_CONFIG,
         onMessage: (data) => {
-            const key = dedupeKey(data.text, data.timestamp);
-            if (recentMessages.has(key)) return;
+            const key = dedupeKey(data.text);
+
+            // Check if we've seen this exact text recently
+            if (recentMessages.has(key)) {
+                // console.log('PersonaSync AI: [WhatsApp] Dedupe hit for:', key);
+                return;
+            }
 
             recentMessages.set(key, true);
             setTimeout(() => recentMessages.delete(key), DEDUPE_TIMEOUT);
 
-            const contact = getActiveContact() || data.sender || 'Unknown';
+            // Detect contact change dynamically
+            const activeContact = getActiveContact();
+            if (activeContact && activeContact !== currentContact) {
+                console.log(`PersonaSync AI: [WhatsApp] Chat switched from [${currentContact}] to [${activeContact}]. Entering hydration mode.`);
+                currentContact = activeContact;
+                isChatLoading = true;
 
+                // Reset loading state after 2 seconds (enough time for DOM to settle)
+                if (chatLoadTimeout) clearTimeout(chatLoadTimeout);
+                chatLoadTimeout = setTimeout(() => {
+                    isChatLoading = false;
+                    console.log('PersonaSync AI: [WhatsApp] Chat hydration complete. Ready for new messages.');
+                }, 2000);
+            }
+
+            // Always track/log the message
             chrome.runtime.sendMessage({
                 type: 'MESSAGE_DETECTED',
                 data: {
                     platform: 'whatsapp',
-                    contact: contact,
+                    contact: activeContact || data.sender || 'Unknown',
                     message: data.text,
                     sender: data.sender,
                     direction: data.isOutgoing ? 'outgoing' : 'incoming',
@@ -183,12 +225,19 @@
 
             chrome.runtime.sendMessage({
                 type: 'CONTACT_DETECTED',
-                data: { platform: 'whatsapp', contactName: contact }
+                data: { platform: 'whatsapp', contactName: activeContact || 'Unknown' }
             });
+
+            // CRITICAL: Do not reply if we are just loading the chat (history render)
+            if (isChatLoading) {
+                console.log('PersonaSync AI: [WhatsApp] Ignoring message during chat load (history prevention)');
+                return;
+            }
 
             if (!data.isOutgoing) {
                 const mgr = window.PersonaSyncSuggestionManager;
                 if (mgr) {
+                    const contact = activeContact || data.sender || 'Unknown';
                     console.log('PersonaSync AI: [WhatsApp] New message detected, requesting suggestion');
                     mgr.requestSuggestion({ ...data, contact, conversationId: contact, incomingMessage: data.text });
                 }
@@ -228,13 +277,13 @@
                     const allEditables = window.PersonaSyncObserver?.querySelectorAllDeep?.('[contenteditable="true"]', root) || [];
                     input = allEditables.find(el => {
                         const isSearch = (el.getAttribute('placeholder') || '').toLowerCase().includes('search') ||
-                                      (el.getAttribute('data-testid') || '').toLowerCase().includes('search') ||
-                                      (el.getAttribute('aria-label') || '').toLowerCase().includes('search');
+                            (el.getAttribute('data-testid') || '').toLowerCase().includes('search') ||
+                            (el.getAttribute('aria-label') || '').toLowerCase().includes('search');
                         const isHeader = el.closest('header');
                         const inFooter = el.closest('footer') || el.closest('[data-testid="footer"]');
-                        const inSearchContainer = el.closest('[data-testid="chat-list-search"]') || 
-                                             el.closest('[data-testid="chat-list"]') ||
-                                             el.closest('[role="search"]');
+                        const inSearchContainer = el.closest('[data-testid="chat-list-search"]') ||
+                            el.closest('[data-testid="chat-list"]') ||
+                            el.closest('[role="search"]');
                         return !isSearch && !isHeader && !inSearchContainer && (inFooter || el.getAttribute('role') === 'textbox');
                     });
                 }
@@ -263,27 +312,36 @@
                     await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
                     injectSuccess = true;
                 } else {
-                    // Fallback manual sequence
+                    // Fallback manual sequence - robust clearing first
                     document.execCommand('selectAll', false, null);
                     document.execCommand('delete', false, null);
+
+                    // Attempt primary injection
                     injectSuccess = document.execCommand('insertText', false, message);
 
-                    if (!injectSuccess || (input.textContent || '').trim().length === 0) {
+                    // Wait for React/Lexical to process the command
+                    await new Promise(r => setTimeout(r, 50));
+
+                    // Verify if it latched
+                    const currentText = (input.textContent || '').trim();
+                    if (!injectSuccess || currentText.length === 0 || currentText !== message.trim()) {
+                        console.warn('PersonaSync AI: [WhatsApp] Primary injection failed or partial. Using fallback...');
+
+                        // Clear again to be safe
+                        input.textContent = '';
+
+                        // Force update
                         input.textContent = message;
                         input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: message, bubbles: true }));
                     }
                 }
 
                 // Verify content "latched"
-                const contentText = (input.textContent || input.innerText || '').trim();
-                console.log(`PersonaSync AI: [WhatsApp] Content verification: "${contentText.substring(0, 20)}..." (Length: ${contentText.length})`);
+                // Verification and stabilization
+                await new Promise(r => setTimeout(r, 500));
 
-                if (contentText.length === 0) {
-                    console.warn('PersonaSync AI: [WhatsApp] Content failed to latch. Trying final forced-input...');
-                    input.innerText = message;
-                    input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: message, bubbles: true }));
-                    await new Promise(r => setTimeout(r, 500));
-                }
+                const finalCheck = (input.textContent || input.innerText || '').trim();
+                console.log(`PersonaSync AI: [WhatsApp] Final content verification: "${finalCheck.substring(0, 20)}..."`);
 
                 // 4. Stabilize and find send control
                 await new Promise(r => setTimeout(r, 800));

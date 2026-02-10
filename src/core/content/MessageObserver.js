@@ -29,10 +29,12 @@
                     nodes = window.PersonaSyncObserver.querySelectorAllDeep(selector, root);
                 }
                 this._pollCount = (this._pollCount || 0) + 1;
-                if (this._pollCount % 15 === 1 && nodes.length > 0) {
-                    console.log(`PersonaSync AI: [Poll] Found ${nodes.length} message elements`);
+                // Log less frequently (every 100 polls = ~100s)
+                if (this._pollCount % 100 === 1 && nodes.length > 0) {
+                    // console.log(`PersonaSync AI: [Poll] Found ${nodes.length} message elements`);
                 }
                 nodes.forEach((node) => {
+                    // Re-check connectivity
                     if (node && node.isConnected && !this.processedNodes.has(node)) {
                         this.handleNewNode(node);
                     }
