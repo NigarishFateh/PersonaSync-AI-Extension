@@ -36,6 +36,10 @@ class ReplyService {
             // Get conversation context
             const contextData = await this.getContextData(platform, conversationId);
 
+            // Enhanced mood detection from conversation history
+            const moodAnalysis = this.detectMood(contextData.messages, contextData.tone);
+            console.log(`PersonaSync AI: [ReplyService] Detected mood: ${moodAnalysis.mood} (confidence: ${moodAnalysis.confidence})`, moodAnalysis.signals);
+
             // Get personality profile
             const profileKey = `profile_${platform}_${conversationId}`;
             const profile = await new Promise(resolve => {
@@ -57,12 +61,17 @@ class ReplyService {
                 chrome.storage.sync.get(['uiPrefs'], res => resolve(res.uiPrefs || {}));
             });
 
-            // Build prompt
+            // Get mood-based instructions
+            const moodInstructions = this.getMoodBasedInstructions(moodAnalysis.mood);
+
+            // Build prompt with mood integration
             const prompt = this.buildPrompt({
                 profile: profile,
                 styleSummary,
                 context: contextData.contextSummary || `Responding to ${sender}`,
-                mood: contextData.tone ? contextData.tone.dominant : 'neutral',
+                mood: moodAnalysis.mood,
+                moodConfidence: moodAnalysis.confidence,
+                moodInstructions: moodInstructions,
                 platformTone: this.getPlatformTone(platform),
                 inputMessage: incomingMessage,
                 intent,
@@ -141,12 +150,14 @@ class ReplyService {
             styleSummary,
             context = "No previous context",
             inputMessage,
-            intent = "reply"
+            intent = "reply",
+            mood = 'neutral',
+            moodConfidence = 0.5,
+            moodInstructions = null
         } = params;
 
         // Load Overrides from Storage (Synced from popup)
         const overrides = params.overrides || { style: 'auto', emoji: 50 };
-
         let finalStyleSummary = styleSummary;
         if (overrides.style === 'formal') finalStyleSummary = "User style: professional, formal, and precise. No slang.";
         if (overrides.style === 'casual') finalStyleSummary = "User style: very casual, informal, and relaxed. Uses slang.";
@@ -155,18 +166,41 @@ class ReplyService {
             ? "Occasionally use minor typos or informal grammar (e.g., 'dont' instead of 'don't')."
             : "Use correct grammar.";
 
-        const emojiIntensity = overrides.emoji || 50;
+        // Enhanced emoji handling with mood-based instructions
         let emojiHint = "Use emojis sparingly.";
-        if (emojiIntensity > 80) emojiHint = "Use many emojis, including stringing 2-3 together.";
-        else if (emojiIntensity > 40) {
-            emojiHint = (profile && profile.traits.preferredEmojis && profile.traits.preferredEmojis.length > 0)
-                ? `Occasionally use these emojis: ${profile.traits.preferredEmojis.join(' ')}.`
-                : "Use emojis occasionally.";
-        } else if (emojiIntensity < 10) emojiHint = "Do not use any emojis.";
+        if (moodInstructions && moodInstructions.emojiPolicy) {
+            emojiHint = moodInstructions.emojiPolicy;
+        } else {
+            const emojiIntensity = overrides.emoji || 50;
+            if (emojiIntensity > 80) emojiHint = "Use many emojis, including stringing 2-3 together.";
+            else if (emojiIntensity > 40) {
+                emojiHint = (profile && profile.traits.preferredEmojis && profile.traits.preferredEmojis.length > 0)
+                    ? `Occasionally use these emojis: ${profile.traits.preferredEmojis.join(' ')}.`
+                    : "Use emojis occasionally.";
+            } else if (emojiIntensity < 10) emojiHint = "Do not use any emojis.";
+        }
+
+        // Enhanced tone and length instructions with mood integration
+        let toneHint = "Match the conversation tone naturally.";
+        let lengthHint = "Keep reply concise (under 40 words).";
+        
+        if (moodInstructions && moodInstructions.tone) {
+            toneHint = moodInstructions.tone;
+        }
+        
+        if (moodInstructions && moodInstructions.length) {
+            lengthHint = moodInstructions.length;
+        }
+
+        // Style guidance with mood integration
+        let styleHint = "Follow user's personal writing style.";
+        if (moodInstructions && moodInstructions.style) {
+            styleHint = moodInstructions.style;
+        }
 
         return `
 # ROLE
-You are the user in a chat conversation. Respond naturally, briefly, and strictly following the user's personal writing style.
+You are the user in a chat conversation. Respond naturally, and strictly following the user's personal writing style.
 
 # USER STYLE PROFILE
 ${finalStyleSummary}
@@ -176,21 +210,22 @@ ${finalStyleSummary}
 2. EMOJIS: ${emojiHint}
 3. LANGUAGE: Detect the language of the message. If it is in Roman Urdu (Urdu written in English script), you MUST reply in Roman Urdu. Do not translate to English.
 
+# MOOD-AWARE RESPONSE
+Detected Mood: ${mood} (Confidence: ${Math.round(moodConfidence * 100)}%)
+Mood-Based Instructions: ${toneHint}
+${styleHint ? `Style Guidance: ${styleHint}` : ''}
+Length Guidance: ${lengthHint}
+
 # CONTEXT & INTENT
 Expected Intent: ${intent}
 Conversation Context: 
 ${context}
 
-# DYNAMIC MOOD
-Detected Emotional Tone: ${params.mood || 'neutral'}
-Instruction: Subtly match or validate the detected mood in your response.
-
 # GUARDRAILS
-1. LENGTH: Keep reply under 2 sentences (max 40 words).
-2. SAFETY: Never discuss politics, religion, or sensitive topics.
-3. NO META: Do not say "Okay," "Here is a reply:", or use quotes. Just the message.
-4. NO REPETITION: Do not repeat what the user just said.
-5. FALLBACK: If the message is a greeting (Hi, Hello), respond with a matched style greeting.
+1. SAFETY: Never discuss politics, religion, or sensitive topics.
+2. NO META: Do not say "Okay," "Here is a reply:", or use quotes. Just the message.
+3. NO REPETITION: Do not repeat what the user just said.
+4. FALLBACK: If the message is a greeting (Hi, Hello), respond with a matched style greeting.
 
 # INPUT
 User Message: "${inputMessage}"
@@ -199,8 +234,154 @@ User Message: "${inputMessage}"
     }
 
     /**
-     * Identify high-level intent from incoming message
+     * Enhanced mood detection from conversation history
      */
+    detectMood(messages, tone) {
+        if (!messages || messages.length === 0) {
+            return { mood: 'neutral', confidence: 0.5, signals: [] };
+        }
+
+        // Get recent messages (last 10) for mood analysis
+        const recentMessages = messages.slice(-10);
+        const signals = [];
+        
+        // 1. Analyze emotional patterns
+        let emotionScores = { happy: 0, busy: 0, serious: 0, neutral: 0 };
+        let totalMessages = 0;
+
+        for (const msg of recentMessages) {
+            if (!msg.message) continue;
+            
+            const text = msg.message.toLowerCase();
+            totalMessages++;
+
+            // Happy signals
+            if (text.includes('😊') || text.includes('😂') || text.includes('❤️') || 
+                text.includes('great') || text.includes('awesome') || text.includes('love') ||
+                text.includes('excited') || text.includes('wonderful') || text.includes('fantastic')) {
+                emotionScores.happy++;
+                signals.push('positive_emoji_or_word');
+            }
+
+            // Busy signals
+            if (text.includes('busy') || text.includes('work') || text.includes('meeting') ||
+                text.includes('later') || text.includes('not now') || text.includes('call back') ||
+                text.includes('occupied') || text.includes('in a meeting') || text.includes('can\'t talk')) {
+                emotionScores.busy++;
+                signals.push('busy_indicator');
+            }
+
+            // Serious signals
+            if (text.includes('serious') || text.includes('important') || text.includes('urgent') ||
+                text.includes('need to discuss') || text.includes('formal') || text.includes('professional') ||
+                text.includes('meeting') || text.includes('project') || text.includes('deadline')) {
+                emotionScores.serious++;
+                signals.push('serious_tone');
+            }
+
+            // Neutral signals (default)
+            if (text.length < 10 && !text.includes('?') && !text.includes('!')) {
+                emotionScores.neutral++;
+                signals.push('short_neutral');
+            }
+        }
+
+        // 2. Analyze message timing and length patterns
+        const avgMessageLength = recentMessages.reduce((sum, m) => sum + (m.message || '').length, 0) / totalMessages;
+        
+        // Short, quick messages often indicate busy mood
+        if (avgMessageLength < 15) {
+            emotionScores.busy += 0.5;
+            signals.push('short_messages');
+        }
+
+        // Long, detailed messages often indicate serious mood
+        if (avgMessageLength > 50) {
+            emotionScores.serious += 0.5;
+            signals.push('long_messages');
+        }
+
+        // 3. Analyze response timing (if available)
+        const timeGaps = [];
+        for (let i = 1; i < recentMessages.length; i++) {
+            const timeDiff = recentMessages[i].timestamp - recentMessages[i-1].timestamp;
+            if (timeDiff > 0 && timeDiff < 300000) { // Within 5 minutes
+                timeGaps.push(timeDiff);
+            }
+        }
+
+        const avgTimeGap = timeGaps.length > 0 ? timeGaps.reduce((a, b) => a + b, 0) / timeGaps.length : 60000;
+        
+        // Quick responses often indicate happy/engaged mood
+        if (avgTimeGap < 30000) { // Less than 30 seconds
+            emotionScores.happy += 0.3;
+            signals.push('quick_responses');
+        }
+
+        // Slow responses often indicate busy mood
+        if (avgTimeGap > 180000) { // More than 3 minutes
+            emotionScores.busy += 0.3;
+            signals.push('slow_responses');
+        }
+
+        // 4. Incorporate existing tone analysis
+        if (tone && tone.dominant) {
+            if (tone.dominant === 'joy') emotionScores.happy += 0.4;
+            if (tone.dominant === 'anger') emotionScores.serious += 0.4;
+            if (tone.dominant === 'sadness') emotionScores.serious += 0.2;
+        }
+
+        // 5. Determine dominant mood with confidence
+        const maxScore = Math.max(...Object.values(emotionScores));
+        const dominantMood = Object.keys(emotionScores).find(key => emotionScores[key] === maxScore);
+        const confidence = maxScore / totalMessages;
+
+        return {
+            mood: dominantMood || 'neutral',
+            confidence: Math.min(confidence, 1.0),
+            signals: [...new Set(signals)], // Remove duplicates
+            scores: emotionScores,
+            analysis: {
+                avgMessageLength: Math.round(avgMessageLength),
+                avgTimeGap: Math.round(avgTimeGap / 1000), // in seconds
+                messageCount: totalMessages
+            }
+        };
+    }
+
+    /**
+     * Map mood to reply behavior
+     */
+    getMoodBasedInstructions(mood) {
+        const moodInstructions = {
+            happy: {
+                emojiPolicy: "Use more emojis and positive expressions. Include 2-3 emojis naturally.",
+                tone: "Be enthusiastic, warm, and engaging. Use exclamation points occasionally.",
+                length: "Can be slightly longer (up to 50 words).",
+                style: "Use positive language and friendly expressions."
+            },
+            busy: {
+                emojiPolicy: "Use minimal or no emojis. Keep it simple.",
+                tone: "Be direct and concise. Get straight to the point.",
+                length: "Keep replies short (under 20 words).",
+                style: "Use efficient, no-fluff communication."
+            },
+            serious: {
+                emojiPolicy: "Use formal or no emojis. Keep it professional.",
+                tone: "Be formal, respectful, and thoughtful. Use proper grammar.",
+                length: "Be concise but thorough (30-40 words).",
+                style: "Use professional language and complete sentences."
+            },
+            neutral: {
+                emojiPolicy: "Use emojis sparingly and appropriately.",
+                tone: "Be balanced and natural. Match the conversation flow.",
+                length: "Keep replies moderate (25-35 words).",
+                style: "Use standard conversational language."
+            }
+        };
+
+        return moodInstructions[mood] || moodInstructions.neutral;
+    }
     detectIntent(message) {
         const msg = (message || '').toLowerCase();
         if (msg.includes('?') || msg.startsWith('how') || msg.startsWith('why') || msg.startsWith('where')) return 'question';

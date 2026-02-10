@@ -17,7 +17,7 @@ class SuggestionManager {
         }
         if (window.PersonaSyncApprovalService) this.approvalService = window.PersonaSyncApprovalService;
 
-        chrome.storage.sync.get(['approvalMode'], (data) => {
+        chrome.storage.local.get(['approvalMode'], (data) => {
             this.approvalMode = data.approvalMode || 'auto-send';
             console.log(`PersonaSync AI: Suggestion Manager mode set to [${this.approvalMode}]`);
         });
@@ -42,8 +42,22 @@ class SuggestionManager {
 
         chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             if (message.type === 'SHOW_SUGGESTION') {
-                this.showSuggestion(message.data).then(res => sendResponse({ success: true, data: res }));
-                return true;
+                // Handle async response properly
+                this.showSuggestion(message.data).then(res => {
+                    try {
+                        sendResponse({ success: true, data: res });
+                    } catch (error) {
+                        // Channel might be closed, log but don't crash
+                        console.warn('PersonaSync AI: Message channel closed when sending suggestion response:', error.message);
+                    }
+                }).catch(error => {
+                    try {
+                        sendResponse({ success: false, error: error.message });
+                    } catch (e) {
+                        console.warn('PersonaSync AI: Message channel closed when sending error response:', e.message);
+                    }
+                });
+                return true; // Indicates async response
             }
         });
     }
@@ -59,7 +73,7 @@ class SuggestionManager {
             selectedModel: null
         };
 
-        chrome.storage.sync.get(['uiPrefs'], (prefs) => {
+        chrome.storage.local.get(['uiPrefs'], (prefs) => {
             const uiPrefs = prefs.uiPrefs || {};
             payload.selectedModel = uiPrefs.selectedModel || null;
 
@@ -75,7 +89,14 @@ class SuggestionManager {
                 if (response?.success && response.data?.success) {
                     this.showSuggestion(response.data);
                 } else {
-                    console.warn('PersonaSync AI: Generation failed or returned no data', response?.error);
+                    const error = response?.error || 'Unknown error';
+                    if (response?.type === 'skip') {
+                        console.log('PersonaSync AI: Skipping reply for realism (organic skip chance).');
+                    } else if (response?.type?.includes('limit')) {
+                        console.log(`PersonaSync AI: Reply suppressed - ${error}`);
+                    } else {
+                        console.warn('PersonaSync AI: Generation failed or returned no data', error);
+                    }
                 }
             });
         });
@@ -135,7 +156,7 @@ class SuggestionManager {
         const convId = conversationId || data.contact || data.sender;
 
         // Reload mode to ensure we respect user settings
-        const storage = await new Promise(resolve => chrome.storage.sync.get(['approvalMode'], resolve));
+        const storage = await new Promise(resolve => chrome.storage.local.get(['approvalMode'], resolve));
         this.approvalMode = storage.approvalMode || 'auto-send';
 
         if (this.approvalMode === 'auto-send') {

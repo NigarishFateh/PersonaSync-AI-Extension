@@ -86,9 +86,17 @@
         async sendMessage(message) {
             try {
                 // Find the input box - Discord uses a complex Slate editor
-                const input = document.querySelector(DISCORD_CONFIG.selectors.input) ||
-                    document.querySelector('[role="textbox"]') ||
-                    document.querySelector('[contenteditable="true"]');
+                const root = document.body;
+                const inputSelectors = [DISCORD_CONFIG.selectors.input, '[role="textbox"]', '[contenteditable="true"]'];
+                let input = null;
+
+                for (const sel of inputSelectors) {
+                    const found = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
+                    if (found.length > 0) {
+                        input = found[0];
+                        break;
+                    }
+                }
 
                 if (!input) {
                     console.error('PersonaSync AI: Discord input not found');

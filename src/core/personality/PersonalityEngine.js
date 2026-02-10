@@ -5,8 +5,8 @@
 
 class PersonalityEngine {
     constructor() {
-        this.slangList = ['lol', 'lmao', 'brb', 'idk', 'omw', 'nvm', 'tbh', 'imo', 'btw', 'rn', 'afaik', 'fyi', 'haha', 'hmm', 'uh', 'ah'];
-        this.formalMarkers = ['sincerely', 'regards', 'kindly', 'please', 'thank you', 'apologies', 'furthermore', 'nevertheless', 'dear'];
+        this.slangList = ['lol', 'lmao', 'brb', 'idk', 'omw', 'nvm', 'tbh', 'imo', 'btw', 'rn', 'afaik', 'fyi', 'haha', 'hmm', 'uh', 'ah', 'ok', 'okay', 'yep', 'yeah', 'nah', 'pk', 'k', 'sry', 'plz', 'pls'];
+        this.formalMarkers = ['sincere', 'sincerely', 'regard', 'regards', 'kindly', 'please', 'thank', 'thanks', 'apologies', 'furthermore', 'nevertheless', 'dear', 'respected', 'appreciate', 'confirmed'];
     }
 
     /**
@@ -21,8 +21,11 @@ class PersonalityEngine {
         // Filter for outgoing messages for linguistic analysis
         const outgoingMessages = messages.filter(m => m.direction === 'outgoing' || m.isOutgoing);
 
-        // If we only have incoming messages, we can't analyze personality
-        if (outgoingMessages.length === 0) return null;
+        // If we only have incoming messages, we can't analyze personality deep enough, but we should still return SOMETHING based on incoming context if possible
+        if (outgoingMessages.length === 0) {
+            console.log('PersonalityEngine: Zero outgoing messages to analyze.');
+            return null;
+        }
 
         let totalLength = 0;
         let emojiCount = 0;
@@ -51,7 +54,7 @@ class PersonalityEngine {
             const words = text.toLowerCase().split(/\s+/).filter(w => w.length > 0);
             totalWords += words.length;
 
-            // Simple n-gramish phrase extraction (2ndnd word pairs)
+            // Simple n-gramish phrase extraction
             for (let i = 0; i < words.length - 1; i++) {
                 const phrase2 = `${words[i]} ${words[i + 1]}`;
                 phraseFrequencies[phrase2] = (phraseFrequencies[phrase2] || 0) + 1;
@@ -79,10 +82,10 @@ class PersonalityEngine {
         });
 
         const msgCount = outgoingMessages.length;
-        const timingStats = this.analyzeTiming(messages);
+        const timingStats = this.analyzeTiming(messages) || { avgResponseTimeMs: 15000 };
 
         // Learning Feedback Loop: Incorporate user edits if metadata exists
-        const lastFeedback = profile && profile.metadata ? profile.metadata.lastFeedback : null;
+        const lastFeedback = (profile && profile.metadata) ? profile.metadata.lastFeedback : null;
         let feedbackNote = "";
         if (lastFeedback && lastFeedback.accuracy < 1.0) {
             feedbackNote = "Note: User recently corrected AI style. Prioritizing manual edits in baseline.";
@@ -92,7 +95,7 @@ class PersonalityEngine {
         const commonPhrases = Object.entries(phraseFrequencies)
             .filter(([phrase, count]) => count >= 2)
             .sort((a, b) => b[1] - a[1])
-            .slice(0, 10)
+            .slice(0, 15)
             .map(entry => entry[0]);
 
         const profileData = {
@@ -100,8 +103,8 @@ class PersonalityEngine {
                 msgCount,
                 avgLength: totalLength / msgCount,
                 emojiDensity: emojiCount / msgCount,
-                slangRate: slangCount / totalWords || 0,
-                formalRate: formalCount / totalWords || 0,
+                slangRate: slangCount / (totalWords || 1),
+                formalRate: formalCount / (totalWords || 1),
                 lowercaseStartRate: lowercaseStartCount / msgCount
             },
             traits: {
@@ -109,7 +112,7 @@ class PersonalityEngine {
                 emojiUsage: this.getEmojiUsageLevel(emojiCount / msgCount),
                 tone: this.calculateTone(formalCount, slangCount, totalWords),
                 punctuationHabit: this.getPunctuationHabit(exclamationCount / msgCount, dotDotDotCount / msgCount),
-                caseStyle: (lowercaseStartCount / msgCount) > 0.7 ? 'relaxed' : 'standard',
+                caseStyle: (lowercaseStartCount / msgCount) > 0.6 ? 'relaxed' : 'standard',
                 grammarStyle: this.getGrammarStyle(outgoingMessages),
                 preferredEmojis: this.getPreferredEmojis(outgoingMessages),
                 voiceImitation: this.detectVoicePattern(outgoingMessages)
@@ -133,7 +136,9 @@ class PersonalityEngine {
      * @returns {Array<number>}
      */
     generateVector(profile) {
-        const { stats, traits } = profile;
+        const { stats, traits, timing } = profile;
+        const responseMs = (timing && timing.avgResponseTimeMs) ? timing.avgResponseTimeMs : 15000;
+
         return [
             stats.avgLength / 100, // Normalized length
             stats.emojiDensity,    // Emoji frequency
@@ -141,7 +146,7 @@ class PersonalityEngine {
             stats.formalRate * 10, // Formality intensity
             stats.lowercaseStartRate, // Relaxes/Professional casing
             traits.tone === 'formal/professional' ? 1 : 0.5,
-            profile.timing.avgResponseTimeMs / 60000 // Speed factor
+            responseMs / 60000 // Speed factor
         ];
     }
 
@@ -343,6 +348,13 @@ class PersonalityEngine {
     }
 
     /**
+     * Alias for analyzeMessages for backward compatibility
+     */
+    async generateProfile(messages, profile = null) {
+        return this.analyzeMessages(messages, profile);
+    }
+
+    /**
      * Re-analyze context
      */
     async updateProfile(messages) {
@@ -464,13 +476,15 @@ class PersonalityEngine {
         const mergedPhrases = this.mergeArrays(profile1.commonPhrases, profile2.commonPhrases).slice(0, 10);
 
         // Merge timing (weighted average)
+        const t1 = profile1.timing || { avgResponseTimeMs: 15000 };
+        const t2 = profile2.timing || { avgResponseTimeMs: 15000 };
+
         const mergedTiming = {
-            avgResponseTimeMs: (profile1.timing.avgResponseTimeMs * w1) + (profile2.timing.avgResponseTimeMs * w2),
-            fastResponseRate: (profile1.timing.fastResponseRate * w1) + (profile2.timing.fastResponseRate * w2)
+            avgResponseTimeMs: (t1.avgResponseTimeMs * w1) + (t2.avgResponseTimeMs * w2)
         };
 
-        // Merge emotional tone (prefer imported)
-        const mergedEmotionalTone = profile1.emotionalTone;
+        // Merge emotional tone (prefer imported if available)
+        const mergedEmotionalTone = profile1.emotionalTone || profile2.emotionalTone || 'Neutral';
 
         // Merge vectors (weighted)
         const mergedVector = profile1.vector.map((val, idx) =>

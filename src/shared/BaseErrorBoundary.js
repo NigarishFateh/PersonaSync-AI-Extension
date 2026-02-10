@@ -11,7 +11,14 @@ class SafePlatformDetector {
     }
 
     async initialize() {
-        if (window.PersonaSyncDetector) this.detector = window.PersonaSyncDetector;
+        // Retry logic to wait for PlatformDetector.js to load
+        for (let i = 0; i < 5; i++) {
+            if (window.PersonaSyncDetector) {
+                this.detector = window.PersonaSyncDetector;
+                break;
+            }
+            await new Promise(r => setTimeout(r, 100 * (i + 1)));
+        }
     }
 
     async detectPlatform() {

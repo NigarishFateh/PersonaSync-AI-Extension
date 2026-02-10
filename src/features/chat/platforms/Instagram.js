@@ -43,9 +43,17 @@
     const InstagramSender = {
         async sendMessage(message) {
             try {
-                // Find the input box
-                const input = document.querySelector(INSTAGRAM_CONFIG.selectors.input) ||
-                    document.querySelector('[role="textbox"][contenteditable="true"]');
+                const root = document.body;
+                const inputSelectors = [INSTAGRAM_CONFIG.selectors.input, '[role="textbox"][contenteditable="true"]', '[contenteditable="true"]'];
+                let input = null;
+
+                for (const sel of inputSelectors) {
+                    const found = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
+                    if (found.length > 0) {
+                        input = found[0];
+                        break;
+                    }
+                }
 
                 if (!input) {
                     console.error('PersonaSync AI: Instagram input not found');
@@ -54,10 +62,10 @@
 
                 // Focus and type the message using simulator
                 if (window.PersonaSyncDOMSimulator) {
-                    await window.PersonaSyncDOMSimulator.typeHumanLike(input, message);
+                    await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
 
                     // Small delay to let Instagram update its send button state
-                    await new Promise(r => setTimeout(r, 500));
+                    await new Promise(r => setTimeout(r, 800));
 
                     // Click send button
                     const sendBtn = Array.from(document.querySelectorAll('div[role="button"]'))

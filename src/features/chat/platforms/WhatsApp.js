@@ -64,8 +64,16 @@
         pollInterval: POLL_INTERVAL,
         selectors: {
             messageItem: WHATSAPP_SELECTORS.join(', '),
-            input: '[data-testid="conversation-compose-box-input"], div[contenteditable="true"][role="textbox"], div[contenteditable="true"], p[class*="selectable-text"][contenteditable], div[contenteditable="true"][data-tab="10"]',
-            sendBtn: '[data-testid="compose-btn-send"], button[aria-label*="Send"], span[data-icon="send"]'
+            input: [
+                '[data-testid="conversation-compose-box-input"]',
+                'div[contenteditable="true"][role="textbox"]',
+                'div[data-lexical-editor="true"]',
+                'footer div[contenteditable="true"]',
+                'p[class*="selectable-text"][contenteditable]',
+                'div[contenteditable="true"][data-tab="10"]',
+                'div[contenteditable="true"]'
+            ].join(', '),
+            sendBtn: '[data-testid="compose-btn-send"], button[aria-label*="Send"], span[data-icon="send"], button span[data-icon="send"]'
         },
         parser: (node) => {
             if (!node || !node.isConnected || !node.querySelector) return null;
@@ -83,8 +91,43 @@
             const text = (textNode?.textContent || node.textContent || '').trim();
             if (!text) return null;
 
-            // Skip common non-message strings (status indicators, time, etc.)
-            if (text.length < 1 || /^\d{1,2}:\d{2}\s?(AM|PM)?$/i.test(text)) return null;
+            // Skip common non-message strings (status indicators, time, media placeholders, etc.)
+            const systemPatterns = [
+                /^\d{1,2}:\d{2}\s?(AM|PM)?$/i,  // Time stamps
+                /^<Media omitted>[\s\S]*$/i,           // Media placeholders with any content
+                /^<image omitted>[\s\S]*$/i,           // Image placeholders with any content
+                /^<video omitted>[\s\S]*$/i,           // Video placeholders with any content
+                /^<audio omitted>[\s\S]*$/i,           // Audio placeholders with any content
+                /^<document omitted>[\s\S]*$/i,         // Document placeholders with any content
+                /^<sticker omitted>[\s\S]*$/i,          // Sticker placeholders with any content
+                /^<GIF omitted>[\s\S]*$/i,             // GIF placeholders with any content
+                /^<Contact card omitted>[\s\S]*$/i,        // Contact card placeholders with any content
+                /^Location:[\s\S]*$/i,                // Location shares with any content
+                /^Live location shared[\s\S]*$/i,         // Live location with any content
+                /^Poll:[\s\S]*$/i,                            // Poll messages with any content
+                /^This message was deleted[\s\S]*$/i,           // Deleted messages with any content
+                /^Messages and calls are end-to-end encrypted[\s\S]*$/i,  // Encryption notices with any content
+                /^You created group[\s\S]*$/i,                // Group creation with any content
+                /^changed this group[\s\S]*$/i,                // Group changes with any content
+                /^left[\s\S]*$/i,                             // User left with any content
+                /^was added[\s\S]*$/i,                         // User added with any content
+                /^removed[\s\S]*$/i,                           // User removed with any content
+                /^Missed[\s\S]*$/i,                           // Missed calls with any content
+                /^security code changed[\s\S]*$/i,              // Security changes with any content
+                /^You're now an admin[\s\S]*$/i,               // Admin changes
+                /^changed group[\s\S]*$/i,                       // Group settings
+                // Additional patterns for edge cases
+                /^<.*>[\s\S]*<.*>$/i,             // Any HTML tags with content
+                /^<.*>[\s\S]*<\/.*>$/i,            // Any HTML closing tags
+                /^<.*>[\s\S]*<.*>[\s\S]*<\/.*>[\s\S]*<\/.*>$/i,      // Nested HTML tags
+                // Catch any message that's primarily HTML tags or system content
+                // Also check for messages that are just system notifications
+                /^(This message was deleted|Messages and calls are end-to-end encrypted|You created group|changed this group|left|was added|removed|Missed|security code changed|You're now an admin|changed group)$/
+            ];
+            
+            // Check if this looks like a system message
+            const isSystemMessage = systemPatterns.some(pattern => pattern.test(text));
+            if (isSystemMessage) return null;
 
             // Determine direction - WhatsApp usually uses specific classes or data attributes
             const isOutgoing = node.classList?.contains?.('message-out') ||
@@ -155,11 +198,11 @@
 
     const WhatsAppSender = {
         async sendMessage(message) {
-            console.log('PersonaSync AI: [WhatsApp] Sending automated message...');
+            console.log('PersonaSync AI: [WhatsApp] Automated delivery sequence started...');
             try {
                 const root = document.body || document.documentElement;
 
-                // Find input
+                // 1. Find the compose box with multiple fallbacks
                 const inputSelectors = WHATSAPP_CONFIG.selectors.input.split(',').map(s => s.trim());
                 let input = null;
                 for (const sel of inputSelectors) {
@@ -167,7 +210,12 @@
                     const filtered = els.filter(el =>
                         el.isContentEditable &&
                         !el.closest?.('header') &&
-                        !(el.getAttribute?.('placeholder') || '').toLowerCase().includes('search')
+                        !el.closest?.('[data-testid="chat-list-search"]') &&
+                        !el.closest?.('[data-testid="chat-list"]') &&
+                        !(el.getAttribute?.('placeholder') || '').toLowerCase().includes('search') &&
+                        !(el.getAttribute?.('data-testid') || '').toLowerCase().includes('search') &&
+                        !(el.getAttribute?.('aria-label') || '').toLowerCase().includes('search') &&
+                        !el.closest?.('[role="search"]')
                     );
                     if (filtered.length > 0) {
                         input = filtered[0];
@@ -176,62 +224,107 @@
                 }
 
                 if (!input) {
-                    console.error('PersonaSync AI: [WhatsApp] Compose box not found or unreachable');
+                    console.log('PersonaSync AI: [WhatsApp] Standard input search failed. Attempting deep discovery...');
+                    const allEditables = window.PersonaSyncObserver?.querySelectorAllDeep?.('[contenteditable="true"]', root) || [];
+                    input = allEditables.find(el => {
+                        const isSearch = (el.getAttribute('placeholder') || '').toLowerCase().includes('search') ||
+                                      (el.getAttribute('data-testid') || '').toLowerCase().includes('search') ||
+                                      (el.getAttribute('aria-label') || '').toLowerCase().includes('search');
+                        const isHeader = el.closest('header');
+                        const inFooter = el.closest('footer') || el.closest('[data-testid="footer"]');
+                        const inSearchContainer = el.closest('[data-testid="chat-list-search"]') || 
+                                             el.closest('[data-testid="chat-list"]') ||
+                                             el.closest('[role="search"]');
+                        return !isSearch && !isHeader && !inSearchContainer && (inFooter || el.getAttribute('role') === 'textbox');
+                    });
+                }
+
+                if (!input) {
+                    console.error('PersonaSync AI: [WhatsApp] CRITICAL - Could not find the active compose box.');
                     return false;
                 }
 
+                console.log('PersonaSync AI: [WhatsApp] Found input. Requesting focus and selection reset...');
                 input.focus();
 
-                // Input methods
-                let inputSuccess = false;
-                const dt = new DataTransfer();
-                dt.setData('text/plain', message);
-                const pasteEvt = new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true });
-                input.dispatchEvent(pasteEvt);
+                // 2. Clear existing text and reset selection for clean injection
+                const selection = window.getSelection();
+                const range = document.createRange();
+                range.selectNodeContents(input);
+                selection.removeAllRanges();
+                selection.addRange(range);
 
-                if ((input.textContent || '').trim().length > 0) {
-                    inputSuccess = true;
+                // 3. Inject text using the most compatible method for Lexical/React editors
+                console.log('PersonaSync AI: [WhatsApp] Attempting Lexical-compatible injection...');
+                let injectSuccess = false;
+
+                if (window.PersonaSyncDOMSimulator) {
+                    // Use DOM Simulator which handles execCommand + InputEvent sequence
+                    await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
+                    injectSuccess = true;
                 } else {
-                    if (window.PersonaSyncDOMSimulator) {
-                        await window.PersonaSyncDOMSimulator.typeHumanLike(input, message);
-                        inputSuccess = true;
-                    } else {
+                    // Fallback manual sequence
+                    document.execCommand('selectAll', false, null);
+                    document.execCommand('delete', false, null);
+                    injectSuccess = document.execCommand('insertText', false, message);
+
+                    if (!injectSuccess || (input.textContent || '').trim().length === 0) {
                         input.textContent = message;
-                        input.dispatchEvent(new InputEvent('input', { data: message, bubbles: true }));
-                        inputSuccess = true;
+                        input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: message, bubbles: true }));
                     }
                 }
 
-                if (!inputSuccess) return false;
+                // Verify content "latched"
+                const contentText = (input.textContent || input.innerText || '').trim();
+                console.log(`PersonaSync AI: [WhatsApp] Content verification: "${contentText.substring(0, 20)}..." (Length: ${contentText.length})`);
 
-                await new Promise(r => setTimeout(r, 1000));
+                if (contentText.length === 0) {
+                    console.warn('PersonaSync AI: [WhatsApp] Content failed to latch. Trying final forced-input...');
+                    input.innerText = message;
+                    input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: message, bubbles: true }));
+                    await new Promise(r => setTimeout(r, 500));
+                }
 
-                // Send
+                // 4. Stabilize and find send control
+                await new Promise(r => setTimeout(r, 800));
+
                 const btnSelectors = WHATSAPP_CONFIG.selectors.sendBtn.split(',').map(s => s.trim());
                 let sendBtn = null;
                 for (const sel of btnSelectors) {
                     const found = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
                     if (found.length > 0) {
-                        sendBtn = found[0];
+                        // Find most likely candidate (v2: added icon-based check)
+                        sendBtn = found.find(b =>
+                            b.getAttribute('data-testid') === 'compose-btn-send' ||
+                            b.querySelector('[data-icon="send"]') ||
+                            (b.getAttribute('aria-label') || '').toLowerCase().includes('send')
+                        ) || found[0];
                         break;
                     }
                 }
 
                 if (sendBtn) {
+                    console.log('PersonaSync AI: [WhatsApp] Send control detected. Triggering multi-event click...');
+                    const eventOpts = { bubbles: true, cancelable: true, view: window };
+                    sendBtn.dispatchEvent(new MouseEvent('mousedown', eventOpts));
                     sendBtn.click();
+                    sendBtn.dispatchEvent(new MouseEvent('mouseup', eventOpts));
                     return true;
                 }
 
-                // Fallback Enter
+                // 5. Final fallback: Simulation of Enter key with hardware event flags
+                console.log('PersonaSync AI: [WhatsApp] Send button unreachable. Simulating hardware Enter...');
                 if (window.PersonaSyncDOMSimulator) {
                     window.PersonaSyncDOMSimulator.simulateEnter(input);
                 } else {
-                    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true }));
+                    const enterOpts = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true };
+                    input.dispatchEvent(new KeyboardEvent('keydown', enterOpts));
+                    input.dispatchEvent(new KeyboardEvent('keyup', enterOpts));
                 }
 
                 return true;
             } catch (error) {
-                console.error('PersonaSync AI: [WhatsApp] Message delivery failed:', error);
+                console.error('PersonaSync AI: [WhatsApp] Automated delivery CRITICAL FAILURE:', error);
                 return false;
             }
         }

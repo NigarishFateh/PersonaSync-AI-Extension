@@ -24,12 +24,12 @@
             if (profile && profile.timing) {
                 opts.wpm = profile.timing.estimatedWPM || 60;
                 if (profile.timing.avgResponseTimeMs) {
-                    const baseDelay = profile.timing.avgResponseTimeMs * 0.5;
-                    opts.initialDelay = Math.min(10000, baseDelay * (2 - speedFactor * 1.5));
+                    const baseDelay = profile.timing.avgResponseTimeMs * 0.4;
+                    opts.initialDelay = Math.min(5000, baseDelay * (1.5 - speedFactor));
                 }
             }
 
-            if (!opts.initialDelay) opts.initialDelay = 5000 * (2 - speedFactor * 1.5);
+            if (!opts.initialDelay) opts.initialDelay = 2000 * (1.5 - speedFactor);
             if (profile && profile.linguisticFeatures && profile.linguisticFeatures.formalityScore) {
                 opts.mistakeRate = profile.linguisticFeatures.formalityScore > 0.8 ? 0.01 : 0.05;
             }
@@ -38,13 +38,23 @@
 
         async type(element, text, options = {}) {
             const config = { ...this.defaults, ...options };
+            if (config.instant) {
+                if (window.PersonaSyncDOMSimulator) {
+                    window.PersonaSyncDOMSimulator.insertText(element, text);
+                } else {
+                    if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') element.value = text;
+                    else element.textContent = text;
+                    element.dispatchEvent(new Event('input', { bubbles: true }));
+                }
+                return;
+            }
             const sessionWpm = config.wpm * (0.9 + Math.random() * 0.2);
             const msPerChar = 60000 / (sessionWpm * 5);
             const isInput = element.tagName === 'INPUT' || element.tagName === 'TEXTAREA';
 
             if (!isInput && !element.isContentEditable) return;
 
-            if (config.initialDelay > 0) {
+            if (config.initialDelay > 0 && !options.instant) {
                 const variance = config.initialDelay * 0.3;
                 await this.wait(Math.max(200, config.initialDelay + (Math.random() * variance * 2 - variance)));
             }

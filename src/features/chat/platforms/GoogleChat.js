@@ -42,8 +42,17 @@
     const GoogleChatSender = {
         async sendMessage(message) {
             try {
-                // Find the input box
-                const input = document.querySelector(GCHAT_CONFIG.selectors.input);
+                const root = document.body;
+                const inputSelectors = [GCHAT_CONFIG.selectors.input, '[role="textbox"]', '[contenteditable="true"]'];
+                let input = null;
+
+                for (const sel of inputSelectors) {
+                    const found = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
+                    if (found.length > 0) {
+                        input = found[0];
+                        break;
+                    }
+                }
 
                 if (!input) {
                     console.error('PersonaSync AI: Google Chat input not found');
@@ -52,10 +61,10 @@
 
                 // Focus and type the message using simulator
                 if (window.PersonaSyncDOMSimulator) {
-                    await window.PersonaSyncDOMSimulator.typeHumanLike(input, message);
+                    await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
 
                     // Small delay
-                    await new Promise(r => setTimeout(r, 500));
+                    await new Promise(r => setTimeout(r, 800));
 
                     // Press Enter to send
                     window.PersonaSyncDOMSimulator.simulateEnter(input);

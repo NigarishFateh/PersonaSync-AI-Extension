@@ -34,7 +34,7 @@ chrome.runtime.onInstalled.addListener((details) => {
     .catch(err => console.error('PersonaSync AI: Database initialization failed', err));
 
   // Initialize default storage
-  chrome.storage.sync.set({
+  chrome.storage.local.set({
     isEnabled: true,
     activeTabs: {},
     platforms: {
@@ -49,7 +49,7 @@ chrome.runtime.onInstalled.addListener((details) => {
       approvalMode: 'auto-send'
     }
   }, () => {
-    console.log('PersonaSync AI: Default settings initialized in sync storage');
+    console.log('PersonaSync AI: Default settings initialized in local storage');
   });
 });
 
@@ -65,15 +65,20 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case 'CONTACT_DETECTED':
       (async () => {
-        const { platform, contactName } = message.data;
-        const tabId = sender.tab?.id;
-        if (tabId) {
-          // Store active contact for this tab for later use by popup
-          const key = `activeContact_${tabId}`;
-          await chrome.storage.local.set({ [key]: { platform, contactName, timestamp: Date.now() } });
-          console.log(`PersonaSync AI: [ServiceWorker] Tracked active contact [${contactName}] for tab ${tabId}`);
+        try {
+          const { platform, contactName } = message.data;
+          const tabId = sender.tab?.id;
+          if (tabId) {
+            // Store active contact for this tab for later use by popup
+            const key = `activeContact_${tabId}`;
+            await chrome.storage.local.set({ [key]: { platform, contactName, timestamp: Date.now() } });
+            console.log(`PersonaSync AI: [ServiceWorker] Tracked active contact [${contactName}] for tab ${tabId}`);
+          }
+          sendResponse({ success: true });
+        } catch (e) {
+          console.error('PersonaSync AI: Error in CONTACT_DETECTED', e);
+          sendResponse({ success: false, error: e.message });
         }
-        sendResponse({ success: true });
       })();
       return true;
 
@@ -148,7 +153,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }
 
           // Generate new global profile
-          const globalProfile = await personaSyncEngine.generateProfile(allMessages);
+          const globalProfile = await personaSyncEngine.analyzeMessages(allMessages);
 
           // Save as baseline
           await chrome.storage.local.set({ 'PersonaSyncGlobalBaseline': globalProfile });
@@ -313,7 +318,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case 'SET_APPROVAL_MODE':
       replyGenerator.setApprovalMode(message.data.mode);
-      chrome.storage.sync.set({ approvalMode: message.data.mode }, () => {
+      chrome.storage.local.set({ approvalMode: message.data.mode }, () => {
         sendResponse({ success: true });
       });
       return true;
@@ -354,8 +359,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       return true;
 
     case 'GET_PRIVACY_REPORT':
-      sendResponse({ success: true, data: privacyManager.getPrivacyReport() });
-      return true;
+      try {
+        sendResponse({ success: true, data: privacyManager.getPrivacyReport() });
+      } catch (e) {
+        sendResponse({ success: false, error: e.message });
+      }
+      return false; // Synchronous response
 
     case 'CLEAR_ALL_DATA':
       (async () => {
@@ -474,18 +483,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         try {
           const { platform, conversationId, disabled } = message.data;
           const key = `${platform}:${conversationId}`;
-          chrome.storage.local.get(['disabledChats'], (res) => {
-            let list = res.disabledChats || [];
-            if (disabled) {
-              if (!list.includes(key)) list.push(key);
-            } else {
-              list = list.filter(k => k !== key);
-            }
-            chrome.storage.local.set({ disabledChats: list }, () => {
-              sendResponse({ success: true, list });
-            });
-          });
+
+          const res = await new Promise(resolve => chrome.storage.local.get(['disabledChats'], resolve));
+          let list = res.disabledChats || [];
+          if (disabled) {
+            if (!list.includes(key)) list.push(key);
+          } else {
+            list = list.filter(k => k !== key);
+          }
+
+          await new Promise(resolve => chrome.storage.local.set({ disabledChats: list }, resolve));
+          sendResponse({ success: true, list });
         } catch (error) {
+          console.error('PersonaSync AI: Error in BLACKLIST_CHAT', error);
           sendResponse({ success: false, error: error.message });
         }
       })();
@@ -493,23 +503,28 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case 'RECORD_FEEDBACK':
       (async () => {
-        const { platform, conversationId, original, sent } = message.data;
-        const accuracy = (original === sent) ? 1.0 : 0.5;
+        try {
+          const { platform, conversationId, original, sent } = message.data;
+          const accuracy = (original === sent) ? 1.0 : 0.5;
 
-        const storageKey = `profile_${platform}_${conversationId}`;
-        const currentProfile = await personaSyncDB.getProfile(storageKey);
+          const storageKey = `profile_${platform}_${conversationId}`;
+          const currentProfile = await personaSyncDB.getProfile(storageKey);
 
-        if (currentProfile) {
-          if (!currentProfile.metadata) currentProfile.metadata = {};
-          currentProfile.metadata.lastFeedback = { accuracy, timestamp: Date.now() };
-          await personaSyncDB.saveProfile(storageKey, currentProfile);
+          if (currentProfile) {
+            if (!currentProfile.metadata) currentProfile.metadata = {};
+            currentProfile.metadata.lastFeedback = { accuracy, timestamp: Date.now() };
+            await personaSyncDB.saveProfile(storageKey, currentProfile);
 
-          // Trigger immediate re-calibration if accuracy is low
-          if (accuracy < 1.0) {
-            await handlePersonalityExtraction(platform, conversationId);
+            // Trigger immediate re-calibration if accuracy is low
+            if (accuracy < 1.0) {
+              await handlePersonalityExtraction(platform, conversationId);
+            }
           }
+          sendResponse({ success: true });
+        } catch (error) {
+          console.error('PersonaSync AI: Error recording feedback:', error);
+          sendResponse({ success: false, error: error.message });
         }
-        sendResponse({ success: true });
       })();
       return true;
 

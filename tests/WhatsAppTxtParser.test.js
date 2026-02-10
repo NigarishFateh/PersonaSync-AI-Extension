@@ -108,40 +108,45 @@ class WhatsAppParserTests {
     // Test 1: Parse Format 1 (Brackets with seconds)
     testFormat1() {
         const messages = this.parser.parse(testCases.format1, 'Ali');
-        this.assertEqual(messages.length, 2, 'Format 1: Parse 2 messages from Ali');
-        this.assert(messages[0].message === 'kya haal hai?', 'Format 1: First message content');
-        this.assert(messages[0].platform === 'whatsapp', 'Format 1: Platform is whatsapp');
-        this.assert(messages[0].direction === 'outgoing', 'Format 1: Direction is outgoing');
-        this.assert(messages[0].source === 'imported', 'Format 1: Source is imported');
+        const aliMessages = messages.filter(m => m.isOutgoing);
+        this.assertEqual(aliMessages.length, 2, 'Format 1: Parse 2 messages from Ali');
+        this.assert(aliMessages[0].message === 'kya haal hai?', 'Format 1: First message content');
+        this.assert(aliMessages[0].platform === 'whatsapp', 'Format 1: Platform is whatsapp');
+        this.assert(aliMessages[0].direction === 'outgoing', 'Format 1: Direction is outgoing');
+        this.assert(aliMessages[0].source === 'imported', 'Format 1: Source is imported');
     }
 
     // Test 2: Parse Format 2 (No brackets)
     testFormat2() {
         const messages = this.parser.parse(testCases.format2, 'Ali');
-        this.assertEqual(messages.length, 2, 'Format 2: Parse 2 messages from Ali');
-        this.assert(messages[0].message === 'How are you?', 'Format 2: First message content');
+        const aliMessages = messages.filter(m => m.isOutgoing);
+        this.assertEqual(aliMessages.length, 2, 'Format 2: Parse 2 messages from Ali');
+        this.assert(aliMessages[0].message === 'How are you?', 'Format 2: First message content');
     }
 
     // Test 3: Parse Format 3 (12-hour with AM/PM)
     testFormat3() {
         const messages = this.parser.parse(testCases.format3, 'Ali');
-        this.assertEqual(messages.length, 2, 'Format 3: Parse 2 messages from Ali');
-        this.assert(messages[0].message === 'Good night', 'Format 3: First message content');
+        const aliMessages = messages.filter(m => m.isOutgoing);
+        this.assertEqual(aliMessages.length, 2, 'Format 3: Parse 2 messages from Ali');
+        this.assert(aliMessages[0].message === 'Good night', 'Format 3: First message content');
     }
 
     // Test 4: Parse Format 4 (Brackets with AM/PM)
     testFormat4() {
         const messages = this.parser.parse(testCases.format4, 'Ali');
-        this.assertEqual(messages.length, 1, 'Format 4: Parse 1 message from Ali');
-        this.assert(messages[0].message === 'Testing', 'Format 4: Message content');
+        const aliMessages = messages.filter(m => m.isOutgoing);
+        this.assertEqual(aliMessages.length, 1, 'Format 4: Parse 1 message from Ali');
+        this.assert(aliMessages[0].message === 'Testing', 'Format 4: Message content');
     }
 
     // Test 5: Multi-line messages
     testMultiLine() {
         const messages = this.parser.parse(testCases.multiLine, 'Ali');
-        this.assertEqual(messages.length, 1, 'Multi-line: Parse 1 message from Ali');
+        const aliMessages = messages.filter(m => m.isOutgoing);
+        this.assertEqual(aliMessages.length, 1, 'Multi-line: Parse 1 message from Ali');
         this.assert(
-            messages[0].message === 'This is line 1\nThis is line 2\nThis is line 3',
+            aliMessages[0].message === 'This is line 1\nThis is line 2\nThis is line 3',
             'Multi-line: Message contains all lines'
         );
     }
@@ -149,18 +154,21 @@ class WhatsAppParserTests {
     // Test 6: System message filtering
     testSystemMessages() {
         const messages = this.parser.parse(testCases.systemMessages, 'Ali');
-        this.assertEqual(messages.length, 2, 'System: Filter out system messages');
-        this.assert(messages[0].message === 'Real message', 'System: First real message');
-        this.assert(messages[1].message === 'Another real message', 'System: Second real message');
+        const aliMessages = messages.filter(m => m.isOutgoing);
+        this.assertEqual(aliMessages.length, 2, 'System: Filter out system messages');
+        this.assert(aliMessages[0].message === 'Real message', 'System: First real message');
+        this.assert(aliMessages[1].message === 'Another real message', 'System: Second real message');
     }
 
     // Test 7: Media placeholder filtering
     testMediaFiltering() {
         const messagesWithMedia = this.parser.parse(testCases.mediaMessages, 'Ali', { filterMedia: false });
         const messagesWithoutMedia = this.parser.parse(testCases.mediaMessages, 'Ali', { filterMedia: true });
+        const aliWithMedia = messagesWithMedia.filter(m => m.isOutgoing);
+        const aliWithoutMedia = messagesWithoutMedia.filter(m => m.isOutgoing);
 
-        this.assert(messagesWithMedia.length > messagesWithoutMedia.length, 'Media: Filter reduces message count');
-        this.assert(messagesWithoutMedia.length === 2, 'Media: Only non-media messages remain');
+        this.assert(aliWithMedia.length > aliWithoutMedia.length, 'Media: Filter reduces message count');
+        this.assert(aliWithoutMedia.length === 2, 'Media: Only non-media messages remain');
     }
 
     // Test 8: Group chat detection
@@ -176,11 +184,13 @@ class WhatsAppParserTests {
     // Test 9: Phone number matching
     testPhoneNumbers() {
         const messages = this.parser.parse(testCases.phoneNumbers, '+92 300 1234567');
-        this.assertEqual(messages.length, 2, 'Phone: Parse 2 messages from phone number');
+        const phoneMessages = messages.filter(m => m.isOutgoing);
+        this.assertEqual(phoneMessages.length, 2, 'Phone: Parse 2 messages from phone number');
 
         // Test flexible matching (with spaces removed)
         const messages2 = this.parser.parse(testCases.phoneNumbers, '+923001234567');
-        this.assertEqual(messages2.length, 2, 'Phone: Match without spaces');
+        const phoneMessages2 = messages2.filter(m => m.isOutgoing);
+        this.assertEqual(phoneMessages2.length, 2, 'Phone: Match without spaces');
     }
 
     // Test 10: Sender matching variations
@@ -190,15 +200,17 @@ class WhatsAppParserTests {
 [12/01/2024, 10:02:00] ALI: Message 3`;
 
         const messages = this.parser.parse(testChat, 'Ali');
-        this.assertEqual(messages.length, 3, 'Sender: Case-insensitive matching');
+        const aliMessages = messages.filter(m => m.isOutgoing);
+        this.assertEqual(aliMessages.length, 3, 'Sender: Case-insensitive matching');
     }
 
     // Test 11: Timestamp parsing
     testTimestampParsing() {
         const messages = this.parser.parse(testCases.format1, 'Ali');
-        this.assert(messages[0].timestamp > 0, 'Timestamp: Valid timestamp generated');
-        this.assert(typeof messages[0].timestamp === 'number', 'Timestamp: Is a number');
-        this.assert(messages[0].rawTimestamp, 'Timestamp: Raw timestamp preserved');
+        const aliMessages = messages.filter(m => m.isOutgoing);
+        this.assert(aliMessages[0].timestamp > 0, 'Timestamp: Valid timestamp generated');
+        this.assert(typeof aliMessages[0].timestamp === 'number', 'Timestamp: Is a number');
+        this.assert(aliMessages[0].rawTimestamp, 'Timestamp: Raw timestamp preserved');
     }
 
     // Test 12: Validation
@@ -221,7 +233,8 @@ class WhatsAppParserTests {
     // Test 14: Statistics
     testStatistics() {
         const messages = this.parser.parse(testCases.multiLine, 'Ali');
-        const stats = this.parser.getStatistics(messages);
+        const aliMessages = messages.filter(m => m.isOutgoing);
+        const stats = this.parser.getStatistics(aliMessages);
 
         this.assert(stats.totalMessages === 1, 'Stats: Total messages correct');
         this.assert(stats.multiLineCount === 1, 'Stats: Multi-line count correct');
@@ -241,10 +254,11 @@ class WhatsAppParserTests {
 
         const startTime = performance.now();
         const messages = this.parser.parse(largeChat, 'Ali');
+        const aliMessages = messages.filter(m => m.isOutgoing);
         const endTime = performance.now();
         const duration = endTime - startTime;
 
-        this.assert(messages.length === 5000, 'Performance: Parsed 5000 messages from Ali');
+        this.assertEqual(aliMessages.length, 5000, 'Performance: Parsed 5000 messages from Ali');
         this.assert(duration < 2000, `Performance: Parsed 10k messages in ${duration.toFixed(2)}ms (< 2000ms)`);
 
         console.log(`📊 Performance: ${(10000 / (duration / 1000)).toFixed(0)} messages/second`);
@@ -277,13 +291,15 @@ class WhatsAppParserTests {
     // Test 17: Edge cases
     testEdgeCases() {
         const messages = this.parser.parse(testCases.edgeCases, 'Ali');
-        this.assert(messages.length === 2, 'Edge: Handles empty lines and invalid formats');
+        const aliMessages = messages.filter(m => m.isOutgoing);
+        this.assertEqual(aliMessages.length, 2, 'Edge: Handles empty lines and invalid formats');
     }
 
     // Test 18: Output format
     testOutputFormat() {
         const messages = this.parser.parse(testCases.format1, 'Ali');
-        const msg = messages[0];
+        const aliMessages = messages.filter(m => m.isOutgoing);
+        const msg = aliMessages[0];
 
         this.assert(msg.hasOwnProperty('sender'), 'Output: Has sender field');
         this.assert(msg.hasOwnProperty('message'), 'Output: Has message field');

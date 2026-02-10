@@ -7,8 +7,8 @@ class RiskMitigation {
     constructor() {
         this.config = {
             maxRepliesPerHour: 100,
-            randomDelayMin: 1000,
-            randomDelayMax: 4000,
+            randomDelayMin: 500,
+            randomDelayMax: 2000,
             nonReplyChance: 0.02,
             metricsRetentionHours: 24,
             perConversationLimit: 50,
@@ -162,6 +162,38 @@ class RiskMitigation {
 
     async resetMetrics() {
         await this.saveMetrics([]);
+    }
+
+    async getStatistics() {
+        await this.initPromise;
+        const metrics = await this.getMetrics();
+        const now = Date.now();
+        const oneHourAgo = now - (60 * 60 * 1000);
+        const dayAgo = now - (24 * 60 * 60 * 1000);
+
+        const lastHour = metrics.filter(m => m.timestamp > oneHourAgo);
+        const lastDay = metrics.filter(m => m.timestamp > dayAgo);
+
+        return {
+            lastHour: {
+                totalReplies: lastHour.filter(m => m.type === 'reply').length,
+                skips: lastHour.filter(m => m.type === 'skip').length
+            },
+            lastDay: {
+                totalReplies: lastDay.filter(m => m.type === 'reply').length,
+                skips: lastDay.filter(m => m.type === 'skip').length
+            },
+            totalAllTime: metrics.filter(m => m.type === 'reply').length,
+            config: this.config
+        };
+    }
+
+    async updateConfig(key, value) {
+        if (this.config.hasOwnProperty(key)) {
+            this.config[key] = value;
+            await this.saveConfig();
+            console.log(`PersonaSync AI: Risk configuration updated - ${key}: ${value}`);
+        }
     }
 }
 

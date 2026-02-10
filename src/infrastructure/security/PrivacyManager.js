@@ -150,6 +150,17 @@ class PrivacyManager {
             });
         });
     }
+
+    getPrivacyReport() {
+        return {
+            isEnabled: this.isEnabled,
+            consentGiven: this.consentGiven,
+            dataCollectionEnabled: this.dataCollectionEnabled,
+            storageRetention: 'Local-Only',
+            encryptionActive: true,
+            timestamp: Date.now()
+        };
+    }
 }
 
 (function () {

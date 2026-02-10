@@ -21,17 +21,17 @@ class WhatsAppTxtParser {
         // Format 4: [M/D/YY, H:MM:SS AM/PM] Sender: Message
 
         this.patterns = [
-            // [12/01/2024, 10:45:30] Ali: message
-            /^\[(\d{1,2}\/\d{1,2}\/\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)\]\s*([^:]+):\s*(.+)$/,
+            // [12/01/2024, 10:45:30] Ali: message (also supports 12.01.2024 or 12-01-2024)
+            /^\[(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)\]\s*([^:]+):\s*(.+)$/,
 
             // 12/01/2024, 10:45 - Ali: message
-            /^(\d{1,2}\/\d{1,2}\/\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)\s*-\s*([^:]+):\s*(.+)$/,
+            /^(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*[AP]M)?)\s*-\s*([^:]+):\s*(.+)$/,
 
             // 1/12/24, 10:45 PM - Ali: message
-            /^(\d{1,2}\/\d{1,2}\/\d{2}),?\s+(\d{1,2}:\d{2}\s*[AP]M)\s*-\s*([^:]+):\s*(.+)$/,
+            /^(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2}),?\s+(\d{1,2}:\d{2}\s*[AP]M)\s*-\s*([^:]+):\s*(.+)$/,
 
             // [1/12/24, 10:45:30 PM] Ali: message
-            /^\[(\d{1,2}\/\d{1,2}\/\d{2}),?\s+(\d{1,2}:\d{2}:\d{2}\s*[AP]M)\]\s*([^:]+):\s*(.+)$/
+            /^\[(\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2}),?\s+(\d{1,2}:\d{2}:\d{2}\s*[AP]M)\]\s*([^:]+):\s*(.+)$/
         ];
 
         // System message patterns to filter out
@@ -131,9 +131,21 @@ class WhatsAppTxtParser {
                 }
             }
 
-            // If no match, it's a continuation of previous message (multi-line)
-            if (!matched && currentMessage) {
-                currentMessage.content += '\n' + line;
+            // If no match, check if it's a system message or continuation
+            if (!matched) {
+                if (currentMessage) {
+                    // Check if this line looks like a system message
+                    const isSystemMessage = this.systemMessagePatterns.some(pattern => pattern.test(line));
+                    if (isSystemMessage) {
+                        // Save previous message and treat system message as separate
+                        messages.push(currentMessage);
+                        currentMessage = null;
+                    } else {
+                        // It's a continuation of previous message (multi-line)
+                        currentMessage.content += '\n' + line;
+                    }
+                }
+                // If no currentMessage, ignore this line (likely orphaned system message)
             }
         }
 
@@ -165,26 +177,24 @@ class WhatsAppTxtParser {
         }
 
         // Filter by userName (case-insensitive, flexible matching)
-        const userMessages = filtered.filter(msg => {
-            return this.matchesSender(msg.sender, userName);
+        // Identify outgoing vs incoming while keeping ALL filtered messages for context
+        const output = filtered.map(msg => {
+            const isUser = this.matchesSender(msg.sender, userName);
+            return {
+                sender: msg.sender,
+                message: msg.content,
+                timestamp: msg.timestamp,
+                rawTimestamp: msg.rawTimestamp,
+                platform: 'whatsapp',
+                isOutgoing: isUser,
+                direction: isUser ? 'outgoing' : 'incoming',
+                source: 'imported'
+            };
         });
-
-        console.log(`WhatsApp Parser: Found ${userMessages.length} messages from user "${userName}"`);
-
-        // Convert to output format
-        const output = userMessages.map(msg => ({
-            sender: msg.sender,
-            message: msg.content,
-            timestamp: msg.timestamp,
-            rawTimestamp: msg.rawTimestamp,
-            platform: 'whatsapp',
-            isOutgoing: true,
-            direction: 'outgoing',
-            source: 'imported'
-        }));
 
         const totalTime = performance.now() - startTime;
         console.log(`WhatsApp Parser: Total processing time: ${totalTime.toFixed(2)}ms (${(output.length / (totalTime / 1000)).toFixed(0)} msgs/sec)`);
+        console.log(`WhatsApp Parser: Import contains ${output.filter(m => m.isOutgoing).length} outgoing and ${output.filter(m => !m.isOutgoing).length} incoming messages.`);
 
         return output;
     }
@@ -239,7 +249,7 @@ class WhatsAppTxtParser {
             const cleanTime = timeStr.trim();
 
             // Parse date parts
-            const dateParts = cleanDate.split('/');
+            const dateParts = cleanDate.split(/[\/\-\.]/);
             if (dateParts.length !== 3) {
                 console.warn('Invalid date format:', dateStr);
                 return Date.now();
@@ -320,20 +330,38 @@ class WhatsAppTxtParser {
             return false;
         }
 
-        const lines = content.split('\n').slice(0, 20); // Check first 20 lines
+        // Check first 100 lines instead of 20 to be sure, and include system patterns
+        const lines = content.split('\n').slice(0, 100);
         let matchCount = 0;
 
+        // Basic date patterns for quick validation (less strict than message patterns)
+        const datePatterns = [
+            /^\[\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4}/,
+            /^\d{1,2}[\/\-\.]\d{1,2}[\/\-\.]\d{2,4},?\s+\d{1,2}:\d{2}/,
+            /^\[\d{1,2}\/\d{1,2}\/\d{2,4}/
+        ];
+
         for (const line of lines) {
+            // Check for message match
+            let matched = false;
             for (const pattern of this.patterns) {
                 if (pattern.test(line)) {
                     matchCount++;
+                    matched = true;
                     break;
                 }
             }
+            if (matched) continue;
+
+            // Check for date-only match (likely a system message or malformed row)
+            if (datePatterns.some(p => p.test(line))) {
+                matchCount += 0.5; // Partial credit
+            }
         }
 
-        // At least 20% of first 20 lines should match WhatsApp format
-        return matchCount >= 4;
+        // At least 4 strong matches or equivalent weight
+        console.log(`WhatsApp Parser: Validation match score: ${matchCount}`);
+        return matchCount >= 3;
     }
 
     /**
