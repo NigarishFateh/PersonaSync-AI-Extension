@@ -179,9 +179,16 @@
             }
 
             // Parse model string (format: "provider:model")
-            const [provider, modelName] = model.includes(':')
-                ? model.split(':')
-                : [this.providers[0], PROVIDER_CONFIGS[this.providers[0]]?.defaultModel];
+            // Handle complex model names that may contain colons (e.g., "openrouter:meta-llama/llama-3.1-8b-instruct:free")
+            let provider, modelName;
+            if (model.includes(':')) {
+                const parts = model.split(':');
+                provider = parts[0];
+                modelName = parts.slice(1).join(':'); // Rejoin in case model name has colons
+            } else {
+                provider = this.providers[0];
+                modelName = PROVIDER_CONFIGS[this.providers[0]]?.defaultModel;
+            }
 
             // Try primary provider
             try {
@@ -269,6 +276,7 @@
                 body: JSON.stringify({
                     model: model,
                     messages: [
+                        { role: 'system', content: 'You are a helpful assistant that responds in the same language as the user. If the user writes in Roman Urdu, respond in Roman Urdu.' },
                         { role: 'user', content: prompt }
                     ],
                     temperature: options.temperature || 0.7,
@@ -327,6 +335,7 @@
                 body: JSON.stringify({
                     model: model,
                     messages: [
+                        { role: 'system', content: 'You are a helpful assistant that responds in the same language as the user. If the user writes in Roman Urdu, respond in Roman Urdu.' },
                         { role: 'user', content: prompt }
                     ],
                     temperature: options.temperature || 0.7,

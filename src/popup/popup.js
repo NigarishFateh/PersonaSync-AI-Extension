@@ -315,69 +315,69 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	async function initAI() {
 		try {
-		if (!AIClient) {
-			if (els.aiStatus) els.aiStatus.textContent = 'AI Client not loaded';
-			return;
-		}
-		// Ensure EnvLoader has finished loading .env before checking API keys
-		if (window.PersonaSyncEnvLoader) {
-			await window.PersonaSyncEnvLoader.initialize();
-		}
-		const isConnected = await AIClient.checkConnection();
-		if (isConnected) {
-			if (els.aiStatus) els.aiStatus.textContent = 'Connected';
-			const statusDot = els.aiStatus?.parentElement?.querySelector('.status-indicator-dot, .status-dot');
-			if (statusDot) statusDot.style.background = 'var(--success)';
-
-			async function populateModels() {
-				let models = await AIClient.getModels();
-				// Retry once if empty (race with EnvLoader)
-				if ((!models || models.length === 0) && window.PersonaSyncEnvLoader) {
-					await new Promise(r => setTimeout(r, 500));
-					await AIClient.loadSettings();
-					models = await AIClient.getModels();
-				}
-				return models;
+			if (!AIClient) {
+				if (els.aiStatus) els.aiStatus.textContent = 'AI Client not loaded';
+				return;
 			}
+			// Ensure EnvLoader has finished loading .env before checking API keys
+			if (window.PersonaSyncEnvLoader) {
+				await window.PersonaSyncEnvLoader.initialize();
+			}
+			const isConnected = await AIClient.checkConnection();
+			if (isConnected) {
+				if (els.aiStatus) els.aiStatus.textContent = 'Connected';
+				const statusDot = els.aiStatus?.parentElement?.querySelector('.status-indicator-dot, .status-dot');
+				if (statusDot) statusDot.style.background = 'var(--success)';
 
-			try {
-				const models = await populateModels();
-				if (models && models.length > 0 && els.modelSelect) {
-					els.modelSelect.innerHTML = '';
-					models.forEach(m => {
-						const opt = document.createElement('option');
-						opt.value = m.value;
-						opt.textContent = m.name;
-						els.modelSelect.appendChild(opt);
-					});
-
-					// Load saved selection from prefs or auto-select
-					const data = await new Promise(r => chrome.storage.sync.get(['uiPrefs'], res => r(res)));
-					const prefs = (data && data.uiPrefs) || {};
-					const bestModel = prefs.selectedModel && models.some(m => m.value === prefs.selectedModel)
-						? models.find(m => m.value === prefs.selectedModel)
-						: models.find(m => m.value.includes('llama-3.1-8b-instruct:free')) || models.find(m => m.value.includes('openrouter')) || models.find(m => m.value.includes('groq')) || models.find(m => m.value.includes('gemini')) || models[0];
-
-					if (bestModel) {
-						els.modelSelect.value = bestModel.value;
-						const uiPrefs = data.uiPrefs || {};
-						uiPrefs.selectedModel = bestModel.value;
-						chrome.storage.sync.set({ uiPrefs });
-						console.log('PersonaSync AI: Selected model:', bestModel.name);
+				async function populateModels() {
+					let models = await AIClient.getModels();
+					// Retry once if empty (race with EnvLoader)
+					if ((!models || models.length === 0) && window.PersonaSyncEnvLoader) {
+						await new Promise(r => setTimeout(r, 500));
+						await AIClient.loadSettings();
+						models = await AIClient.getModels();
 					}
-				} else if (els.modelSelect) {
-					els.modelSelect.innerHTML = '<option value="">No models available – check API keys</option>';
+					return models;
 				}
-			} catch (e) {
-				console.error("PersonaSync AI: Error checking models", e);
-				if (els.modelSelect) els.modelSelect.innerHTML = '<option value="">Error loading models</option>';
+
+				try {
+					const models = await populateModels();
+					if (models && models.length > 0 && els.modelSelect) {
+						els.modelSelect.innerHTML = '';
+						models.forEach(m => {
+							const opt = document.createElement('option');
+							opt.value = m.value;
+							opt.textContent = m.name;
+							els.modelSelect.appendChild(opt);
+						});
+
+						// Load saved selection from prefs or auto-select
+						const data = await new Promise(r => chrome.storage.sync.get(['uiPrefs'], res => r(res)));
+						const prefs = (data && data.uiPrefs) || {};
+						const bestModel = prefs.selectedModel && models.some(m => m.value === prefs.selectedModel)
+							? models.find(m => m.value === prefs.selectedModel)
+							: models.find(m => m.value.includes('llama-3.1-8b-instruct:free')) || models.find(m => m.value.includes('openrouter')) || models.find(m => m.value.includes('groq')) || models.find(m => m.value.includes('gemini')) || models[0];
+
+						if (bestModel) {
+							els.modelSelect.value = bestModel.value;
+							const uiPrefs = data.uiPrefs || {};
+							uiPrefs.selectedModel = bestModel.value;
+							chrome.storage.sync.set({ uiPrefs });
+							console.log('PersonaSync AI: Selected model:', bestModel.name);
+						}
+					} else if (els.modelSelect) {
+						els.modelSelect.innerHTML = '<option value="">No models available – check API keys</option>';
+					}
+				} catch (e) {
+					console.error("PersonaSync AI: Error checking models", e);
+					if (els.modelSelect) els.modelSelect.innerHTML = '<option value="">Error loading models</option>';
+				}
+			} else {
+				if (els.aiStatus) els.aiStatus.textContent = 'No API Key';
+				const statusDotErr = els.aiStatus?.parentElement?.querySelector('.status-indicator-dot, .status-dot');
+				if (statusDotErr) statusDotErr.style.background = 'var(--danger)';
+				if (els.modelSelect) els.modelSelect.innerHTML = '<option value="">Add API keys in .env</option>';
 			}
-		} else {
-			if (els.aiStatus) els.aiStatus.textContent = 'No API Key';
-			const statusDotErr = els.aiStatus?.parentElement?.querySelector('.status-indicator-dot, .status-dot');
-			if (statusDotErr) statusDotErr.style.background = 'var(--danger)';
-			if (els.modelSelect) els.modelSelect.innerHTML = '<option value="">Add API keys in .env</option>';
-		}
 		} catch (e) {
 			console.error('PersonaSync AI: initAI error', e);
 			if (els.aiStatus) els.aiStatus.textContent = 'Error';
@@ -396,7 +396,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 			chrome.storage.sync.set({ approvalMode: mode });
 			if (els.approvalModeSelect) els.approvalModeSelect.value = mode;
 			// Notify SuggestionManager/ReplyService
-			chrome.runtime.sendMessage({ type: 'SET_APPROVAL_MODE', data: { mode } }, () => {});
+			chrome.runtime.sendMessage({ type: 'SET_APPROVAL_MODE', data: { mode } }, () => { });
 		});
 	}
 
@@ -667,6 +667,369 @@ document.addEventListener('DOMContentLoaded', async () => {
 		}
 	});
 
+	// ============================================
+	// CHAT IMPORT SECTION HANDLERS
+	// ============================================
+
+	// File Upload Trigger
+	const fileUploadTrigger = document.getElementById('fileUploadTrigger');
+	const chatImportFile = document.getElementById('chatImportFile');
+	const fileNameSpan = document.getElementById('fileName');
+	const importUserName = document.getElementById('importUserName');
+	const importChatBtn = document.getElementById('importChatBtn');
+
+	// Trigger file input when button is clicked
+	if (fileUploadTrigger && chatImportFile) {
+		fileUploadTrigger.addEventListener('click', () => {
+			chatImportFile.click();
+		});
+	}
+
+	// Handle file selection
+	if (chatImportFile && fileNameSpan) {
+		chatImportFile.addEventListener('change', (e) => {
+			const file = e.target.files[0];
+			if (file) {
+				fileNameSpan.textContent = file.name;
+				fileNameSpan.style.color = 'var(--success)';
+				validateImportForm();
+			} else {
+				fileNameSpan.textContent = '';
+				validateImportForm();
+			}
+		});
+	}
+
+	// Handle username input
+	if (importUserName) {
+		importUserName.addEventListener('input', validateImportForm);
+	}
+
+	// Validate import form and enable/disable button
+	function validateImportForm() {
+		if (!importChatBtn || !chatImportFile || !importUserName) return;
+
+		const hasFile = chatImportFile.files && chatImportFile.files.length > 0;
+		const hasUsername = importUserName.value.trim().length > 0;
+
+		if (hasFile && hasUsername) {
+			importChatBtn.disabled = false;
+			importChatBtn.style.opacity = '1';
+		} else {
+			importChatBtn.disabled = true;
+			importChatBtn.style.opacity = '0.5';
+		}
+	}
+
+	// Toast notification system
+	function showToast(message, type = 'info') {
+		// Remove existing toasts
+		const existingToasts = document.querySelectorAll('.toast');
+		existingToasts.forEach(toast => toast.remove());
+
+		const toast = document.createElement('div');
+		toast.className = `toast ${type}`;
+
+		const icons = {
+			success: '✅',
+			error: '❌',
+			warning: '⚠️',
+			info: 'ℹ️'
+		};
+
+		toast.innerHTML = `
+			<span class="toast-icon">${icons[type] || icons.info}</span>
+			<span class="toast-message">${message}</span>
+		`;
+
+		document.body.appendChild(toast);
+
+		// Auto-remove after 5 seconds
+		setTimeout(() => {
+			toast.style.animation = 'toastIn 0.3s reverse';
+			setTimeout(() => toast.remove(), 300);
+		}, 5000);
+	}
+
+	// Import Chat Button Handler (placeholder - will be implemented in next task)
+	if (importChatBtn) {
+		importChatBtn.addEventListener('click', async () => {
+			const file = chatImportFile.files[0];
+			const userName = importUserName.value.trim();
+			const platform = document.getElementById('importPlatformSelect')?.value || 'whatsapp';
+
+			// Validation
+			if (!file) {
+				showToast('Please select a chat export file', 'error');
+				return;
+			}
+
+			if (!userName) {
+				showToast('Please enter your display name', 'error');
+				return;
+			}
+
+			if (!file.name.endsWith('.txt')) {
+				showToast('Only .txt files are supported', 'error');
+				return;
+			}
+
+			// Show progress
+			const progressDiv = document.getElementById('importProgress');
+			const progressBar = document.getElementById('importProgressBar');
+			const progressPercentage = document.getElementById('importPercentage');
+			const statusSpan = document.getElementById('importStatus');
+			const countSpan = document.getElementById('importCount');
+			const languageSpan = document.getElementById('importLanguage');
+
+			if (progressDiv) {
+				progressDiv.style.display = 'block';
+				progressDiv.classList.add('loading');
+			}
+			if (progressBar) progressBar.style.width = '0%';
+			if (progressPercentage) progressPercentage.textContent = '0%';
+			if (statusSpan) statusSpan.textContent = 'Reading file...';
+			if (countSpan) countSpan.textContent = '0';
+			if (languageSpan) languageSpan.textContent = 'Detecting...';
+
+			// Disable button
+			importChatBtn.disabled = true;
+			const originalText = importChatBtn.innerHTML;
+			importChatBtn.innerHTML = '<span>⏳</span> IMPORTING...';
+
+			try {
+				// Read file content
+				const fileContent = await readFileAsText(file);
+
+				if (progressBar) progressBar.style.width = '10%';
+				if (progressPercentage) progressPercentage.textContent = '10%';
+				if (statusSpan) statusSpan.textContent = 'Validating format...';
+
+				// Create parser and validate
+				const parser = new WhatsAppTxtParser();
+
+				if (!parser.isValidWhatsAppExport(fileContent)) {
+					throw new Error('Invalid WhatsApp export format. Please export chat as .txt file without media.');
+				}
+
+				if (progressBar) progressBar.style.width = '20%';
+				if (progressPercentage) progressPercentage.textContent = '20%';
+				if (statusSpan) statusSpan.textContent = 'Extracting metadata...';
+
+				// Extract metadata
+				const metadata = parser.extractMetadata(fileContent);
+				console.log('Chat metadata:', metadata);
+
+				// Confirm if group chat
+				if (metadata.isGroupChat && metadata.participantCount > 2) {
+					const confirmed = await customConfirm(
+						'Group Chat Detected',
+						`This appears to be a group chat with ${metadata.participantCount} participants. Only your messages will be imported. Continue?`
+					);
+					if (!confirmed) {
+						if (progressDiv) progressDiv.style.display = 'none';
+						importChatBtn.disabled = false;
+						importChatBtn.innerHTML = originalText;
+						return;
+					}
+				}
+
+				if (progressBar) progressBar.style.width = '30%';
+				if (progressPercentage) progressPercentage.textContent = '30%';
+				if (statusSpan) statusSpan.textContent = 'Parsing messages...';
+
+				// Parse messages
+				const messages = parser.parse(fileContent, userName);
+
+				if (messages.length === 0) {
+					throw new Error(`No messages found for user "${userName}". Please check the display name matches exactly as it appears in the chat.`);
+				}
+
+				if (messages.length > 5000) {
+					const confirmed = await customConfirm(
+						'Large Import',
+						`You are about to import ${messages.length} messages. This might take a few moments and will significantly influence your personality model. Proceed?`
+					);
+					if (!confirmed) {
+						if (progressDiv) progressDiv.style.display = 'none';
+						importChatBtn.disabled = false;
+						importChatBtn.innerHTML = originalText;
+						return;
+					}
+				}
+
+				if (progressBar) progressBar.style.width = '50%';
+				if (progressPercentage) progressPercentage.textContent = '50%';
+				if (statusSpan) statusSpan.textContent = 'Analyzing language...';
+				if (countSpan) countSpan.textContent = messages.length.toString();
+
+				// Detect language
+				const languageDetector = new LanguageDetector();
+				const languageProfile = languageDetector.analyzeLanguageProfile(messages);
+				console.log('Language profile:', languageProfile);
+
+				// Update language display
+				const languageDisplay = {
+					'roman_urdu': 'Roman Urdu',
+					'english': 'English',
+					'mixed': 'Mixed',
+					'unknown': 'Unknown'
+				};
+				if (languageSpan) {
+					languageSpan.textContent = languageDisplay[languageProfile.dominant] || 'Unknown';
+				}
+
+				if (progressBar) progressBar.style.width = '70%';
+				if (progressPercentage) progressPercentage.textContent = '70%';
+				if (statusSpan) statusSpan.textContent = 'Learning personality...';
+
+				// Create PersonalityEngine and learn from imported messages
+				const personalityEngine = new PersonalityEngine();
+
+				// Prepare metadata for personality learning
+				const learningMetadata = {
+					source: 'imported',
+					platform: platform,
+					dateRange: metadata.dateRange,
+					isGroupChat: metadata.isGroupChat,
+					participantCount: metadata.participantCount
+				};
+
+				// Get existing profile (if any) from storage
+				let existingProfile = null;
+				try {
+					const stored = await new Promise(resolve => {
+						chrome.storage.local.get(['personalityProfile'], res => resolve(res));
+					});
+					existingProfile = stored.personalityProfile || null;
+				} catch (e) {
+					console.warn('Failed to retrieve existing profile:', e);
+				}
+
+				// Learn from imported messages
+				const learnedProfile = await personalityEngine.learnFromImportedMessages(
+					messages,
+					languageProfile,
+					learningMetadata,
+					existingProfile
+				);
+
+				console.log('Learned personality profile:', learnedProfile);
+
+				if (progressBar) progressBar.style.width = '90%';
+				if (progressPercentage) progressPercentage.textContent = '90%';
+				if (statusSpan) statusSpan.textContent = 'Saving to database...';
+
+				// Save learned profile to storage
+				try {
+					await new Promise(resolve => {
+						chrome.storage.local.set({
+							personalityProfile: learnedProfile,
+							lastImportDate: Date.now()
+						}, resolve);
+					});
+					console.log('Personality profile saved to storage');
+				} catch (e) {
+					console.error('Failed to save personality profile:', e);
+				}
+
+				if (progressBar) progressBar.style.width = '95%';
+				if (progressPercentage) progressPercentage.textContent = '95%';
+				if (statusSpan) statusSpan.textContent = 'Storing chat baseline...';
+
+				// Save messages to IndexedDB (ChatDatabase)
+				try {
+					const db = new ChatDatabase();
+					const dbMessages = messages.map(m => ({
+						platform: m.platform,
+						conversation_id: 'imported_chat_baseline',
+						sender: m.sender,
+						message: m.message,
+						timestamp: m.timestamp,
+						isOutgoing: true
+					}));
+
+					await db.importMessages(dbMessages);
+					console.log(`Saved ${dbMessages.length} messages to IndexedDB`);
+				} catch (e) {
+					console.error('Failed to save to IndexedDB:', e);
+					showToast('Personality learned, but failed to save chat baseline.', 'warning');
+				}
+
+				if (progressBar) progressBar.style.width = '100%';
+				if (progressPercentage) progressPercentage.textContent = '100%';
+				if (statusSpan) statusSpan.textContent = 'Complete!';
+
+				// Success message with stats
+				const stats = parser.getStatistics(messages);
+				showToast(
+					`✅ Imported ${messages.length} messages! Language: ${languageDisplay[languageProfile.dominant]}. Avg length: ${stats.avgMessageLength} chars.`,
+					'success'
+				);
+
+				// Reset form
+				if (chatImportFile) chatImportFile.value = '';
+				if (importUserName) importUserName.value = '';
+				if (fileNameSpan) fileNameSpan.textContent = '';
+
+				// Hide progress after delay
+				setTimeout(() => {
+					if (progressDiv) {
+						progressDiv.style.display = 'none';
+						progressDiv.classList.remove('loading');
+					}
+				}, 2000);
+
+			} catch (error) {
+				console.error('Import error:', error);
+				showToast(`Import failed: ${error.message}`, 'error');
+				if (progressDiv) {
+					progressDiv.style.display = 'none';
+					progressDiv.classList.remove('loading');
+				}
+			} finally {
+				importChatBtn.disabled = false;
+				importChatBtn.innerHTML = originalText;
+				validateImportForm();
+			}
+		});
+	}
+
+	// Helper function to read file as text
+	function readFileAsText(file) {
+		return new Promise((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = (e) => resolve(e.target.result);
+			reader.onerror = (e) => reject(new Error('Failed to read file'));
+			reader.readAsText(file, 'UTF-8');
+		});
+	}
+
+	// Simulate import progress (placeholder for actual implementation)
+	async function simulateImportProgress(progressBar, progressPercentage, statusSpan, countSpan, languageSpan) {
+		const steps = [
+			{ progress: 20, status: 'Parsing messages...', count: '0', language: 'Detecting...', delay: 500 },
+			{ progress: 40, status: 'Analyzing language...', count: '247', language: 'Detecting...', delay: 800 },
+			{ progress: 60, status: 'Learning personality...', count: '247', language: 'Roman Urdu', delay: 1000 },
+			{ progress: 80, status: 'Saving to database...', count: '247', language: 'Roman Urdu', delay: 600 },
+			{ progress: 100, status: 'Complete!', count: '247', language: 'Roman Urdu', delay: 400 }
+		];
+
+		for (const step of steps) {
+			await new Promise(resolve => setTimeout(resolve, step.delay));
+			if (progressBar) progressBar.style.width = `${step.progress}%`;
+			if (progressPercentage) progressPercentage.textContent = `${step.progress}%`;
+			if (statusSpan) statusSpan.textContent = step.status;
+			if (countSpan) countSpan.textContent = step.count;
+			if (languageSpan) languageSpan.textContent = step.language;
+		}
+	}
+
+	// ============================================
+	// END CHAT IMPORT SECTION
+	// ============================================
+
 	loadSettings();
 	initAI();
 });
+

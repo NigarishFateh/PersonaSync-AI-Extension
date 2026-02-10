@@ -348,6 +348,179 @@ class PersonalityEngine {
     async updateProfile(messages) {
         return this.analyzeMessages(messages);
     }
+
+    /**
+     * Batch learning from imported messages (e.g., WhatsApp chat history)
+     * Optimized for large datasets (1000+ messages)
+     * 
+     * @param {Array<Object>} messages - Imported messages (already filtered for user)
+     * @param {Object} languageProfile - Language detection results
+     * @param {Object} metadata - Import metadata (source, date, etc.)
+     * @param {Object} existingProfile - Current live profile (optional)
+     * @returns {Object} Merged personality profile with import metadata
+     */
+    async learnFromImportedMessages(messages, languageProfile = null, metadata = {}, existingProfile = null) {
+        const startTime = performance.now();
+
+        if (!messages || !Array.isArray(messages) || messages.length === 0) {
+            throw new Error('No messages provided for learning');
+        }
+
+        console.log(`PersonalityEngine: Learning from ${messages.length} imported messages...`);
+
+        // Step 1: Analyze imported messages to generate profile
+        const importedProfile = this.analyzeMessages(messages);
+
+        if (!importedProfile) {
+            throw new Error('Failed to generate profile from imported messages');
+        }
+
+        // Step 2: Add import-specific metadata
+        importedProfile.metadata = {
+            source: metadata.source || 'imported',
+            platform: metadata.platform || 'whatsapp',
+            importDate: Date.now(),
+            messageCount: messages.length,
+            dateRange: metadata.dateRange || null,
+            isGroupChat: metadata.isGroupChat || false,
+            participantCount: metadata.participantCount || 0
+        };
+
+        // Step 3: Add language preferences
+        if (languageProfile) {
+            importedProfile.language = {
+                dominant: languageProfile.dominant,
+                englishRatio: languageProfile.englishRatio,
+                romanUrduRatio: languageProfile.romanUrduRatio,
+                mixedRatio: languageProfile.mixedRatio,
+                confidence: languageProfile.confidence,
+                recommendation: languageProfile.recommendation
+            };
+
+            // Update summary with language info
+            if (languageProfile.dominant === 'roman_urdu') {
+                importedProfile.summary = `[LANGUAGE: Roman Urdu] ${importedProfile.summary}`;
+            } else if (languageProfile.dominant === 'mixed') {
+                importedProfile.summary = `[LANGUAGE: Mixed English/Roman Urdu] ${importedProfile.summary}`;
+            }
+        }
+
+        // Step 4: Merge with existing live profile (if exists)
+        let mergedProfile = importedProfile;
+
+        if (existingProfile && existingProfile.stats) {
+            console.log('PersonalityEngine: Merging imported profile with existing live profile...');
+            mergedProfile = this.mergeProfiles(importedProfile, existingProfile, {
+                importedWeight: 0.6,  // 60% weight to imported (more data)
+                liveWeight: 0.4       // 40% weight to live (recent behavior)
+            });
+        }
+
+        const duration = performance.now() - startTime;
+        console.log(`PersonalityEngine: Batch learning completed in ${duration.toFixed(2)}ms`);
+
+        // Performance check
+        if (messages.length >= 1000 && duration > 3000) {
+            console.warn(`PersonalityEngine: Performance warning - ${messages.length} messages took ${duration.toFixed(2)}ms (target: <3000ms)`);
+        }
+
+        return mergedProfile;
+    }
+
+    /**
+     * Merge two personality profiles with weighted averaging
+     * @param {Object} profile1 - First profile (e.g., imported)
+     * @param {Object} profile2 - Second profile (e.g., live)
+     * @param {Object} weights - { importedWeight: 0.6, liveWeight: 0.4 }
+     * @returns {Object} Merged profile
+     */
+    mergeProfiles(profile1, profile2, weights = { importedWeight: 0.5, liveWeight: 0.5 }) {
+        const w1 = weights.importedWeight || 0.5;
+        const w2 = weights.liveWeight || 0.5;
+
+        // Weighted average for stats
+        const mergedStats = {
+            msgCount: profile1.stats.msgCount + profile2.stats.msgCount,
+            avgLength: (profile1.stats.avgLength * w1) + (profile2.stats.avgLength * w2),
+            emojiDensity: (profile1.stats.emojiDensity * w1) + (profile2.stats.emojiDensity * w2),
+            slangRate: (profile1.stats.slangRate * w1) + (profile2.stats.slangRate * w2),
+            formalRate: (profile1.stats.formalRate * w1) + (profile2.stats.formalRate * w2),
+            lowercaseStartRate: (profile1.stats.lowercaseStartRate * w1) + (profile2.stats.lowercaseStartRate * w2)
+        };
+
+        // Merge traits (prefer imported for categorical values)
+        const mergedTraits = {
+            lengthPreference: profile1.traits.lengthPreference,
+            emojiUsage: profile1.traits.emojiUsage,
+            tone: profile1.traits.tone,
+            punctuationHabit: profile1.traits.punctuationHabit,
+            caseStyle: profile1.traits.caseStyle,
+            grammarStyle: profile1.traits.grammarStyle,
+            preferredEmojis: this.mergeArrays(profile1.traits.preferredEmojis, profile2.traits.preferredEmojis),
+            voiceImitation: profile1.traits.voiceImitation
+        };
+
+        // Merge common phrases (combine and re-sort)
+        const mergedPhrases = this.mergeArrays(profile1.commonPhrases, profile2.commonPhrases).slice(0, 10);
+
+        // Merge timing (weighted average)
+        const mergedTiming = {
+            avgResponseTimeMs: (profile1.timing.avgResponseTimeMs * w1) + (profile2.timing.avgResponseTimeMs * w2),
+            fastResponseRate: (profile1.timing.fastResponseRate * w1) + (profile2.timing.fastResponseRate * w2)
+        };
+
+        // Merge emotional tone (prefer imported)
+        const mergedEmotionalTone = profile1.emotionalTone;
+
+        // Merge vectors (weighted)
+        const mergedVector = profile1.vector.map((val, idx) =>
+            (val * w1) + (profile2.vector[idx] * w2)
+        );
+
+        const mergedProfile = {
+            stats: mergedStats,
+            traits: mergedTraits,
+            commonPhrases: mergedPhrases,
+            emotionalTone: mergedEmotionalTone,
+            timing: mergedTiming,
+            vector: mergedVector,
+            feedbackNote: profile1.feedbackNote || profile2.feedbackNote || '',
+            lastAnalyzed: Date.now(),
+            metadata: {
+                ...profile1.metadata,
+                mergedWith: 'live_profile',
+                mergeWeights: weights
+            },
+            language: profile1.language || profile2.language || null
+        };
+
+        // Regenerate summary with merged data
+        mergedProfile.summary = this.generateSummary(mergedProfile);
+
+        return mergedProfile;
+    }
+
+    /**
+     * Merge two arrays, removing duplicates and keeping most frequent items
+     * @param {Array} arr1 
+     * @param {Array} arr2 
+     * @returns {Array}
+     */
+    mergeArrays(arr1, arr2) {
+        if (!arr1 || !Array.isArray(arr1)) arr1 = [];
+        if (!arr2 || !Array.isArray(arr2)) arr2 = [];
+
+        const combined = [...arr1, ...arr2];
+        const frequency = {};
+
+        combined.forEach(item => {
+            frequency[item] = (frequency[item] || 0) + 1;
+        });
+
+        return Object.entries(frequency)
+            .sort((a, b) => b[1] - a[1])
+            .map(entry => entry[0]);
+    }
 }
 
 // Export for service worker - self is the global scope in background worker
@@ -360,5 +533,9 @@ class PersonalityEngine {
         globalScope.PersonalityEngine = PersonalityEngine;
         globalScope.personaSyncEngine = new PersonalityEngine();
         console.log('PersonaSync AI: Personality Engine initialized');
+    }
+
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = PersonalityEngine;
     }
 })();

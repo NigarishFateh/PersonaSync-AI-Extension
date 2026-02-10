@@ -272,6 +272,103 @@
         </div>
       </section>
 
+      <!-- Chat Import Section -->
+      <section class="section">
+        <span class="section-label">🚀 Quick Start: Import Chat History</span>
+        <div class="card">
+          <div class="import-intro">
+            <p class="setting-hint" style="margin-bottom: 16px;">
+              Skip the learning phase! Import your WhatsApp chat history to instantly train PersonaSync AI with your
+              writing style.
+            </p>
+          </div>
+
+          <div class="input-group">
+            <label class="input-label">Platform</label>
+            <select class="main-select" id="importPlatformSelect">
+              <option value="whatsapp">📱 WhatsApp</option>
+              <option value="discord" disabled>🎮 Discord (Coming Soon)</option>
+              <option value="telegram" disabled>✈️ Telegram (Coming Soon)</option>
+              <option value="instagram" disabled>📸 Instagram (Coming Soon)</option>
+            </select>
+          </div>
+
+          <div class="input-group">
+            <label class="input-label">Your Display Name in Chat</label>
+            <input type="text" class="side-input" id="importUserName"
+              placeholder="e.g., Ali, You, John, +92 300 1234567" style="width: 100%; padding: 10px; font-size: 13px;">
+            <span class="setting-hint" style="margin-top: 6px; display: block;">
+              Enter your exact name as it appears in the exported chat file
+            </span>
+          </div>
+
+          <div class="input-group">
+            <label class="input-label">Chat Export File (.txt)</label>
+            <div class="file-upload-wrapper">
+              <input type="file" accept=".txt" id="chatImportFile" class="file-input" style="display: none;">
+              <button class="file-upload-btn" id="fileUploadTrigger">
+                <span class="file-icon">📁</span>
+                <span class="file-text" id="fileUploadText">Choose File</span>
+              </button>
+              <span class="file-name" id="fileName"></span>
+            </div>
+            <span class="setting-hint" style="margin-top: 6px; display: block;">
+              Export chat from WhatsApp: Chat → More → Export Chat → Without Media
+            </span>
+          </div>
+
+          <button class="action-btn hero" id="importChatBtn" style="width: 100%; margin-top: 16px;" disabled>
+            <span>📥</span> IMPORT & LEARN
+          </button>
+
+          <!-- Progress Section -->
+          <div id="importProgress" class="import-progress" style="display: none;">
+            <div class="progress-container">
+              <div class="progress-bar">
+                <div class="progress-fill" id="importProgressBar"></div>
+              </div>
+              <span class="progress-percentage" id="importPercentage">0%</span>
+            </div>
+
+            <div class="import-stats">
+              <div class="stat-item">
+                <span class="stat-icon">📊</span>
+                <span class="stat-label">Status:</span>
+                <span class="stat-value" id="importStatus">Ready</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-icon">💬</span>
+                <span class="stat-label">Messages:</span>
+                <span class="stat-value" id="importCount">0</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-icon">🌍</span>
+                <span class="stat-label">Language:</span>
+                <span class="stat-value" id="importLanguage">Detecting...</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Import Tips -->
+          <div class="import-tips" style="margin-top: 16px;">
+            <details>
+              <summary style="cursor: pointer; font-size: 12px; font-weight: 600; color: var(--accent-main);">
+                💡 How to export WhatsApp chat
+              </summary>
+              <ol
+                style="font-size: 11px; color: var(--text-muted); margin-top: 8px; padding-left: 20px; line-height: 1.6;">
+                <li>Open WhatsApp and go to the chat you want to export</li>
+                <li>Tap the three dots (⋮) or chat name at the top</li>
+                <li>Select "More" → "Export Chat"</li>
+                <li>Choose "Without Media" (faster and smaller file)</li>
+                <li>Save the .txt file to your device</li>
+                <li>Upload it here to instantly learn your style!</li>
+              </ol>
+            </details>
+          </div>
+        </div>
+      </section>
+
       <!-- Advanced History -->
       <section class="section">
         <span class="section-label">Excluded History</span>
@@ -315,6 +412,10 @@
   <script src="../core/ai/AIClient.js"></script>
   <script src="../core/ai/PromptManager.js"></script>
   <script src="../core/personality/TypingSimulator.js"></script>
+  <script src="../core/personality/PersonalityEngine.js"></script>
+  <script src="../infrastructure/storage/ChatDatabase.js"></script>
+  <script src="../core/importers/WhatsAppTxtParser.js"></script>
+  <script src="../core/importers/LanguageDetector.js"></script>
   <script src="popup.js"></script>
 </body>
 

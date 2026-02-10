@@ -689,3 +689,361 @@ input:checked+.slider:before {
   background: rgba(255, 77, 77, 0.1);
   border-color: var(--danger);
 }
+
+/* ============================================
+   CHAT IMPORT SECTION STYLES
+   ============================================ */
+
+/* File Upload Wrapper */
+.file-upload-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.file-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border-dim);
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.file-upload-btn:hover {
+  border-color: var(--accent-main);
+  background: var(--bg-dark);
+}
+
+.file-icon {
+  font-size: 16px;
+}
+
+.file-name {
+  font-size: 12px;
+  color: var(--text-secondary);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Progress Section */
+.import-progress {
+  margin-top: 20px;
+  padding: 16px;
+  background: var(--bg-dark);
+  border: 1px solid var(--border-dim);
+  border-radius: 12px;
+  animation: slideDown 0.3s ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    max-height: 0;
+    padding: 0 16px;
+  }
+
+  to {
+    opacity: 1;
+    max-height: 300px;
+    padding: 16px;
+  }
+}
+
+.progress-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.progress-bar {
+  flex: 1;
+  height: 8px;
+  background: var(--bg-card);
+  border-radius: 10px;
+  overflow: hidden;
+  position: relative;
+  border: 1px solid var(--border-dim);
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-main), #9b7bff, var(--success));
+  background-size: 200% 100%;
+  border-radius: 10px;
+  transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  width: 0%;
+  animation: shimmer 2s infinite;
+  box-shadow: 0 0 10px var(--accent-glow);
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.progress-percentage {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-main);
+  font-family: 'JetBrains Mono', monospace;
+  min-width: 45px;
+  text-align: right;
+}
+
+/* Import Stats */
+.import-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 12px;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-dim);
+  border-radius: 8px;
+  transition: var(--transition);
+}
+
+.stat-item:hover {
+  border-color: var(--accent-main);
+  transform: translateY(-2px);
+}
+
+.stat-icon {
+  font-size: 16px;
+  margin-bottom: 2px;
+}
+
+.stat-label {
+  font-size: 10px;
+  color: var(--text-muted);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.stat-value {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', monospace;
+}
+
+/* Import Tips */
+.import-tips details {
+  background: var(--bg-dark);
+  border: 1px solid var(--border-dim);
+  border-radius: 10px;
+  padding: 12px;
+  transition: var(--transition);
+}
+
+.import-tips details:hover {
+  border-color: var(--accent-main);
+}
+
+.import-tips details[open] {
+  border-color: var(--accent-main);
+  background: var(--bg-hover);
+}
+
+.import-tips summary {
+  outline: none;
+  user-select: none;
+}
+
+.import-tips summary::-webkit-details-marker {
+  display: none;
+}
+
+.import-tips summary::before {
+  content: '▶';
+  display: inline-block;
+  margin-right: 8px;
+  transition: transform 0.3s;
+  font-size: 10px;
+  color: var(--accent-main);
+}
+
+.import-tips details[open] summary::before {
+  transform: rotate(90deg);
+}
+
+/* Disabled State for Import Button */
+.action-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+/* Success/Error Toast Animations */
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-20px) scale(0.9);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.toast {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  padding: 14px 20px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-dim);
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  z-index: 2000;
+  animation: toastIn 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 320px;
+}
+
+.toast.success {
+  border-left: 4px solid var(--success);
+}
+
+.toast.error {
+  border-left: 4px solid var(--danger);
+}
+
+.toast.warning {
+  border-left: 4px solid var(--warning);
+}
+
+.toast-icon {
+  font-size: 20px;
+}
+
+.toast-message {
+  font-size: 13px;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+/* Mobile Responsive Adjustments */
+@media (max-width: 420px) {
+  body {
+    width: 100vw;
+  }
+
+  .platforms-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .import-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .file-upload-wrapper {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .file-upload-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .file-name {
+    max-width: 100%;
+    text-align: center;
+  }
+
+  .progress-container {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .progress-percentage {
+    text-align: center;
+  }
+
+  .toast {
+    right: 10px;
+    left: 10px;
+    max-width: none;
+  }
+}
+
+/* Loading State Animation */
+.import-progress.loading .stat-value {
+  animation: pulse-text 1.5s infinite;
+}
+
+@keyframes pulse-text {
+
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* Import Intro Styling */
+.import-intro {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-dim);
+  margin-bottom: 16px;
+}
+
+.import-intro p {
+  line-height: 1.6;
+}
+
+/* Setting Button Styling */
+.setting-button {
+  padding: 12px 20px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border-dim);
+  border-radius: 10px;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.setting-button:hover {
+  border-color: var(--accent-main);
+  background: var(--bg-dark);
+  transform: translateY(-1px);
+}
+
+.setting-button:active {
+  transform: translateY(0);
+}

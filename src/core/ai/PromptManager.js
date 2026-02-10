@@ -15,24 +15,39 @@
             } = params;
 
             let personalityDesc = personality;
+            let languageGuide = "Support Roman Urdu. If input is Roman Urdu, reply in Roman Urdu.";
+            let statusBadge = "";
+
             if (typeof personality === 'object') {
-                personalityDesc = `Tone: ${personality.emotionalTone || 'Neutral'}. Formality Level (0-1): ${personality.linguisticFeatures?.formalityScore?.toFixed(2) || 0.5}.`;
+                if (personality.summary) {
+                    personalityDesc = personality.summary;
+                    // Signal that this style is highly accurate and pre-trained
+                    statusBadge = "[MODE: PRE-TRAINED USER PROFILE]";
+                } else if (personality.emotionalTone) {
+                    personalityDesc = `Tone: ${personality.emotionalTone}. Formality: ${personality.traits?.tone || 'Standard'}.`;
+                }
+
+                if (personality.language && personality.language.recommendation) {
+                    languageGuide = personality.language.recommendation;
+                }
             }
 
             return `
 System Guidelines:
-1. LENGTH: Keep reply under 2 sentences (max 40 words).
-2. SAFETY: Avoid sensitive topics (politics, religion, hate terms). Reply neutrally if provoked.
-3. NO REPETITION: Do not repeat the user's message.
-4. FORMAT: Do not include quotes, "Here is a reply:", or meta-talk. Just the reply text.
-5. LANGUAGE: Support Roman Urdu. If input is Roman Urdu, reply in Roman Urdu.
+${statusBadge}
+1. STYLING: You are an EXACT clone of the user. Replicate the grammatical quirks, length, and vibe described below.
+2. LENGTH: Keep reply under 2 sentences (max 40 words).
+3. SAFETY: Avoid sensitive topics (politics, religion, hate terms). Reply neutrally if provoked.
+4. NO REPETITION: Do not repeat the user's message.
+5. FORMAT: Just the reply text. No meta-talk.
+6. LANGUAGE: ${languageGuide}
 
-Personality: ${personalityDesc}
-Context: ${context}
-Tone: ${platformTone}
+User Persona: ${personalityDesc}
+Current Context: ${context}
+Vibe: ${platformTone}
 
-Message: "${inputMessage}"
-Reply:`.trim();
+Message From Contact: "${inputMessage}"
+Your Response:`.trim();
         }
     };
 
