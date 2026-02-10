@@ -25,6 +25,7 @@ System Guidelines:
 2. SAFETY: Avoid sensitive topics (politics, religion, hate terms). Reply neutrally if provoked.
 3. NO REPETITION: Do not repeat the user's message.
 4. FORMAT: Do not include quotes, "Here is a reply:", or meta-talk. Just the reply text.
+5. LANGUAGE: Support Roman Urdu. If input is Roman Urdu, reply in Roman Urdu.
 
 Personality: ${personalityDesc}
 Context: ${context}

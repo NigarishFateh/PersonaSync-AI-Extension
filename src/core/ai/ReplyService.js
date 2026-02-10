@@ -174,6 +174,7 @@ ${finalStyleSummary}
 # STYLE GUIDELINES
 1. GRAMMAR: ${grammarHint}
 2. EMOJIS: ${emojiHint}
+3. LANGUAGE: Detect the language of the message. If it is in Roman Urdu (Urdu written in English script), you MUST reply in Roman Urdu. Do not translate to English.
 
 # CONTEXT & INTENT
 Expected Intent: ${intent}
