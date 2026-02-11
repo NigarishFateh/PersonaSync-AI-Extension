@@ -14,7 +14,9 @@ class RiskMitigation {
             perConversationLimit: 100,
             burstLimit: 25,
             burstWindowMs: 2 * 60 * 1000,
-            maxConsecutiveReplies: 50
+            maxConsecutiveReplies: 50,
+            burnoutThreshold: 5,        // Max incoming messages per minute before "burnout"
+            burnoutWindowMs: 60 * 1000  // 1 minute window for burnout check
         };
 
         this.storageKey = 'PersonaSyncRiskMetrics';
@@ -96,9 +98,55 @@ class RiskMitigation {
             return { allowed: false, reason: 'Consecutive reply limit reached', delayMs: 0, type: 'frequency-limit' };
         }
 
-        const delayMs = Math.floor(Math.random() * (this.config.randomDelayMax - this.config.randomDelayMin) + this.config.randomDelayMin);
-        console.log(`PersonaSync AI: [RiskMitigation] Check passed. Will proceed with ${delayMs}ms delay.`);
-        return { allowed: true, reason: 'Within rate limits', delayMs, type: 'allowed' };
+        // --- ANTI-BURNOUT CHECK ---
+        const burnoutStart = now - this.config.burnoutWindowMs;
+        const incomingCount = metrics.filter(m =>
+            m.platform === platform &&
+            m.conversationId === conversationId &&
+            m.timestamp > burnoutStart &&
+            m.type === 'incoming'
+        ).length;
+
+        if (incomingCount >= this.config.burnoutThreshold) {
+            console.warn(`PersonaSync AI: [RiskMitigation] Anti-Burnout Triggered for ${conversationId}. Incoming: ${incomingCount}`);
+            return {
+                allowed: false,
+                reason: 'Anti-Burnout: Message volume too high. Automation paused.',
+                delayMs: 0,
+                type: 'burnout'
+            };
+        }
+
+        // --- SMART DELAY LEARNING ENGINE ---
+        // 1. Get learned timing from the contact profile
+        const profileKey = `profile_${platform}_${conversationId}`;
+        const stored = await new Promise(resolve => chrome.storage.local.get([profileKey, 'uiPrefs'], resolve));
+        const profile = stored[profileKey];
+        const uiPrefs = stored.uiPrefs || {};
+
+        // Base delay: Fallback to random if no history, otherwise use learned average
+        let baseDelay = Math.floor(Math.random() * (this.config.randomDelayMax - this.config.randomDelayMin) + this.config.randomDelayMin);
+
+        if (profile && profile.timing && profile.timing.avgResponseTimeMs) {
+            baseDelay = profile.timing.avgResponseTimeMs;
+            console.log(`PersonaSync AI: [RiskMitigation] Learned average delay for ${conversationId}: ${baseDelay}ms`);
+        }
+
+        // 2. Introduce Variability (Randomness: 70% to 130% of base)
+        const variability = 0.7 + (Math.random() * 0.6);
+        let finalDelay = Math.floor(baseDelay * variability);
+
+        // 3. User Preference Scaling (Response Speed slider: 0-100)
+        // 100% speed = shorter delay (50% of base), 0% speed = longer delay (150% of base)
+        const speedFactor = 1.5 - ((uiPrefs.responseSpeed || 50) / 100.0);
+        finalDelay = Math.floor(finalDelay * speedFactor);
+
+        // 4. Safety Guardrails: Min 1s, Max 5 min (don't make the user wait forever)
+        finalDelay = Math.max(1000, Math.min(finalDelay, 300000));
+
+        console.log(`PersonaSync AI: [RiskMitigation] Smart Delay calculated: ${finalDelay}ms (Scalers: var=${variability.toFixed(2)}, speed=${speedFactor.toFixed(2)})`);
+
+        return { allowed: true, reason: 'Within rate limits', delayMs: finalDelay, type: 'allowed' };
     }
 
     async checkBulkMessaging(metrics) {
@@ -127,6 +175,13 @@ class RiskMitigation {
         const metrics = await this.getMetrics();
         metrics.push({ platform, conversationId, messageId, timestamp: Date.now(), type: 'reply' });
         await this.saveMetrics(metrics);
+    }
+
+    async recordIncoming(platform, conversationId) {
+        const metrics = await this.getMetrics();
+        metrics.push({ platform, conversationId, timestamp: Date.now(), type: 'incoming' });
+        await this.saveMetrics(metrics);
+        console.log(`PersonaSync AI: [RiskMitigation] Incoming message tracked for ${conversationId}`);
     }
 
     async recordSkip(platform, conversationId) {

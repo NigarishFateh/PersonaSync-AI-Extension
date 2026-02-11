@@ -163,12 +163,12 @@
             return models;
         }
 
-        async generateResponse(model, prompt, options = {}, fallback = null) {
+        async generateResponse(model, prompt, options = {}, fallback = null, context = null) {
             await this.initPromise;
 
-            // Auto-select best model if none specified
-            if (!model) {
-                model = this.getBestAvailableModel();
+            // Auto-select best model if none specified or set to "smart"
+            if (!model || model === 'smart' || model === 'auto') {
+                model = this.getSmartModelSelection(prompt, context);
             }
 
             if (!model) {
@@ -217,6 +217,42 @@
                 }
                 throw new Error('All configured AI providers failed to respond.');
             }
+        }
+
+        /**
+         * Smart Model Selection based on context and limitations
+         */
+        getSmartModelSelection(prompt, context) {
+            const promptLower = prompt.toLowerCase();
+            const promptLen = prompt.length;
+
+            // 1. High-Intelligence Escalation (Complex queries, formal contexts)
+            const isComplex = promptLen > 800 ||
+                promptLower.includes('explain') ||
+                promptLower.includes('detailed') ||
+                promptLower.includes('professional') ||
+                (context && context.mood === 'serious');
+
+            if (isComplex) {
+                // Return best large model
+                if (this.getApiKey('groq')) return 'groq:llama-3.3-70b-versatile';
+                if (this.getApiKey('gemini')) return 'gemini:gemini-1.5-pro';
+            }
+
+            // 2. Ultra-Fast Path (Grettings, short acknowledgements)
+            const isShort = promptLen < 150;
+            if (isShort) {
+                if (this.getApiKey('groq')) return 'groq:llama-3.1-8b-instant';
+                if (this.getApiKey('gemini')) return 'gemini:gemini-1.5-flash';
+            }
+
+            // 3. Platform Specific Optimization
+            if (context && context.platform === 'google_chat') {
+                if (this.getApiKey('gemini')) return 'gemini:gemini-1.5-flash';
+            }
+
+            // Default Fallback
+            return this.getBestAvailableModel();
         }
 
         getBestAvailableModel() {

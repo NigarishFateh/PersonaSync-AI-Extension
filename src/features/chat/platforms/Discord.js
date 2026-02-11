@@ -19,27 +19,36 @@
 
             if (!content) return null;
 
+            // v1.1: Clean text from system noise or media placeholders
+            const cleanText = (raw) => {
+                return raw
+                    .replace(/\[\d{1,2}:\d{2}\s?(AM|PM)?\]/gi, '') // Remove timestamps
+                    .replace(/\(edited\)$/gi, '') // Remove Discord's edited tag
+                    .replace(/<.*omitted.*>/gi, '') // Remove placeholders if any
+                    .replace(/https?:\/\/[^\s]+/gi, '[link]') // Mask links for cleaner context
+                    .trim();
+            };
+
+            const text = cleanText(content.textContent || '');
+            if (!text || text.length === 0) return null;
+
             // Discord doesn't easily mark outgoing messages in the DOM once they're stable
-            // We'll consider them incoming by default unless we see sending indicators
             const isSending = !!node.querySelector('[class*="isSending_"]') ||
                 node.classList.contains('isSending') ||
                 node.getAttribute('aria-disabled') === 'true';
 
-            // If it's being sent or edited by current user local session, it might have these
             const isOutgoing = isSending;
 
-            const text = content.textContent?.trim();
             const senderNode = node.querySelector('[class*="username_"]') ||
                 node.querySelector('[data-username]') ||
                 node.querySelector('[class*="headerText_"]');
 
             const sender = senderNode?.textContent || 'Unknown';
 
-            if (!text || text.length === 0) return null;
+            const messageId = node.getAttribute?.('data-message-id');
+            console.log(`PersonaSync AI: Discord Parser - Text: "${text.substring(0, 20)}", Sender: ${sender}, ID: ${messageId}`);
 
-            console.log(`PersonaSync AI: Discord Parser - Text: "${text.substring(0, 20)}", Sender: ${sender}, isOutgoing: ${isOutgoing}`);
-
-            return { text, sender, isOutgoing, timestamp: Date.now() };
+            return { text, sender, isOutgoing, messageId, timestamp: Date.now() };
         }
     };
 
@@ -54,28 +63,38 @@
 
     const observer = new window.PersonaSyncMessageObserver({
         ...DISCORD_CONFIG,
-        onMessage: (data) => {
+        onMessage: async (data) => {
+            const node = data.element;
+
+            // 1. Bulk View Protection: Ensure node is in the chat list, not the member list or channel list
+            if (node && !node.closest('[class*="chat_"]')) {
+                return;
+            }
+
             const channel = getActiveChannel() || data.sender || 'Unknown';
             const fullData = { ...data, channel, conversationId: channel, contact: channel, incomingMessage: data.text };
 
-            // 1. Persist for training
-            chrome.runtime.sendMessage({
-                type: 'MESSAGE_DETECTED',
-                data: {
-                    platform: 'discord',
-                    channel,
-                    message: data.text,
-                    sender: data.sender,
-                    direction: data.isOutgoing ? 'outgoing' : 'incoming',
-                    isOutgoing: data.isOutgoing,
-                    timestamp: data.timestamp
-                }
+            // 1. Persist (Awaited for integrity)
+            await new Promise(resolve => {
+                chrome.runtime.sendMessage({
+                    type: 'MESSAGE_DETECTED',
+                    data: {
+                        platform: 'discord',
+                        channel,
+                        message: data.text,
+                        sender: data.sender,
+                        direction: data.isOutgoing ? 'outgoing' : 'incoming',
+                        isOutgoing: data.isOutgoing,
+                        timestamp: data.timestamp
+                    }
+                }, () => resolve());
             });
 
             chrome.runtime.sendMessage({ type: 'CONTACT_DETECTED', data: { platform: 'discord', contactName: channel } });
 
             // 2. Auto-reply on incoming
             if (!data.isOutgoing) {
+                console.log(`PersonaSync AI: [Discord] Requesting suggestion for channel [${channel}]`);
                 window.PersonaSyncSuggestionManager?.requestSuggestion(fullData);
             }
         }
@@ -180,6 +199,42 @@
         console.log('PersonaSync AI: Initializing Discord platform');
         observer.startObserving();
         startContactMonitoring();
+
+        // --- Attachment UI Integration ---
+        const findAndAttach = () => {
+            if (!window.PersonaSyncAttachmentUI) return;
+
+            // Discord often wraps the chat area in a specific class
+            const root = document.querySelector('[class*="chat_"]') ||
+                document.querySelector('[class*="chatContent_"]') ||
+                document.body;
+
+            const inputSelectors = [
+                DISCORD_CONFIG.selectors.input,
+                '[role="textbox"]',
+                '[contenteditable="true"]',
+                '[class*="channelTextArea_"]'
+            ];
+
+            const el = window.PersonaSyncAttachmentUI.findComposeBox(inputSelectors, root);
+            if (el) {
+                // Discord rounded bar is usually a few levels up
+                const capsule = el.closest('[class*="scrollableContainer_"]') ||
+                    el.closest('[class*="channelTextArea_"]') ||
+                    el.parentElement;
+
+                window.PersonaSyncAttachmentUI.attach(el, capsule);
+            }
+        };
+
+        setInterval(findAndAttach, 2000);
+        window.addEventListener('blur', () => findAndAttach()); // Refresh on focus back
+
+        // Instant reaction on DOM changes (like channel switching)
+        if (window.PersonaSyncObserver?.on) {
+            window.PersonaSyncObserver.on('mutation', () => findAndAttach());
+        }
+        // ------------------------------------
 
         // Make sender globally available
         window.PersonaSyncDiscordSender = DiscordSender;

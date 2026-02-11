@@ -21,6 +21,8 @@
 ### 🎯 What Makes PersonaSync Different?
 
 - **🧠 True Personality Learning**: Not just templates—actual linguistic fingerprinting and behavioral analysis
+- **⏳ Smart Delay Learning**: Mimics your natural response timing for every contact
+- **💡 Explainable AI**: Understand exactly *why* a reply was suggested with the "Why this reply?" mode
 - **🌍 Multi-Language Support**: Full support for English, Roman Urdu, and mixed-language conversations
 - **🎭 Anti-Detection Technology**: Advanced humanization layer with typing simulation and controlled imperfections
 - **🔒 Privacy-First**: All data stays local in your browser—no cloud storage, no data collection
@@ -50,6 +52,27 @@
 - Enables context-aware response generation
 - Supports per-contact personality adaptation
 
+#### **Smart Delay Learning Engine**
+- Calculates unique response latencies for every individual contact
+- Mimics your natural thinking time (e.g., quick for friends, deliberate for work)
+- Random variability (±30%) ensures timing never feels robotic
+- Dynamic scaling based on the **Response Speed** preference in the UI
+
+#### **Explainable AI (XAI)**
+- Added "Why this reply?" button to every suggestion
+- Provides transparent reasoning for why a specific tone, length, or mood was selected
+- Analyzes context, inferred intent, and detected emotional signals
+
+#### **Anti-Burnout Protection**
+- Monitored incoming message rate to prevent "social fatigue"
+- Automatically pauses auto-replies during high-volume spikes
+- Suggests polite "I'll reply later" messages to maintain account safety
+
+#### **Conversation Memory Highlights**
+- Dynamic dashboard showing your most frequent phrases
+- Emoji usage tracking visually presented in the side panel
+- Live-updating communication insights as you chat
+
 ### 🎭 Humanization Layer (Anti-Detection)
 
 #### **Typing Simulation**
@@ -66,9 +89,15 @@
 
 #### **Controlled Imperfections**
 - Optional minor typos for casual conversations
-- Relaxed capitalization patterns
+- Casual capitalization patterns which feel more human
 - Informal grammar when appropriate
 - Maintains authenticity without sacrificing clarity
+
+#### **Reply Style Presets**
+- **Chill 😌**: Incorporates lowercase habits, relaxed grammar, and friendly emojis
+- **Professional 💼**: Polished grammar, no typos, and workplace-appropriate tone
+- **Funny 😂**: Higher emoji intensity and witty conversational flow
+- **Short & Sweet ✍️**: Ultra-concise replies (under 15 words) for fast interactions
 
 ### 🌐 Cross-Platform Support
 
@@ -221,17 +250,18 @@ HUGGINGFACE_API_KEY=hf_your_huggingface_token_here
 2. Toggle **Learning Mode** to ON
 3. The extension will now monitor your outgoing messages
 
-#### **Step 2: Configure Approval Mode**
+#### **Step 2: Tune Your Identity**
 
-Choose your preferred workflow:
+Use the **Identity Tuning** section in the settings tab to pivot the AI's behavior:
+- **Conversational Tone**: Choose from *Auto* or presets like *Chill*, *Funny*, or *Professional*.
+- **Emoji Intensity**: Control how much "flair" the AI adds.
+- **Response Speed**: Scale the learned delay timing to your preference.
 
-| Mode | Description | Best For |
-|------|-------------|----------|
-| **Auto-Send** | AI replies sent immediately | Fast-paced conversations, trusted contacts |
-| **Smart** | Auto-sends simple replies, asks approval for complex ones | Balanced approach |
-| **Manual** | Always requires approval before sending | Important conversations, professional settings |
+#### **Step 3: Relationship Categorization**
 
-#### **Step 3: Start Chatting**
+You can now categorize contacts as **Friend**, **Family**, **Work**, or **General**. The AI will automatically adjust its levels of professionality and intimacy based on the category you select for the active conversation.
+
+#### **Step 4: Start Chatting**
 
 1. Open any supported platform (WhatsApp, Discord, etc.)
 2. When you receive a message, PersonaSync AI will:
@@ -591,38 +621,22 @@ PersonaSync AI is a powerful tool. Please use it responsibly:
 - [x] **Phase 4**: Humanization & Anti-Detection Layer
 - [x] **Phase 5**: Multi-Language Support (Roman Urdu)
 - [x] **Phase 6**: Multi-Provider AI with Fallback
+- [x] **Phase 7**: Smart Delay & Anti-Burnout Engine
+- [x] **Phase 8**: Explainable AI ("Why This Reply?")
+- [x] **Phase 9**: Memory Highlights Dashboard
 
 ### Upcoming Features
 
-- [ ] **Phase 7**: Mood-Based Response Tuning
-  - Detect emotional state from conversation
-  - Adjust response tone accordingly
-  - Support for empathetic vs. professional modes
-
-- [ ] **Phase 8**: Voice Message Transcription
-  - Transcribe voice messages
-  - Generate text replies to voice messages
-  - Optional voice reply generation
-
-- [ ] **Phase 9**: Image Context Understanding
-  - Analyze images in conversations
-  - Generate contextual replies to images
-  - Meme detection and appropriate responses
-
-- [ ] **Phase 10**: Advanced Analytics Dashboard
-  - Conversation statistics
-  - Personality evolution tracking
-  - Response accuracy metrics
-
-- [ ] **Phase 11**: Cross-Device Sync
-  - Encrypted cloud sync (optional)
-  - Multi-browser support
-  - Mobile companion app
-
-- [ ] **Phase 12**: Plugin System
-  - Custom personality modules
-  - Third-party platform integrations
-  - Community-contributed features
+- [ ] **Phase 10**: Multimedia Intelligence
+  - Voice Message transcription and text generation
+  - Image context understanding and meme detection
+- [ ] **Phase 11**: Predictive Relationship Insights
+  - Deeper categorization (Romantic, Formal, etc.)
+  - Health/Conflict detection in conversation threads
+- [ ] **Phase 12**: Advanced Analytics Dashboard
+  - Detailed communication productivity metrics
+- [ ] **Phase 13**: Multi-Device Ecosystem
+  - Encrypted cloud sync and mobile companion app
 
 ---
 

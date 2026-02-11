@@ -25,15 +25,40 @@
             const container = node.closest('[role="listitem"]');
             const ariaLabel = container?.getAttribute('aria-label') || '';
             const sender = isOutgoing ? 'Me' : (ariaLabel.split(',')[0] || 'Them');
+            const messageId = content.getAttribute?.('data-message-id');
 
-            return { text, sender, isOutgoing, timestamp: Date.now() };
+            return { text, sender, isOutgoing, messageId, timestamp: Date.now() };
         }
     };
 
     const observer = new window.PersonaSyncMessageObserver({
         ...GCHAT_CONFIG,
-        onMessage: (data) => {
-            console.log('PersonaSync AI: Google Chat message detected:', data);
+        onMessage: async (data) => {
+            const node = data.element;
+
+            // 1. Bulk View Protection: Ensure node is in the main chat area
+            if (node && !node.closest('[role="main"]') && !node.closest('div[jsname="j90A0b"]')) {
+                return;
+            }
+
+            console.log(`PersonaSync AI: [GoogleChat] Message detected: "${data.text.substring(0, 30)}"`);
+
+            // 2. Persist message (Awaited for thread integrity)
+            await new Promise(resolve => {
+                chrome.runtime.sendMessage({
+                    type: 'MESSAGE_DETECTED',
+                    data: {
+                        platform: 'google_chat',
+                        chat: data.sender || 'Unknown',
+                        message: data.text,
+                        sender: data.sender,
+                        direction: data.isOutgoing ? 'outgoing' : 'incoming',
+                        isOutgoing: data.isOutgoing,
+                        timestamp: data.timestamp
+                    }
+                }, () => resolve());
+            });
+
             window.PersonaSyncSuggestionManager?.requestSuggestion(data);
         }
     });
@@ -92,5 +117,25 @@
     if (window.location.hostname.includes('google.com') && (window.location.pathname.includes('chat') || window.location.hash.includes('chat'))) {
         console.log('PersonaSync AI: Initializing Google Chat platform');
         observer.startObserving();
+
+        // --- Attachment UI Integration ---
+        const findAndAttach = () => {
+            if (!window.PersonaSyncAttachmentUI) return;
+            const root = document.querySelector('[role="main"]') || document.body;
+            const inputSelectors = [GCHAT_CONFIG.selectors.input, '[role="textbox"]', '[contenteditable="true"]'];
+
+            const el = window.PersonaSyncAttachmentUI.findComposeBox(inputSelectors, root);
+            if (el) {
+                // Google Chat rounded bar is usually the parent or grandparent with specific role
+                const capsule = el.closest('[role="complementary"]') ||
+                    el.closest('[jsname="j90A0b"]') ||
+                    el.parentElement;
+
+                window.PersonaSyncAttachmentUI.attach(el, capsule);
+            }
+        };
+
+        setInterval(findAndAttach, 2000);
+        // ------------------------------------
     }
 })();

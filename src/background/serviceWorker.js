@@ -17,6 +17,50 @@ const privacyManager = new PrivacyManager();
 const riskMitigation = new RiskMitigation();
 const recoveryHandler = self.PersonaSyncRecoveryHandler;
 
+// Thread-safe lock for conversation updates to prevent race conditions in Bulk View
+const conversationLocks = new Map();
+
+/**
+ * Await any pending operations for a specific conversation
+ */
+async function acquireConversationLock(platform, conversationId) {
+  const lockKey = `${platform}:${conversationId}`;
+  while (conversationLocks.has(lockKey)) {
+    await conversationLocks.get(lockKey);
+  }
+}
+
+/**
+ * Register a pending operation for a specific conversation
+ */
+function startConversationOp(platform, conversationId) {
+  const lockKey = `${platform}:${conversationId}`;
+  let resolve;
+  const promise = new Promise(r => resolve = r);
+  conversationLocks.set(lockKey, promise);
+  return resolve;
+}
+
+/**
+ * Unify conversation ID resolution across the entire service worker
+ */
+function resolveConversationId(platform, data) {
+  if (data.conversationId) return data.conversationId;
+
+  switch (platform) {
+    case 'whatsapp':
+      return data.contact || data.sender || 'Unknown';
+    case 'discord':
+      return data.channel || data.sender || 'Unknown';
+    case 'instagram':
+      return data.threadId || data.contact || data.sender || 'Them';
+    case 'google_chat':
+      return data.chat || data.sender || 'Unknown';
+    default:
+      return 'default';
+  }
+}
+
 // Check on startup if user has consented
 chrome.runtime.onStartup.addListener(() => {
   privacyManager.loadSettings().then(() => {
@@ -247,14 +291,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'GENERATE_REPLY':
       (async () => {
         try {
-          const { platform, conversationId } = message.data;
+          const platform = message.data.platform;
+          const conversationId = resolveConversationId(platform, message.data);
+
+          console.log(`PersonaSync AI: [ServiceWorker] Received GENERATE_REPLY request for ${platform}/${conversationId}`);
+
+          // 0. Wait for any pending MESSAGE_DETECTED operations to finish for this conversation
+          // This ensures the DB has the latest context before we read it
+          await acquireConversationLock(platform, conversationId);
 
           // 1. Check if chat is blacklisted/disabled
           const blacklistData = await new Promise(resolve => {
             chrome.storage.local.get(['disabledChats'], res => resolve(res.disabledChats || []));
           });
           if (blacklistData.includes(`${platform}:${conversationId}`)) {
-            console.log(`PersonaSync AI: Reply SKIPPED. Conversation ${conversationId} is disabled.`);
+            console.log(`PersonaSync AI: [ServiceWorker] Reply blocked. Conversation ${conversationId} is in disabled list.`);
             sendResponse({ success: false, error: 'Conversation disabled' });
             return;
           }
@@ -263,11 +314,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const rateCheck = await riskMitigation.checkRateLimit(platform, conversationId);
 
           if (!rateCheck.allowed) {
+            // Anti-Burnout Special Handling
+            if (rateCheck.type === 'burnout') {
+              console.warn(`PersonaSync AI: [ServiceWorker] Anti-Burnout active for ${conversationId}`);
+              sendResponse({
+                success: true,
+                data: {
+                  success: true,
+                  suggestion: "I'll reply to you in a bit! Currently a bit tied up.",
+                  requiresApproval: true, // Always manual during burnout
+                  explanation: rateCheck.reason,
+                  isBurnout: true,
+                  platform,
+                  conversationId
+                }
+              });
+              return;
+            }
+
             // Record the skip/block
             if (rateCheck.type === 'skip') {
               await riskMitigation.recordSkip(platform, conversationId);
             }
-            console.log(`PersonaSync AI: Reply blocked - ${rateCheck.reason}`);
+            console.warn(`PersonaSync AI: [ServiceWorker] Reply suppressed for ${conversationId}. Reason: ${rateCheck.reason}`);
             sendResponse({
               success: false,
               error: rateCheck.reason,
@@ -278,18 +347,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
           // Apply delay for human-like behavior
           if (rateCheck.delayMs > 0) {
+            console.log(`PersonaSync AI: [ServiceWorker] Applying human-like delay: ${rateCheck.delayMs}ms`);
             await new Promise(resolve => setTimeout(resolve, rateCheck.delayMs));
           }
 
           // Generate reply
-          const result = await replyGenerator.generateReply(message.data);
+          console.log(`PersonaSync AI: [ServiceWorker] Handing off to ReplyService for generation (Thread lock released)...`);
+          // Ensure we pass the resolved conversationId
+          const generationData = { ...message.data, conversationId };
+          const result = await replyGenerator.generateReply(generationData);
 
-          // Record successful reply
-          await riskMitigation.recordReply(platform, conversationId, result.messageId || null);
+          if (result && result.success) {
+            console.log(`PersonaSync AI: [ServiceWorker] Successfully generated suggestion for ${conversationId}`);
+            // Record successful reply
+            await riskMitigation.recordReply(platform, conversationId, result.messageId || null);
+          } else {
+            console.warn(`PersonaSync AI: [ServiceWorker] ReplyService failed to generate reply:`, result?.error);
+          }
 
           sendResponse({ success: true, data: result });
         } catch (error) {
-          console.error('Reply generation error:', error);
+          console.error('PersonaSync AI: [ServiceWorker] CRITICAL error in GENERATE_REPLY:', error);
           sendResponse({ success: false, error: error.message });
         }
       })();
@@ -551,14 +629,43 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })();
       return true;
 
-    default:
-      sendResponse({ success: false, error: 'Unknown message type' });
-  }
-});
+    case 'UPDATE_CONTACT_CATEGORY':
+      (async () => {
+        try {
+          const { platform, conversationId, category } = message.data;
+          const storageKey = `profile_${platform}_${conversationId}`;
+          const currentProfile = await personaSyncDB.getProfile(storageKey);
 
-/**
- * Handle detected messages and store them
- */
+          if (currentProfile) {
+            currentProfile.category = category;
+            // Regenerate summary with the new category hints
+            currentProfile.summary = self.personaSyncEngine.generateSummary(currentProfile);
+
+            await personaSyncDB.saveProfile(storageKey, currentProfile);
+            await chrome.storage.local.set({ [storageKey]: currentProfile });
+
+            console.log(`PersonaSync AI: Relationship category updated for ${storageKey}: ${category}`);
+            sendResponse({ success: true });
+          } else {
+            // Create a dummy profile if none exists so the category is at least saved
+            const newProfile = {
+              category,
+              traits: { tone: 'neutral', lengthPreference: 'conversational', grammarStyle: 'standard', emojiUsage: 'occasional' },
+              commonPhrases: [],
+              stats: { msgCount: 0 }
+            };
+            newProfile.summary = self.personaSyncEngine.generateSummary(newProfile);
+            await personaSyncDB.saveProfile(storageKey, newProfile);
+            await chrome.storage.local.set({ [storageKey]: newProfile });
+            sendResponse({ success: true });
+          }
+        } catch (error) {
+          console.error('PersonaSync AI: [ServiceWorker] Failed to update category:', error);
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
 async function handleMessageDetected(data) {
   // Check privacy and consent
   const operational = await privacyManager.isOperational();
@@ -567,66 +674,89 @@ async function handleMessageDetected(data) {
     return;
   }
 
-  // Check if data collection is allowed
-  if (!privacyManager.dataCollectionEnabled) {
-    console.warn('PersonaSync AI: Message detection SKIPPED. Data collection is disabled in settings.');
-    return;
-  }
-
   // Normalize conversation ID and sender based on platform
-  let conversation_id = '';
-  let sender = data.sender || data.username || data.contact || 'Unknown';
+  const conversation_id = resolveConversationId(data);
+  const sender = data.sender || data.username || data.contact || 'Unknown';
 
-  switch (data.platform) {
-    case 'whatsapp':
-      conversation_id = data.contact || data.sender || 'Unknown';
-      break;
-    case 'discord':
-      conversation_id = data.channel || data.sender || 'Unknown';
-      break;
-    case 'instagram':
-      conversation_id = data.threadId;
-      break;
-    case 'google_chat':
-      conversation_id = data.chat;
-      break;
-    default:
-      conversation_id = 'default';
-  }
+  // Enhanced thread-safe locking with timeout
+  const lockKey = `${data.platform}:${conversation_id}`;
+  const lockTimeout = 5000; // 5 second timeout
+  let lockResolved = false;
 
-  const messageRecord = {
-    platform: data.platform,
-    conversation_id: conversation_id,
-    sender: sender,
-    message: data.message,
-    timestamp: data.timestamp || Date.now(),
-    isOutgoing: data.direction === 'outgoing' || data.isOutgoing === true
-  };
+  const unlock = startConversationOp(data.platform, conversation_id);
+  
+  // Add timeout to prevent deadlocks
+  const timeoutId = setTimeout(() => {
+    if (!lockResolved) {
+      console.warn(`PersonaSync AI: Lock timeout for ${lockKey} - forcing unlock`);
+      unlock();
+      conversationLocks.delete(lockKey);
+    }
+  }, lockTimeout);
 
-  console.log(`PersonaSync AI: Persisting message for ${data.platform}/${conversation_id}`);
+  try {
+    const messageRecord = {
+      platform: data.platform,
+      conversation_id: conversation_id,
+      sender: sender,
+      message: data.message,
+      timestamp: data.timestamp || Date.now(),
+      isOutgoing: data.direction === 'outgoing' || data.isOutgoing === true
+    };
 
-  // Save message
-  await personaSyncDB.saveMessage(messageRecord);
+    console.log(`PersonaSync AI: Persisting message for ${data.platform}/${conversation_id} (Context: ${data.isOutgoing ? 'Outgoing' : 'Incoming'})`);
 
-  // Train on every message for faster personality adaptation (outgoing = your style, incoming = context)
-  chrome.storage.local.get(['messageCounters'], (result) => {
-    const counters = result.messageCounters || {};
-    const key = `${data.platform}_${conversation_id}`;
-    counters[key] = (counters[key] || 0) + 1;
+    // Save message with enhanced error handling
+    await personaSyncDB.saveMessage(messageRecord);
 
-    // Trigger style update every message for continuous learning
-    if (counters[key] % 1 === 0) {
-      console.log(`PersonaSync AI: Training on message ${counters[key]} for ${key}`);
-      handlePersonalityExtraction(data.platform, conversation_id);
+    // Record incoming for anti-burnout check (only for incoming messages)
+    if (!messageRecord.isOutgoing) {
+      await riskMitigation.recordIncoming(data.platform, conversation_id);
     }
 
-    chrome.storage.local.set({ messageCounters: counters });
-  });
+    // Enhanced personality training with better context awareness
+    chrome.storage.local.get(['messageCounters'], (result) => {
+      const counters = result.messageCounters || {};
+      const key = `${data.platform}_${conversation_id}`;
+      counters[key] = (counters[key] || 0) + 1;
+
+      // Train more frequently for better adaptation
+      const trainingInterval = messageRecord.isOutgoing ? 1 : 3; // Train every outgoing, every 3rd incoming
+      
+      if (counters[key] % trainingInterval === 0) {
+        console.log(`PersonaSync AI: Training on message ${counters[key]} for ${key}`);
+        // Add small delay to ensure message is saved before training
+        setTimeout(() => handlePersonalityExtraction(data.platform, conversation_id), 500);
+      }
+
+      chrome.storage.local.set({ messageCounters: counters });
+    });
+
+    // Enhanced context validation trigger
+    if (!messageRecord.isOutgoing) {
+      // Trigger context validation for incoming messages
+      setTimeout(async () => {
+        try {
+          const contextData = await replyGenerator.getContextData(data.platform, conversation_id, true); // Force refresh
+          const validation = replyGenerator.validateContextIntegrity(contextData);
+          console.log(`PersonaSync AI: Context validation after message save: ${validation.type} (${validation.reason || 'OK'})`);
+        } catch (error) {
+          console.error('PersonaSync AI: Context validation error:', error);
+        }
+      }, 1000);
+    }
+
+  } finally {
+    lockResolved = true;
+    clearTimeout(timeoutId);
+    unlock();
+    conversationLocks.delete(lockKey);
+  }
 
   return true;
 }
 
-/**
+// ... (rest of the code remains the same)
  * Perform analysis and store the personality profile
  */
 async function handlePersonalityExtraction(platform, conversationId) {

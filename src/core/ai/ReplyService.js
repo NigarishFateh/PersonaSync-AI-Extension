@@ -6,6 +6,12 @@
 class ReplyService {
     constructor() {
         this.approvalMode = 'auto-send';
+        this.contextCache = new Map(); // Cache context to reduce DB calls
+        this.contextCacheExpiry = 5000; // 5 seconds cache
+        this.contextValidator = new PersonaSyncContextValidator(); // Initialize validator
+        this.bulkViewManager = new PersonaSyncBulkViewContextManager(); // Initialize bulk view manager
+        this.moodAnalyzer = new PersonaSyncMoodAnalyzer(); // Initialize mood analyzer
+        this.contactProfileManager = new PersonaSyncContactProfileManager(); // Initialize contact profile manager
         this.loadSettings();
     }
 
@@ -27,112 +33,162 @@ class ReplyService {
         const incomingMessage = data.incomingMessage || data.text || '';
         const conversationId = data.conversationId || data.contact || data.sender;
         const { platform, sender, selectedModel } = data;
-        console.log(`PersonaSync AI: [ReplyService] Generating reply for ${platform}/${conversationId} (Model: ${selectedModel})`);
-        try {
 
+        console.log(`PersonaSync AI: [ReplyService] Starting generation cycle for ${platform}/${conversationId}`);
+
+        try {
             // Ensure approval mode is up to date
             await this.loadSettings();
 
-            // Get conversation context
+            // 1. Get and Validate Conversation Context with enhanced validation
             const contextData = await this.getContextData(platform, conversationId);
+            
+            // Apply context validation layer
+            const validationResult = this.contextValidator.validateContext(contextData);
+            
+            // Use validated context or fallback
+            let finalContext = contextData;
+            if (!validationResult.isValid) {
+                console.warn(`PersonaSync AI: [ReplyService] Context validation failed (${validationResult.reason}). Using fallback.`);
+                
+                if (validationResult.fallbackToNew) {
+                    // Use new conversation fallback
+                    finalContext = this.contextValidator.generateFallbackContext({ validationResult });
+                } else {
+                    // Try to repair the context
+                    finalContext = this.contextValidator.repairContext(contextData);
+                }
+            } else {
+                console.log(`PersonaSync AI: [ReplyService] Context validation passed: ${validationResult.type}`);
+            }
 
-            // Enhanced mood detection from conversation history
-            const moodAnalysis = this.detectMood(contextData.messages, contextData.tone);
-            console.log(`PersonaSync AI: [ReplyService] Detected mood: ${moodAnalysis.mood} (confidence: ${moodAnalysis.confidence})`, moodAnalysis.signals);
+            // Store validation result for use in prompt building
+            finalContext.validationResult = validationResult;
 
-            // Get personality profile
+            // Determine if we should proceed with context or treat as new
+            const hasHistory = finalContext.messages && finalContext.messages.length > 1;
+
+            // 2. Get or create contact profile
+            const contactProfile = await this.contactProfileManager.getOrCreateProfile(conversationId, platform, sender);
+            console.log(`PersonaSync AI: [ReplyService] Contact profile: ${contactProfile.contactName} (${contactProfile.category})`);
+
+            // 3. Enhanced mood detection with validated context
+            const moodAnalysis = this.detectMood(hasHistory ? finalContext.messages : [], finalContext.tone);
+            console.log(`PersonaSync AI: [ReplyService] Detected mood: ${moodAnalysis.mood} (${moodAnalysis.confidence})`);
+
+            // 4. Update contact profile with interaction data
+            await this.contactProfileManager.updateProfile(conversationId, {
+                platform,
+                contactName: sender,
+                mood: moodAnalysis.mood,
+                moodConfidence: moodAnalysis.confidence,
+                timestamp: Date.now()
+            });
+
+            // 5. Get personality profile
             const profileKey = `profile_${platform}_${conversationId}`;
             const profile = await new Promise(resolve => {
                 chrome.storage.local.get([profileKey], res => resolve(res[profileKey]));
             });
 
-            // Detect intent for better awareness
+            // 6. Detect intent for better awareness
             const intent = this.detectIntent(incomingMessage);
 
-            // Fetch a "Global Persona" if this chat is young
+            // 7. Fetch a "Global Persona" if this chat is young or context is missing
             let styleSummary = profile ? profile.summary : "Casual and friendly.";
-            if (!profile || profile.stats.msgCount < 5) {
+            if (!profile || (profile.stats && profile.stats.msgCount < 5)) {
                 const globalProfile = await this.getGlobalBaseline();
                 if (globalProfile) styleSummary = globalProfile.summary;
             }
 
-            // Fetch overrides for prompt
+            // 8. Fetch user interface preferences
             const uiPrefsData = await new Promise(resolve => {
                 chrome.storage.sync.get(['uiPrefs'], res => resolve(res.uiPrefs || {}));
             });
 
-            // Get mood-based instructions
+            // 9. Get mood-based instructions
             const moodInstructions = this.getMoodBasedInstructions(moodAnalysis.mood);
 
-            // Build prompt with mood integration
+            // 10. Get contact-based adaptations
+            const contactAdaptations = this.contactProfileManager.getReplyAdaptation(conversationId);
+
+            // 11. Build prompt with mood and contact awareness
             const prompt = this.buildPrompt({
                 profile: profile,
                 styleSummary,
-                context: contextData.contextSummary || `Responding to ${sender}`,
+                context: hasHistory ? finalContext.contextSummary : null,
+                isNewConversation: !hasHistory,
                 mood: moodAnalysis.mood,
                 moodConfidence: moodAnalysis.confidence,
                 moodInstructions: moodInstructions,
+                contactProfile: contactProfile,
+                contactAdaptations: contactAdaptations,
                 platformTone: this.getPlatformTone(platform),
                 inputMessage: incomingMessage,
                 intent,
+                validation: finalContext.validationResult, // Pass validation info to prompt builder
                 overrides: {
                     style: uiPrefsData.styleOverride || 'auto',
                     emoji: uiPrefsData.emojiIntensity || 50
                 }
             });
 
-            // 1. Generate suggestion using AI API
+            // 9. Generate suggestion using AI API with enhanced error handling
             let suggestion = await this.generateFromAI(
-                selectedModel,
+                selectedModel || 'smart',
                 prompt,
-                "I appreciate your message. Let me think about that."
+                {
+                    temperature: 0.7,
+                    max_tokens: 150,
+                    confidence: moodAnalysis.confidence,
+                    validation: finalContext.validationResult,
+                    intent,
+                    hasHistory
+                },
+                "I'm thinking..."
             );
 
-            // 2. Humanization/Variability Check (Anti-pattern repetition detection)
-            const recentMsgs = await personaSyncDB.getMessages(platform, conversationId, 3);
-            const outgoing = recentMsgs.filter(m => m.isOutgoing).map(m => m.message.toLowerCase().trim());
-
-            if (outgoing.includes(suggestion.toLowerCase().trim())) {
-                console.log('PersonaSync AI: Repetitive reply detected. Re-generating with variability hint...');
-                const betterPrompt = prompt + "\n\n# VARIABILITY HINT\nYour previous response was too similar. Change the wording or structure significantly while keeping the style.";
-                suggestion = await this.generateFromAI(
-                    selectedModel,
-                    betterPrompt,
-                    suggestion // fallback to original if second try fails
-                );
-            }
-
-            // 3. Humanization Layer (Post-processing)
-            const globalScope = (typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope')
-                ? self : (typeof window !== 'undefined' ? window : globalThis);
-
-            if (globalScope.personaSyncHumanizer) {
-                console.log('PersonaSync AI: Applying humanization layer...');
-                suggestion = globalScope.personaSyncHumanizer.humanize(suggestion, profile, {
+            // 10. Humanize and validate the response
+            const humanized = this.humanizeResponse(suggestion, {
                     styleOverride: uiPrefsData.styleOverride,
                     emojiIntensity: uiPrefsData.emojiIntensity
                 });
-            }
 
-            // Determine if approval is needed
-            let requiresApproval = this.approvalMode === 'manual';
-            if (this.approvalMode === 'smart') {
-                // Smart logic: auto-send if it's a short greeting/ack, manual for questions/long statements
-                const isSimple = intent === 'greeting' || intent === 'short-ack' || suggestion.length < 30;
-                requiresApproval = !isSimple;
-                console.log(`PersonaSync AI: [Smart Mode] ${isSimple ? 'Auto-approving simple reply' : 'Requires manual approval for complex reply'}`);
-            }
+            // 12. Approval Decision
+            const requiresApproval = this.determineApproval({
+                mood: moodAnalysis.mood,
+                confidence: moodAnalysis.confidence,
+                isNewConversation: !hasHistory,
+                intent,
+                validation: finalContext.validationResult
+            });
+
+            // 12. Invalidate context cache to ensure fresh data for next request
+            this.invalidateContextCache(platform, conversationId);
+
+            console.log(`PersonaSync AI: [ReplyService] Generation complete - requires approval: ${requiresApproval}`);
 
             return {
                 success: true,
-                suggestion: suggestion.trim(),
+                suggestion: humanized,
                 requiresApproval,
+                explanation: this.generateExplanation({
+                    profile,
+                    mood: moodAnalysis.mood,
+                    confidence: moodAnalysis.confidence,
+                    validation: finalContext.validationResult,
+                    intent,
+                    hasHistory
+                }),
                 platform,
                 conversationId,
-                sender
+                contextType: finalContext.validationResult.type,
+                hasHistory,
+                messageId: this.generateMessageId(),
+                validationResult: finalContext.validationResult
             };
         } catch (error) {
-            console.error('Reply generation failed:', error);
+            console.error('PersonaSync AI: [ReplyService] Critical failure in generation cycle:', error);
             return {
                 success: false,
                 error: error.message,
@@ -142,34 +198,167 @@ class ReplyService {
     }
 
     /**
-     * Build prompt with system guidelines
+     * Generate a human-friendly explanation for the suggestion
+     */
+    generateExplanation(params, validation, intent) {
+        const { profile, mood, moodConfidence } = params;
+        const reasons = [];
+
+        // 1. Context Reason
+        if (validation.type === 'ongoing_thread') {
+            reasons.push("I analyzed your chat history to maintain the flow.");
+        } else if (validation.type === 'new_conversation' || validation.type === 'first_message') {
+            reasons.push("This is a fresh interaction, so I'm establishing a friendly start.");
+        }
+
+        // 2. Personality Reason
+        if (profile && profile.traits) {
+            reasons.push(`I used your ${profile.traits.tone} tone and ${profile.traits.lengthPreference} length habits.`);
+        } else {
+            reasons.push("I'm using a neutral, polite baseline as I learn your style.");
+        }
+
+        // 3. Mood Reason
+        if (mood !== 'neutral' && moodConfidence > 0.6) {
+            reasons.push(`I detected a ${mood} vibe, so I adjusted the empathy accordingly.`);
+        }
+
+        // 4. Intent Reason
+        if (intent === 'question') {
+            reasons.push("I focused on providing a helpful answer to their query.");
+        } else if (intent === 'greeting') {
+            reasons.push("I matched their energy with a quick, mirrored greeting.");
+        }
+
+        return reasons.length > 0 ? reasons.join(' ') : "I followed your general communication style.";
+    }
+
+    /**
+     * Enhanced context validation with detailed logging
+     */
+    validateContextIntegrity(contextData) {
+        if (!contextData) {
+            console.warn('PersonaSync AI: [ReplyService] Context validation failed - missing data');
+            return { isValid: false, reason: 'missing_data', fallbackToNew: true };
+        }
+
+        const { messages, contextSummary } = contextData;
+
+        // 1. Structure Check
+        if (!Array.isArray(messages)) {
+            console.warn('PersonaSync AI: [ReplyService] Context validation failed - malformed structure');
+            return { isValid: false, reason: 'malformed_structure', fallbackToNew: true };
+        }
+
+        console.log(`PersonaSync AI: [ReplyService] Context validation - messages: ${messages.length}, summary: "${contextSummary}"`);
+
+        // 2. Edge Case: First Message / New Conversation
+        if (messages.length === 0) {
+            console.log('PersonaSync AI: [ReplyService] Context validation - new conversation detected');
+            return { isValid: true, type: 'new_conversation', fallbackToNew: true };
+        }
+
+        if (messages.length === 1) {
+            console.log('PersonaSync AI: [ReplyService] Context validation - first message detected');
+            return { isValid: true, type: 'first_message', fallbackToNew: true };
+        }
+
+        // 3. Content Integrity - Enhanced filtering
+        const usefulMessages = messages.filter(m => {
+            const hasContent = m.message && m.message.trim().length > 0;
+            const notTooRecent = Date.now() - m.timestamp > 1000; // Not from last 1 second
+            return hasContent && notTooRecent;
+        });
+
+        if (usefulMessages.length < 2) {
+            console.warn(`PersonaSync AI: [ReplyService] Context validation - sparse context (${usefulMessages.length} useful messages)`);
+            return { isValid: true, type: 'sparse_context', fallbackToNew: true };
+        }
+
+        // 4. Summary Check
+        if (!contextSummary || contextSummary.includes('undefined') || contextSummary.length < 10) {
+            console.warn('PersonaSync AI: [ReplyService] Context validation - corrupt summary');
+            return { isValid: false, reason: 'corrupt_summary', fallbackToNew: true };
+        }
+
+        // 5. Conversation Flow Check - Ensure chronological order
+        const timestamps = messages.map(m => m.timestamp).filter(t => t > 0);
+        if (timestamps.length !== messages.length) {
+            console.warn('PersonaSync AI: [ReplyService] Context validation - invalid timestamps');
+            return { isValid: false, reason: 'invalid_timestamps', fallbackToNew: true };
+        }
+
+        // Check if messages are in chronological order
+        const isChronological = timestamps.every((timestamp, index) => {
+            return index === 0 || timestamp >= timestamps[index - 1];
+        });
+
+        if (!isChronological) {
+            console.warn('PersonaSync AI: [ReplyService] Context validation - non-chronological messages');
+            return { isValid: false, reason: 'non_chronological', fallbackToNew: true };
+        }
+
+        console.log(`PersonaSync AI: [ReplyService] Context validation passed - ongoing thread (${messages.length} messages)`);
+        return { isValid: true, type: 'ongoing_thread', fallbackToNew: false };
+    }
+
+    /**
+     * Build prompt with system guidelines and contact awareness
      */
     buildPrompt(params) {
         const {
             profile,
             styleSummary,
-            context = "No previous context",
+            context,
             inputMessage,
             intent = "reply",
             mood = 'neutral',
             moodConfidence = 0.5,
-            moodInstructions = null
+            moodInstructions = null,
+            contactProfile = null,
+            contactAdaptations = null,
+            validation = null
         } = params;
+
+        // Build Context Section
+        let contextSection = '';
+        if (params.isNewConversation || !context) {
+            contextSection = `# CONTEXT: NEW CONVERSATION\nThis is the very first message from the user. Respond appropriately without referring to any past interactions.`;
+        } else {
+            contextSection = `# CONTEXT: ONGOING CONVERSATION\nUse the following history to maintain continuity and respond naturally to the flow:\n${context}`;
+        }
 
         // Load Overrides from Storage (Synced from popup)
         const overrides = params.overrides || { style: 'auto', emoji: 50 };
         let finalStyleSummary = styleSummary;
-        if (overrides.style === 'formal') finalStyleSummary = "User style: professional, formal, and precise. No slang.";
-        if (overrides.style === 'casual') finalStyleSummary = "User style: very casual, informal, and relaxed. Uses slang.";
+        let toneConstraint = "";
+        let presetLengthHint = null;
 
-        const grammarHint = (overrides.style === 'casual' || (profile && profile.traits.grammarStyle === 'casual/imperfect'))
-            ? "Occasionally use minor typos or informal grammar (e.g., 'dont' instead of 'don't')."
+        if (overrides.style === 'professional') {
+            toneConstraint = "Maintain a Polished & Professional tone. Avoid slang. Use proper punctuation.";
+            finalStyleSummary = `${styleSummary}\nOVERRIDE: ${toneConstraint}`;
+        } else if (overrides.style === 'chill') {
+            toneConstraint = "Keep it very Chill & Relaxed. Use lowercase where natural and casual slang.";
+            finalStyleSummary = `${styleSummary}\nOVERRIDE: ${toneConstraint}`;
+        } else if (overrides.style === 'funny') {
+            toneConstraint = "Be Funny & Witty. Add a touch of humor or lightheartedness to the response.";
+            finalStyleSummary = `${styleSummary}\nOVERRIDE: ${toneConstraint}`;
+        } else if (overrides.style === 'short') {
+            toneConstraint = "Be extremely Short & Sweet. Use minimum words to convey the message.";
+            presetLengthHint = "Keep reply ultra-short (under 15 words).";
+            finalStyleSummary = `${styleSummary}\nOVERRIDE: ${toneConstraint}`;
+        }
+
+        const grammarHint = (['chill', 'funny'].includes(overrides.style) || (profile && profile.traits.grammarStyle === 'casual/imperfect'))
+            ? "Occasionally use minor typos or informal grammar (e.g., 'dont' instead of 'don't') if it matches the 'chill' vibe."
             : "Use correct grammar.";
 
-        // Enhanced emoji handling with mood-based instructions
+        // Enhanced emoji handling with mood and contact-based instructions
         let emojiHint = "Use emojis sparingly.";
         if (moodInstructions && moodInstructions.emojiPolicy) {
             emojiHint = moodInstructions.emojiPolicy;
+        } else if (contactAdaptations && contactAdaptations.emojiPolicy) {
+            emojiHint = contactAdaptations.emojiPolicy;
         } else {
             const emojiIntensity = overrides.emoji || 50;
             if (emojiIntensity > 80) emojiHint = "Use many emojis, including stringing 2-3 together.";
@@ -180,22 +369,39 @@ class ReplyService {
             } else if (emojiIntensity < 10) emojiHint = "Do not use any emojis.";
         }
 
-        // Enhanced tone and length instructions with mood integration
+        // Enhanced tone and length instructions with mood and contact integration
         let toneHint = "Match the conversation tone naturally.";
-        let lengthHint = "Keep reply concise (under 40 words).";
-        
+        let lengthHint = presetLengthHint || "Keep reply concise (under 40 words).";
+
         if (moodInstructions && moodInstructions.tone) {
             toneHint = moodInstructions.tone;
-        }
-        
-        if (moodInstructions && moodInstructions.length) {
-            lengthHint = moodInstructions.length;
+        } else if (contactAdaptations && contactAdaptations.toneHint) {
+            toneHint = contactAdaptations.toneHint;
         }
 
-        // Style guidance with mood integration
+        if (moodInstructions && moodInstructions.length) {
+            lengthHint = presetLengthHint ? `${presetLengthHint} (Also: ${moodInstructions.length})` : moodInstructions.length;
+        } else if (contactAdaptations && contactAdaptations.lengthHint) {
+            lengthHint = contactAdaptations.lengthHint;
+        }
+
+        // Style guidance with mood and contact integration
         let styleHint = "Follow user's personal writing style.";
         if (moodInstructions && moodInstructions.style) {
             styleHint = moodInstructions.style;
+        } else if (contactAdaptations && contactAdaptations.styleHint) {
+            styleHint = contactAdaptations.styleHint;
+        }
+
+        // Add contact-specific context
+        let contactSection = '';
+        if (contactProfile) {
+            contactSection = `
+# CONTACT PROFILE
+Contact Name: ${contactProfile.contactName}
+Category: ${contactProfile.category}
+Relationship Type: ${contactProfile.category.charAt(0).toUpperCase() + contactProfile.category.slice(1)}
+`;
         }
 
         return `
@@ -204,6 +410,8 @@ You are the user in a chat conversation. Respond naturally, and strictly followi
 
 # USER STYLE PROFILE
 ${finalStyleSummary}
+
+${contactSection}
 
 # STYLE GUIDELINES
 1. GRAMMAR: ${grammarHint}
@@ -218,13 +426,12 @@ Length Guidance: ${lengthHint}
 
 # CONTEXT & INTENT
 Expected Intent: ${intent}
-Conversation Context: 
-${context}
+${contextSection}
 
 # GUARDRAILS
 1. SAFETY: Never discuss politics, religion, or sensitive topics.
 2. NO META: Do not say "Okay," "Here is a reply:", or use quotes. Just the message.
-3. NO REPETITION: Do not repeat what the user just said.
+3. NO REPETITION: Do not repeat what the user just said or phrasing you just used.
 4. FALLBACK: If the message is a greeting (Hi, Hello), respond with a matched style greeting.
 
 # INPUT
@@ -234,165 +441,17 @@ User Message: "${inputMessage}"
     }
 
     /**
-     * Enhanced mood detection from conversation history
+     * Enhanced mood detection using MoodAnalyzer
      */
-    detectMood(messages, tone) {
+    async detectMood(messages, tone) {
         if (!messages || messages.length === 0) {
-            return { mood: 'neutral', confidence: 0.5, signals: [] };
+            return { mood: 'neutral', confidence: 0.5, signals: ['no_history'] };
         }
 
-        // Get recent messages (last 10) for mood analysis
-        const recentMessages = messages.slice(-10);
-        const signals = [];
+        // Use MoodAnalyzer for comprehensive analysis
+        const conversationId = messages[0]?.conversationId || 'unknown';
+        const platform = messages[0]?.platform || 'unknown';
         
-        // 1. Analyze emotional patterns
-        let emotionScores = { happy: 0, busy: 0, serious: 0, neutral: 0 };
-        let totalMessages = 0;
-
-        for (const msg of recentMessages) {
-            if (!msg.message) continue;
-            
-            const text = msg.message.toLowerCase();
-            totalMessages++;
-
-            // Happy signals
-            if (text.includes('😊') || text.includes('😂') || text.includes('❤️') || 
-                text.includes('great') || text.includes('awesome') || text.includes('love') ||
-                text.includes('excited') || text.includes('wonderful') || text.includes('fantastic')) {
-                emotionScores.happy++;
-                signals.push('positive_emoji_or_word');
-            }
-
-            // Busy signals
-            if (text.includes('busy') || text.includes('work') || text.includes('meeting') ||
-                text.includes('later') || text.includes('not now') || text.includes('call back') ||
-                text.includes('occupied') || text.includes('in a meeting') || text.includes('can\'t talk')) {
-                emotionScores.busy++;
-                signals.push('busy_indicator');
-            }
-
-            // Serious signals
-            if (text.includes('serious') || text.includes('important') || text.includes('urgent') ||
-                text.includes('need to discuss') || text.includes('formal') || text.includes('professional') ||
-                text.includes('meeting') || text.includes('project') || text.includes('deadline')) {
-                emotionScores.serious++;
-                signals.push('serious_tone');
-            }
-
-            // Neutral signals (default)
-            if (text.length < 10 && !text.includes('?') && !text.includes('!')) {
-                emotionScores.neutral++;
-                signals.push('short_neutral');
-            }
-        }
-
-        // 2. Analyze message timing and length patterns
-        const avgMessageLength = recentMessages.reduce((sum, m) => sum + (m.message || '').length, 0) / totalMessages;
-        
-        // Short, quick messages often indicate busy mood
-        if (avgMessageLength < 15) {
-            emotionScores.busy += 0.5;
-            signals.push('short_messages');
-        }
-
-        // Long, detailed messages often indicate serious mood
-        if (avgMessageLength > 50) {
-            emotionScores.serious += 0.5;
-            signals.push('long_messages');
-        }
-
-        // 3. Analyze response timing (if available)
-        const timeGaps = [];
-        for (let i = 1; i < recentMessages.length; i++) {
-            const timeDiff = recentMessages[i].timestamp - recentMessages[i-1].timestamp;
-            if (timeDiff > 0 && timeDiff < 300000) { // Within 5 minutes
-                timeGaps.push(timeDiff);
-            }
-        }
-
-        const avgTimeGap = timeGaps.length > 0 ? timeGaps.reduce((a, b) => a + b, 0) / timeGaps.length : 60000;
-        
-        // Quick responses often indicate happy/engaged mood
-        if (avgTimeGap < 30000) { // Less than 30 seconds
-            emotionScores.happy += 0.3;
-            signals.push('quick_responses');
-        }
-
-        // Slow responses often indicate busy mood
-        if (avgTimeGap > 180000) { // More than 3 minutes
-            emotionScores.busy += 0.3;
-            signals.push('slow_responses');
-        }
-
-        // 4. Incorporate existing tone analysis
-        if (tone && tone.dominant) {
-            if (tone.dominant === 'joy') emotionScores.happy += 0.4;
-            if (tone.dominant === 'anger') emotionScores.serious += 0.4;
-            if (tone.dominant === 'sadness') emotionScores.serious += 0.2;
-        }
-
-        // 5. Determine dominant mood with confidence
-        const maxScore = Math.max(...Object.values(emotionScores));
-        const dominantMood = Object.keys(emotionScores).find(key => emotionScores[key] === maxScore);
-        const confidence = maxScore / totalMessages;
-
-        return {
-            mood: dominantMood || 'neutral',
-            confidence: Math.min(confidence, 1.0),
-            signals: [...new Set(signals)], // Remove duplicates
-            scores: emotionScores,
-            analysis: {
-                avgMessageLength: Math.round(avgMessageLength),
-                avgTimeGap: Math.round(avgTimeGap / 1000), // in seconds
-                messageCount: totalMessages
-            }
-        };
-    }
-
-    /**
-     * Map mood to reply behavior
-     */
-    getMoodBasedInstructions(mood) {
-        const moodInstructions = {
-            happy: {
-                emojiPolicy: "Use more emojis and positive expressions. Include 2-3 emojis naturally.",
-                tone: "Be enthusiastic, warm, and engaging. Use exclamation points occasionally.",
-                length: "Can be slightly longer (up to 50 words).",
-                style: "Use positive language and friendly expressions."
-            },
-            busy: {
-                emojiPolicy: "Use minimal or no emojis. Keep it simple.",
-                tone: "Be direct and concise. Get straight to the point.",
-                length: "Keep replies short (under 20 words).",
-                style: "Use efficient, no-fluff communication."
-            },
-            serious: {
-                emojiPolicy: "Use formal or no emojis. Keep it professional.",
-                tone: "Be formal, respectful, and thoughtful. Use proper grammar.",
-                length: "Be concise but thorough (30-40 words).",
-                style: "Use professional language and complete sentences."
-            },
-            neutral: {
-                emojiPolicy: "Use emojis sparingly and appropriately.",
-                tone: "Be balanced and natural. Match the conversation flow.",
-                length: "Keep replies moderate (25-35 words).",
-                style: "Use standard conversational language."
-            }
-        };
-
-        return moodInstructions[mood] || moodInstructions.neutral;
-    }
-    detectIntent(message) {
-        const msg = (message || '').toLowerCase();
-        if (msg.includes('?') || msg.startsWith('how') || msg.startsWith('why') || msg.startsWith('where')) return 'question';
-        if (msg.includes('thank') || msg.includes('thanks')) return 'gratitude';
-        if (msg.includes('hi ') || msg.includes('hello') || msg.includes('hey')) return 'greeting';
-        if (msg.includes('bye') || msg.includes('see you')) return 'closing';
-        if (msg.length < 5) return 'short-ack';
-        return 'statement-response';
-    }
-
-    /**
      * Aggregate messaging baseline from all stored history
      */
     async getGlobalBaseline() {
@@ -411,7 +470,7 @@ User Message: "${inputMessage}"
     /**
      * Generate response from AI providers
      */
-    async generateFromAI(model, prompt, fallback) {
+    async generateFromAI(model, prompt, fallback, context = null) {
         try {
             // Initialize AI client if not already done
             if (!this.aiClient) {
@@ -423,7 +482,7 @@ User Message: "${inputMessage}"
             const response = await this.aiClient.generateResponse(model, prompt, {
                 temperature: 0.7,
                 max_tokens: 60
-            }, fallback);
+            }, fallback, context);
 
             return response || fallback || "";
         } catch (error) {
@@ -433,37 +492,58 @@ User Message: "${inputMessage}"
     }
 
     /**
-     * Get context data for personality and conversation
+     * Enhanced context data retrieval with bulk view support
      */
-    async getContextData(platform, conversationId) {
+    async getContextData(platform, conversationId, forceRefresh = false) {
+        const cacheKey = `${platform}:${conversationId}`;
+        const now = Date.now();
+
+        // Check cache first (unless force refresh)
+        if (!forceRefresh && this.contextCache.has(cacheKey)) {
+            const cached = this.contextCache.get(cacheKey);
+            if (now - cached.timestamp < this.contextCacheExpiry) {
+                console.log(`PersonaSync AI: [ReplyService] Using cached context for ${platform}/${conversationId}`);
+                return cached.data;
+            }
+        }
+
         try {
-            const raw = await personaSyncDB.getMessages(platform, conversationId, 50);
+            console.log(`PersonaSync AI: [ReplyService] Fetching fresh context for ${platform}/${conversationId}`);
+            
+            // Use bulk view manager for thread-safe context retrieval
+            const contextData = await this.bulkViewManager.getConversationContext(conversationId, platform, forceRefresh);
 
-            // Deduplicate repeated phrases
-            let messages = ConversationHelpers.dedupeMessages(raw);
+            // Cache the result
+            this.contextCache.set(cacheKey, {
+                data: contextData,
+                timestamp: now
+            });
 
-            // Attach emotional context per message
-            messages = messages.map(m => ({
-                ...m,
-                __emotion: ConversationHelpers.analyzeEmotion(m.message || '')
-            }));
+            // Clean old cache entries
+            this.cleanContextCache();
 
-            // Aggregate emotional tone
-            const tone = ConversationHelpers.aggregateEmotion(messages);
-            const contextSummary = this.summarizeContext(messages, tone);
-
-            return {
-                messages,
-                tone,
-                contextSummary
-            };
+            return contextData;
         } catch (error) {
-            console.error('Error fetching context:', error);
+            console.error('PersonaSync AI: [ReplyService] Error fetching context:', error);
             return {
                 messages: [],
                 tone: null,
-                contextSummary: 'No previous context'
+                contextSummary: 'No previous context',
+                timestamp: now,
+                isFallback: true
             };
+        }
+    }
+
+    /**
+     * Clean expired context cache entries
+     */
+    cleanContextCache() {
+        const now = Date.now();
+        for (const [key, value] of this.contextCache.entries()) {
+            if (now - value.timestamp > this.contextCacheExpiry * 2) {
+                this.contextCache.delete(key);
+            }
         }
     }
 

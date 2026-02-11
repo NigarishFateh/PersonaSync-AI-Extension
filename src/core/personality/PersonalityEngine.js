@@ -120,6 +120,7 @@ class PersonalityEngine {
             commonPhrases,
             emotionalTone: this.estimateTone(outgoingMessages),
             timing: timingStats,
+            category: profile?.category || 'other',
             feedbackNote,
             lastAnalyzed: Date.now()
         };
@@ -282,14 +283,28 @@ class PersonalityEngine {
      * Generate a human-readable style summary for the LLM injection
      */
     generateSummary(profile) {
-        const { traits, commonPhrases, feedbackNote } = profile;
+        const { traits, commonPhrases, feedbackNote, category } = profile;
         const prefix = feedbackNote ? `${feedbackNote} ` : "";
         const phrasesText = commonPhrases.length > 0 ? `Commonly uses phrases like: "${commonPhrases.slice(0, 3).join('", "')}".` : '';
         const emojisText = (traits.preferredEmojis && traits.preferredEmojis.length > 0) ? `Regularly uses these emojis: ${traits.preferredEmojis.join(' ')}.` : '';
 
         const voiceHint = traits.voiceImitation === 'enabled' ? "User likely uses voice-to-text; use longer sentences with minimal punctuation." : "";
 
-        return prefix + `User style: ${traits.tone} and ${traits.lengthPreference}. ` +
+        // Category-based Tonal Adjustments
+        let categoryHint = "";
+        if (category === 'work') {
+            categoryHint = "This is a WORK relationship. Maintain a polite, professional, and respectful tone. Avoid excessive slang or over-informality.";
+        } else if (category === 'friend') {
+            categoryHint = "This is a FRIEND relationship. Use a casual, warm, and relaxed tone. Feel free to use slang and common emojis.";
+        } else if (category === 'family') {
+            categoryHint = "This is a FAMILY relationship. Use a warm, sincere, and caring tone.";
+        } else if (category === 'other' || !category) {
+            categoryHint = "This is a GENERAL relationship. Match the standard conversational style naturally.";
+        }
+
+        return prefix +
+            `RELATIONSHIP CONTEXT: ${categoryHint}\n` +
+            `User style: ${traits.tone} and ${traits.lengthPreference}. ` +
             `Grammar: ${traits.grammarStyle}. ` +
             `Emoji usage: ${traits.emojiUsage}. ${emojisText} ` +
             `Punctuation habits: ${traits.punctuationHabit}. ` +
@@ -496,6 +511,7 @@ class PersonalityEngine {
             traits: mergedTraits,
             commonPhrases: mergedPhrases,
             emotionalTone: mergedEmotionalTone,
+            category: profile2.category || profile1.category || 'other',
             timing: mergedTiming,
             vector: mergedVector,
             feedbackNote: profile1.feedbackNote || profile2.feedbackNote || '',

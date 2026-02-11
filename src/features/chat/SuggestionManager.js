@@ -194,10 +194,56 @@ class SuggestionManager {
             font-family: 'Inter', -apple-system, system-ui, sans-serif;
         `;
 
+        const burnoutWarning = data.isBurnout ? `
+            <div style="
+                background: rgba(255, 107, 107, 0.2); 
+                border: 1px solid #ff6b6b; 
+                padding: 8px; 
+                border-radius: 10px; 
+                margin-bottom: 12px; 
+                font-size: 11px; 
+                color: #ff9e9e; 
+                font-weight: 700; 
+                display: flex; 
+                align-items: center; 
+                gap: 8px;
+            ">
+                <span style="font-size: 14px;">🔥</span>
+                <span>ANTI-BURNOUT MODE ACTIVE: Auto-replies paused due to high message volume.</span>
+            </div>
+        ` : '';
+
         suggestionBox.innerHTML = `
+            ${burnoutWarning}
             <div style="margin-bottom: 16px;">
-                <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #a18aff; font-weight: 800; margin-bottom: 8px;">Persona AI Output</div>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #a18aff; font-weight: 800;">Persona AI Output</div>
+                    <button id="ps-explain" style="
+                        background: none; 
+                        border: 1px solid rgba(161, 138, 255, 0.4); 
+                        color: #a18aff; 
+                        font-size: 9px; 
+                        padding: 2px 8px; 
+                        border-radius: 20px; 
+                        cursor: pointer;
+                        font-weight: 700;
+                        transition: all 0.2s;
+                    ">WHY?</button>
+                </div>
                 <div style="line-height: 1.6; font-size: 15px; color: #fff; font-weight: 500; font-style: italic;">"${suggestion}"</div>
+                <div id="ps-explanation-box" style="
+                    display: none; 
+                    margin-top: 12px; 
+                    padding: 10px; 
+                    background: rgba(124, 92, 255, 0.1); 
+                    border-radius: 10px; 
+                    font-size: 12px; 
+                    color: #d1c5ff; 
+                    line-height: 1.4;
+                    border-left: 2px solid #7c5cff;
+                ">
+                    ${data.explanation || "I followed your general communication style for this response."}
+                </div>
             </div>
             <div style="display: flex; gap: 12px;">
                 <button id="ps-accept" style="
@@ -228,6 +274,19 @@ class SuggestionManager {
         `;
 
         document.body.appendChild(suggestionBox);
+
+        // Explainer Logic
+        const explainBtn = document.getElementById('ps-explain');
+        const explainBox = document.getElementById('ps-explanation-box');
+        if (explainBtn && explainBox) {
+            explainBtn.onclick = (e) => {
+                e.stopPropagation();
+                const isVisible = explainBox.style.display === 'block';
+                explainBox.style.display = isVisible ? 'none' : 'block';
+                explainBtn.textContent = isVisible ? 'WHY?' : 'CLOSE';
+                explainBtn.style.background = isVisible ? 'none' : 'rgba(161, 138, 255, 0.2)';
+            };
+        }
 
         // Hover effects
         const acceptBtn = document.getElementById('ps-accept');

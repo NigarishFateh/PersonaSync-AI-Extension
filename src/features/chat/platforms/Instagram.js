@@ -31,11 +31,47 @@
         }
     };
 
+    const getActiveContact = () => {
+        const header = document.querySelector('header');
+        if (!header) return null;
+        // Instagram direct header usually has the name in a span or div
+        const nameNode = header.querySelector('span[style*="font-weight: 600"]') ||
+            header.querySelector('div[role="button"] span');
+        return nameNode ? nameNode.textContent.trim() : null;
+    };
+
     const observer = new window.PersonaSyncMessageObserver({
         ...INSTAGRAM_CONFIG,
-        onMessage: (data) => {
-            console.log('PersonaSync AI: Instagram message detected:', data);
-            window.PersonaSyncSuggestionManager?.requestSuggestion(data);
+        onMessage: async (data) => {
+            const node = data.element;
+
+            // 1. Bulk View Protection
+            if (node && !node.closest('div[role="main"]')) {
+                return;
+            }
+
+            const activeContact = getActiveContact() || 'Them';
+
+            console.log(`PersonaSync AI: [Instagram] Message detected from ${activeContact}: "${data.text.substring(0, 30)}"`);
+
+            // 2. Persist message (Awaited for thread integrity)
+            await new Promise(resolve => {
+                chrome.runtime.sendMessage({
+                    type: 'MESSAGE_DETECTED',
+                    data: {
+                        platform: 'instagram',
+                        contact: activeContact,
+                        message: data.text,
+                        sender: data.sender,
+                        direction: data.isOutgoing ? 'outgoing' : 'incoming',
+                        isOutgoing: data.isOutgoing,
+                        timestamp: data.timestamp
+                    }
+                }, () => resolve());
+            });
+
+            const fullData = { ...data, contact: activeContact, conversationId: activeContact, incomingMessage: data.text };
+            window.PersonaSyncSuggestionManager?.requestSuggestion(fullData);
         }
     });
 
@@ -104,5 +140,31 @@
     if (window.location.hostname.includes('instagram.com') && window.location.pathname.includes('/direct/')) {
         console.log('PersonaSync AI: Initializing Instagram platform');
         observer.startObserving();
+
+        // --- Attachment UI Integration ---
+        const findAndAttach = () => {
+            if (!window.PersonaSyncAttachmentUI) return;
+            const root = document.querySelector('div[role="main"]') || document.body;
+            const inputSelectors = [
+                INSTAGRAM_CONFIG.selectors.input,
+                '[role="textbox"][contenteditable="true"]',
+                '[contenteditable="true"]',
+                'div[aria-label="Message..."]',
+                'textarea[placeholder="Message..."]'
+            ];
+
+            const el = window.PersonaSyncAttachmentUI.findComposeBox(inputSelectors, root);
+            if (el) {
+                // Instagram rounded bar is usually the parent with specific border-radius
+                const capsule = el.closest('div[style*="border-radius"]') ||
+                    el.closest('[role="textbox"]')?.parentElement ||
+                    el.parentElement;
+
+                window.PersonaSyncAttachmentUI.attach(el, capsule);
+            }
+        };
+
+        setInterval(findAndAttach, 2000);
+        // ------------------------------------
     }
 })();

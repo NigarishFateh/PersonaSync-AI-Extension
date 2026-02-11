@@ -7,400 +7,362 @@
   <title>PersonaSync AI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap"
-    rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="popup.css">
 </head>
 
 <body>
-  <!-- Global Header -->
-  <header class="header">
-    <div class="brand-section">
-      <div class="brand">
-        <div class="brand-logo">
-          <img src="logo.png" alt="PersonaSync Logo">
-        </div>
-        <div class="brand-info">
-          <h1>PersonaSync</h1>
-          <span>SYNCHRONIZED AI IDENTITY</span>
-        </div>
-      </div>
-      <div class="live-badge">
-        <span class="live-dot"></span>
-        LIVE ANALYZING
-      </div>
-    </div>
+  <!-- Animated Background Blobs -->
+  <div class="bg-blobs">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+  </div>
 
-    <nav class="nav-container">
-      <button class="nav-btn active" id="tabHome">Dashboard</button>
-      <button class="nav-btn" id="tabSettings">Intelligence Settings</button>
-      <!-- Placeholders for backward compatibility (hidden) -->
-      <input type="checkbox" id="toggleAutoSync" checked class="hidden">
-      <input type="checkbox" id="togglePrivacyShield" checked class="hidden">
+  <div class="extension-container">
+    <!-- Header -->
+    <header class="header">
+      <div class="identity-pulse" id="identityPulse"></div>
+      <div class="header-content">
+        <div class="logo-section">
+          <div class="logo-icon">
+            <img src="logo.png" alt="PersonaSync">
+          </div>
+          <div class="logo-text">
+            <h1>PersonaSync AI</h1>
+            <span class="version">v1.2.0 Elite</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button class="icon-btn" id="syncNowBtn" title="Sync Now">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 2v6h-6" />
+              <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
+              <path d="M3 22v-6h6" />
+              <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
+            </svg>
+          </button>
+          <button class="icon-btn" id="themeToggleBtn" title="Settings">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path
+                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navigation -->
+    <nav class="nav-tabs">
+      <button class="tab-btn active" data-tab="dashboard">Dashboard</button>
+      <button class="tab-btn" data-tab="identity">Identity Tuning</button>
+      <button class="tab-btn" data-tab="advanced" id="tabSettings">Intelligence</button>
     </nav>
-  </header>
 
-  <main class="main-scroll">
-    <!-- DASHBOARD VIEW -->
-    <div id="home-view" class="view-content active">
+    <!-- Main Content -->
+    <main class="main-content">
 
-      <!-- Supported Platforms -->
-      <section class="section">
-        <span class="section-label">Connected Networks</span>
-        <div class="platforms-grid">
-          <div class="platform-tile active" data-platform="whatsapp">
-            <div class="tile-icon">💬</div>
-            <div class="tile-info">
-              <h3>WhatsApp</h3>
-              <div class="tile-status"><span class="status-indicator-dot"></span>Active</div>
+      <!-- DASHBOARD VIEW -->
+      <div id="dashboardView" class="view-content active">
+        <!-- AI Status Card -->
+        <div class="status-card">
+          <div class="status-header">
+            <div class="status-indicator">
+              <span class="status-dot active"></span>
+              <span class="status-text" id="aiStatus">Active</span>
             </div>
-            <div class="check-mark">✓</div>
+            <div class="learning-toggle">
+              <span class="toggle-label">Learning Mode</span>
+              <label class="switch">
+                <input type="checkbox" id="toggleDataCollection" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
           </div>
-          <div class="platform-tile" data-platform="discord">
-            <div class="tile-icon">🎮</div>
-            <div class="tile-info">
-              <h3>Discord</h3>
-              <div class="tile-status"><span class="status-indicator-dot"></span>Ready</div>
+          <div class="status-stats">
+            <div class="stat-item">
+              <span class="stat-value" id="statsMessages">0</span>
+              <span class="stat-label">Learned</span>
             </div>
-            <div class="check-mark">✓</div>
-          </div>
-          <div class="platform-tile" data-platform="google_chat">
-            <div class="tile-icon">💼</div>
-            <div class="tile-info">
-              <h3>G-Chat</h3>
-              <div class="tile-status"><span class="status-indicator-dot"></span>Ready</div>
+            <div class="stat-item">
+              <span class="stat-value" id="statsReplies">0</span>
+              <span class="stat-label">Generated</span>
             </div>
-            <div class="check-mark">✓</div>
-          </div>
-          <div class="platform-tile" data-platform="instagram">
-            <div class="tile-icon">📸</div>
-            <div class="tile-info">
-              <h3>Instagram</h3>
-              <div class="tile-status"><span class="status-indicator-dot"></span>Ready</div>
+            <div class="stat-item">
+              <span class="stat-value" id="statsAccuracy">94%</span>
+              <span class="stat-label">Accuracy</span>
             </div>
-            <div class="check-mark">✓</div>
           </div>
         </div>
-      </section>
 
-      <!-- Auto Reply Toggle (Quick Access) -->
-      <section class="section">
-        <span class="section-label">Auto Reply</span>
-        <div class="card">
+        <!-- Connected Networks -->
+        <div class="section-card">
+          <h2 class="section-title">Connected Networks</h2>
+          <div class="platforms-grid">
+            <div class="platform-tile active" data-platform="whatsapp">
+              <span class="tile-icon">💬</span>
+              <span class="tile-name">WhatsApp</span>
+            </div>
+            <div class="platform-tile" data-platform="discord">
+              <span class="tile-icon">🎮</span>
+              <span class="tile-name">Discord</span>
+            </div>
+            <div class="platform-tile" data-platform="google_chat">
+              <span class="tile-icon">💼</span>
+              <span class="tile-name">G-Chat</span>
+            </div>
+            <div class="platform-tile" data-platform="instagram">
+              <span class="tile-icon">📸</span>
+              <span class="tile-name">Insta</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Memory Highlights -->
+        <div class="section-card" id="memoryHighlightsSection">
+          <h2 class="section-title">Communication Memory</h2>
+          <div class="memory-group">
+            <span class="setting-hint">Frequent Phrases</span>
+            <div class="pill-container" id="frequentPhrasesList">
+              <span class="empty-msg">Waiting for history...</span>
+            </div>
+          </div>
+          <div class="memory-group" style="margin-top: 16px;">
+            <span class="setting-hint">Top Emojis</span>
+            <div class="pill-container" id="commonEmojisList">
+              <span class="empty-msg">😊 👍 ...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Auto Reply Group -->
+        <div class="section-card">
           <div class="setting-row">
             <div class="setting-meta">
-              <span class="setting-title">Full Pilot (Auto-Send)</span>
-              <span class="setting-hint">AI replies automatically without asking for approval</span>
+              <span class="setting-title">Autonomous Replies</span>
+              <span class="setting-hint">AI sends messages automatically</span>
             </div>
             <label class="switch">
               <input type="checkbox" id="toggleAutoReply">
               <span class="slider"></span>
             </label>
           </div>
-        </div>
-      </section>
-
-      <!-- Active Context Card -->
-      <section class="section hidden" id="activeContextSection">
-        <span class="section-label">Current Conversation Context</span>
-        <div class="card premium-card active-ctx">
-          <div class="ctx-left">
-            <h4 id="activeContactName">Loading...</h4>
-            <p id="activePlatformName">Identifying platform...</p>
-          </div>
-          <button class="tune-btn" id="tuneContactBtn">🎯 FINE-TUNE</button>
-        </div>
-      </section>
-
-      <!-- AI Config & Playground -->
-      <section class="section">
-        <span class="section-label">Neural Configuration</span>
-        <div class="card">
-          <div class="input-group">
-            <label class="input-label">AI Engine Provider</label>
-            <div class="ai-status-container">
-              <span class="status-indicator-dot online"></span>
-              <span id="aiStatus" class="status-text online">Online</span>
+          <div class="setting-row" id="activeContextSection"
+            style="border-top: 1px solid var(--neutral-100); margin-top: 8px; padding-top: 12px; display:none;">
+            <div class="setting-meta">
+              <span class="setting-title" id="activeContactName">Chat detected</span>
+              <span class="setting-hint" id="activePlatformName">Identifying platform...</span>
             </div>
-            <select class="main-select" id="modelSelect">
+            <button class="action-btn secondary" id="tuneContactBtn"
+              style="padding: 6px 12px; font-size: 11px;">Fine-Tune</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- IDENTITY VIEW -->
+      <div id="identityView" class="view-content">
+        <div class="section-card">
+          <h2 class="section-title">Baseline Style</h2>
+          <div class="form-group">
+            <div class="form-label">
+              <span>Conversational Tone</span>
+              <span class="label-value" id="toneVal">Auto</span>
+            </div>
+            <select class="form-select" id="styleOverrideSelect">
+              <option value="auto">Auto (Context-Aware)</option>
+              <option value="chill">Chill 😌</option>
+              <option value="professional">Professional 💼</option>
+              <option value="funny">Funny 😂</option>
+              <option value="short">Short & Sweet ✍️</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-top: 20px;">
+            <div class="form-label">
+              <span>Emoji Intensity</span>
+              <span class="label-value" id="emojiIntensityVal">50%</span>
+            </div>
+            <input type="range" id="emojiIntensity" min="0" max="100" value="50" class="premium-range">
+          </div>
+
+          <div class="form-group" style="margin-top: 20px;">
+            <div class="form-label">
+              <span>Response Speed</span>
+              <span class="label-value" id="responseSpeedVal">Normal</span>
+            </div>
+            <input type="range" id="responseSpeed" min="0" max="100" value="50" class="premium-range">
+          </div>
+
+          <button class="action-btn secondary" style="width: 100%; margin-top: 12px; font-size: 11px;"
+            id="calibratePersonalityBtn">
+            Re-Calibrate Neural Baseline
+          </button>
+        </div>
+
+        <!-- Relationship Category -->
+        <div class="section-card">
+          <h2 class="section-title">Context Steering</h2>
+          <div class="form-group">
+            <span class="setting-hint" style="display: block; margin-bottom: 8px;">Active contact category:</span>
+            <select id="contactCategorySelect" class="form-select">
+              <option value="other">General / Mixed</option>
+              <option value="friend">Personal / Friend</option>
+              <option value="family">Inner Circle / Family</option>
+              <option value="work">Formal / Workplace</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- ADVANCED/INTELLIGENCE VIEW -->
+      <div id="advancedView" class="view-content">
+        <div class="section-card">
+          <h2 class="section-title">AI Engine</h2>
+          <div class="form-group">
+            <select class="form-select" id="modelSelect">
               <option value="">Choosing best model...</option>
             </select>
           </div>
 
-          <div class="playground">
-            <span class="input-label">Drafting Lab (Playground)</span>
-            <textarea class="msg-input" id="testInput"
-              placeholder="Type or paste a message to see how PersonaSync AI responds..."></textarea>
-            <button class="gen-btn" id="testGenerateBtn">
-              <span>⚡</span> SIMULATE AI REPLY
+          <div class="playground" style="margin-top: 16px;">
+            <span class="setting-hint" style="display: block; margin-bottom: 8px;">Drafting Lab (Playground)</span>
+            <textarea class="msg-input" id="testInput" rows="3" placeholder="Paste a message..."></textarea>
+            <button class="action-btn primary" id="testGenerateBtn" style="width: 100%; margin-top: 8px;">
+              Simulate AI Response
             </button>
-            <div class="preview-box" id="testOutput" contenteditable="true"></div>
+            <div id="testOutput"
+              style="margin-top: 12px; padding: 12px; background: var(--neutral-50); border-radius: var(--radius-md); font-size: 13px; font-style: italic; display:none;"
+              contenteditable="true"></div>
           </div>
         </div>
-      </section>
-    </div>
 
-    <!-- SETTINGS VIEW -->
-    <div id="settings-view" class="view-content">
-
-      <!-- Persona Controls -->
-      <section class="section">
-        <span class="section-label">Identity Tuning</span>
-        <div class="card">
-          <div class="setting-row">
-            <div class="setting-meta">
-              <span class="setting-title">Conversational Tone</span>
-              <span class="setting-hint">Override your naturally learned style</span>
+        <!-- Chat Import -->
+        <div class="section-card">
+          <h2 class="section-title">Flash-Learn (Import)</h2>
+          <div class="form-group">
+            <span class="setting-hint" style="display: block; margin-bottom: 8px;">Import WhatsApp history (.txt)</span>
+            <input type="text" id="importUserName" placeholder="Your name in chat..." class="side-input"
+              style="width: 100%; margin-bottom: 8px;">
+            <div class="file-row" style="display: flex; gap: 8px;">
+              <input type="file" id="chatImportFile" class="hidden" accept=".txt">
+              <button class="action-btn secondary" id="fileUploadTrigger" style="flex: 1;">Choose File</button>
+              <button class="action-btn primary" id="importChatBtn" style="flex: 1;" disabled>Import</button>
             </div>
-            <select class="side-select" id="styleOverrideSelect">
-              <option value="auto">Auto (AI-Learned)</option>
-              <option value="formal">Polished & Formal</option>
-              <option value="casual">Relaxed & Casual</option>
-            </select>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-meta">
-              <span class="setting-title">Reply Approval Mode</span>
-              <span class="setting-hint">Control how much AI acts for you</span>
-            </div>
-            <select class="side-select" id="approvalModeSelect">
-              <option value="auto-send">Full Pilot (Auto)</option>
-              <option value="smart">Smart Pilot (Partial)</option>
-              <option value="manual">Co-Pilot (Manual)</option>
-            </select>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-meta">
-              <span class="setting-title">Emoji Vibe</span>
-              <span class="setting-hint">Frequency of emoji usage</span>
-            </div>
-            <div class="range-wrap">
-              <input type="range" id="emojiIntensity" min="0" max="100" value="50" class="premium-range">
-              <span class="range-val" id="emojiIntensityVal">50%</span>
+            <div id="fileName" style="font-size: 10px; margin-top: 4px; color: var(--neutral-500); text-align: center;">
             </div>
           </div>
 
-          <div class="setting-row">
-            <div class="setting-meta">
-              <span class="setting-title">Typing Speed</span>
-              <span class="setting-hint">Human-like variance delay</span>
+          <!-- Progress -->
+          <div id="importProgress" class="hidden"
+            style="margin-top: 12px; padding: 10px; background: var(--primary-50); border-radius: var(--radius-md);">
+            <div style="font-size: 11px; font-weight: 700; margin-bottom: 4px;" id="importStatus">Processing...</div>
+            <div style="height: 4px; background: var(--neutral-200); border-radius: 2px; overflow: hidden;">
+              <div id="importProgressBar"
+                style="height: 100%; width: 0%; background: var(--primary-600); transition: 0.3s;"></div>
             </div>
-            <div class="range-wrap">
-              <input type="range" id="responseSpeed" min="0" max="100" value="50" class="premium-range">
-              <span class="range-val" id="responseSpeedVal">50%</span>
+            <div style="display: flex; justify-content: space-between; font-size: 10px; margin-top: 4px;">
+              <span id="importPercentage">0%</span>
+              <span id="importCount">0 messages</span>
             </div>
           </div>
-
-          <button class="setting-button action-btn baseline-btn" id="calibratePersonalityBtn">
-            <span>🎯</span> RE-CALIBRATE BASELINE
-          </button>
         </div>
-      </section>
 
-      <!-- Stealth Mode -->
-      <section class="section">
-        <span class="section-label">Stealth & Safety Guardrails</span>
-        <div class="card">
+        <div class="section-card">
+          <h2 class="section-title">Safety & Stealth</h2>
           <div class="setting-row">
             <div class="setting-meta">
-              <span class="setting-title">Safe Stop (Master Kill-Switch)</span>
-              <span class="setting-hint">Instantly pause all AI activities</span>
+              <span class="setting-title">Kill Switch</span>
+              <span class="setting-hint">Stop all background tasks</span>
             </div>
             <label class="switch">
               <input type="checkbox" id="toggleMasterSwitch" checked>
               <span class="slider"></span>
             </label>
           </div>
-
           <div class="setting-row">
             <div class="setting-meta">
-              <span class="setting-title">Smart Learning</span>
-              <span class="setting-hint">Allow AI to analyze and learn from chats</span>
+              <span class="setting-title">Hourly Cap</span>
+              <span class="setting-hint">Max replies per hour</span>
             </div>
-            <label class="switch">
-              <input type="checkbox" id="toggleDataCollection" checked>
-              <span class="slider"></span>
-            </label>
+            <input type="number" id="maxRepliesPerHour" value="100" class="side-input" style="width: 60px;">
           </div>
-
           <div class="setting-row">
             <div class="setting-meta">
-              <span class="setting-title">Hourly Reply Cap</span>
-              <span class="setting-hint">Max AI replies across all chats</span>
+              <span class="setting-title">Typing Delays (ms)</span>
+              <span class="setting-hint">Random variance min/max</span>
             </div>
-            <input type="number" class="side-input" id="maxRepliesPerHour" value="100">
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-meta">
-              <span class="setting-title">Human Typing Delays (ms)</span>
-              <span class="setting-hint">Min/Max random variance</span>
+            <div style="display: flex; gap: 4px; align-items: center;">
+              <input type="number" id="randomDelayMin" value="2000" class="side-input"
+                style="width: 50px; font-size: 10px;">
+              <span style="opacity: 0.5;">-</span>
+              <input type="number" id="randomDelayMax" value="8000" class="side-input"
+                style="width: 50px; font-size: 10px;">
             </div>
-            <div class="range-wrap">
-              <input type="number" class="side-input" id="randomDelayMin" value="2000" style="width: 50px;">
-              <span style="color: var(--text-muted);">~</span>
-              <input type="number" class="side-input" id="randomDelayMax" value="8000" style="width: 50px;">
-            </div>
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-meta">
-              <span class="setting-title">Organic Skip Chance (%)</span>
-              <span class="setting-hint">Chance to skip auto-reply for realism</span>
-            </div>
-            <input type="number" class="side-input" id="nonReplyChance" value="2">
-          </div>
-
-          <div class="setting-row">
-            <div class="setting-meta">
-              <span class="setting-title">Reply-Loop Limit</span>
-              <span class="setting-hint">Max consecutive auto-responses</span>
-            </div>
-            <input type="number" class="side-input" id="perConversationLimit" value="50">
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px;">
-          <button class="action-btn" id="viewRiskStatsBtn">📊 STEALTH STATS</button>
-          <button class="action-btn" id="resetRiskMetricsBtn">🔄 RESET DATA</button>
-        </div>
-      </section>
-
-      <!-- Chat Import Section -->
-      <section class="section">
-        <span class="section-label">🚀 Quick Start: Import Chat History</span>
-        <div class="card">
-          <div class="import-intro">
-            <p class="setting-hint" style="margin-bottom: 16px;">
-              Skip the learning phase! Import your WhatsApp chat history to instantly train PersonaSync AI with your
-              writing style.
-            </p>
-          </div>
-
-          <div class="input-group">
-            <label class="input-label">Platform</label>
-            <select class="main-select" id="importPlatformSelect">
-              <option value="whatsapp">📱 WhatsApp</option>
-              <option value="discord" disabled>🎮 Discord (Coming Soon)</option>
-              <option value="telegram" disabled>✈️ Telegram (Coming Soon)</option>
-              <option value="instagram" disabled>📸 Instagram (Coming Soon)</option>
-            </select>
-          </div>
-
-          <div class="input-group">
-            <label class="input-label">Your Display Name in Chat</label>
-            <input type="text" class="side-input" id="importUserName"
-              placeholder="e.g., Ali, You, John, +92 300 1234567" style="width: 100%; padding: 10px; font-size: 13px;">
-            <span class="setting-hint" style="margin-top: 6px; display: block;">
-              Enter your exact name as it appears in the exported chat file
-            </span>
-          </div>
-
-          <div class="input-group">
-            <label class="input-label">Chat Export File (.txt)</label>
-            <div class="file-upload-wrapper">
-              <input type="file" accept=".txt" id="chatImportFile" class="file-input hidden">
-              <button class="file-upload-btn" id="fileUploadTrigger">
-                <span class="file-icon">📁</span>
-                <span class="file-text" id="fileUploadText">Choose File</span>
-              </button>
-              <span class="file-name" id="fileName"></span>
-            </div>
-            <span class="setting-hint hint-block">
-              Export chat from WhatsApp: Chat → More → Export Chat → Without Media
-            </span>
-          </div>
-
-          <button class="action-btn hero full-width-btn mt-16" id="importChatBtn" disabled>
-            <span>📥</span> IMPORT & LEARN
-          </button>
-
-          <!-- Progress Section -->
-          <div id="importProgress" class="import-progress hidden">
-            <div class="progress-container">
-              <div class="progress-bar">
-                <div class="progress-fill" id="importProgressBar"></div>
-              </div>
-              <span class="progress-percentage" id="importPercentage">0%</span>
-            </div>
-
-            <div class="import-stats">
-              <div class="stat-item">
-                <span class="stat-icon">📊</span>
-                <span class="stat-label">Status:</span>
-                <span class="stat-value" id="importStatus">Ready</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-icon">💬</span>
-                <span class="stat-label">Messages:</span>
-                <span class="stat-value" id="importCount">0</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-icon">🌍</span>
-                <span class="stat-label">Language:</span>
-                <span class="stat-value" id="importLanguage">Detecting...</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Import Tips -->
-          <div class="import-tips mt-16">
-            <details>
-              <summary class="tip-summary">
-                💡 How to export WhatsApp chat
-              </summary>
-              <ol class="tip-list">
-                <li>Open WhatsApp and go to the chat you want to export</li>
-                <li>Tap the three dots (⋮) or chat name at the top</li>
-                <li>Select "More" → "Export Chat"</li>
-                <li>Choose "Without Media" (faster and smaller file)</li>
-                <li>Save the .txt file to your device</li>
-                <li>Upload it here to instantly learn your style!</li>
-              </ol>
-            </details>
+        <div class="section-card">
+          <h2 class="section-title">Quiet List</h2>
+          <div id="disabledChatsList"
+            style="font-size: 11px; color: var(--neutral-500); min-height: 40px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--neutral-200); border-radius: var(--radius-md); padding: 8px;">
+            No chats excluded.
           </div>
         </div>
-      </section>
 
-      <!-- Advanced History -->
-      <section class="section">
-        <span class="section-label">Excluded History</span>
-        <div class="card quiet-list" id="disabledChatsList">
-          Quiet list is empty.
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <button class="action-btn secondary" id="viewRiskStatsBtn" style="font-size: 11px;">Risk Report</button>
+          <button class="action-btn secondary" id="resetRiskMetricsBtn" style="font-size: 11px;">Reset Sensors</button>
         </div>
-        <button class="action-btn danger-btn full-width-btn mt-12" id="clearDataBtn">
-          <span>🗑️</span> FACTORY WIPE ALL DATA
+
+        <button class="action-btn secondary" id="clearDataBtn"
+          style="width: 100%; margin-top: 10px; color: var(--error-600); border-color: var(--error-100);">
+          Factory Reset AI Data
         </button>
-      </section>
-    </div>
-  </main>
+      </div>
 
-  <!-- Primary Docked Actions -->
-  <footer class="docked-footer">
-    <div class="primary-action-wrap">
-      <button class="action-btn hero" id="syncNowBtn">⚡ SYNC INTELLIGENCE NOW</button>
-      <button class="action-btn" id="exportBtnAlt">💾 REPORT</button>
-    </div>
-  </footer>
+    </main>
 
-  <footer class="footer-credits">
-    PersonaSync AI <span style="color: var(--accent-main);">v1.2.0-Elite</span> • &copy; 2026 Eris-Innovations
-  </footer>
+    <!-- Docked Footer -->
+    <footer class="docked-footer">
+      <button class="action-btn hero" id="exportBtnAlt" style="flex: 1;">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        Identity Export
+      </button>
+    </footer>
+
+    <footer class="footer-credits">
+      Synced with your digital identity
+    </footer>
+  </div>
 
   <!-- Custom Confirmation Modal -->
   <div class="modal-mask" id="customModal">
     <div class="modal-sheet">
-      <div class="modal-title" id="modalTitle">Security Check</div>
-      <div class="modal-body" id="modalBody">Please verify this action before continuing.</div>
+      <h2 class="modal-title" id="modalTitle">Confirm Action</h2>
+      <p class="modal-body" id="modalBody">Please confirm this calibration.</p>
       <div class="modal-foot">
-        <button class="modal-btn" id="modalCancel">ABORT</button>
-        <button class="modal-btn confirm" id="modalConfirm">AUTHENTICATE</button>
+        <button class="action-btn secondary" id="modalCancel" style="flex:1">Cancel</button>
+        <button class="action-btn primary" id="modalConfirm" style="flex:1">Confirm</button>
       </div>
     </div>
   </div>
+
+  <!-- Hidden placeholders for compatibility -->
+  <input type="checkbox" id="toggleAutoSync" checked class="hidden">
+  <input type="checkbox" id="togglePrivacyShield" checked class="hidden">
+  <select id="approvalModeSelect" class="hidden">
+    <option value="auto-send">Auto</option>
+    <option value="smart">Smart</option>
+    <option value="manual">Manual</option>
+  </select>
 
   <!-- Dependencies -->
   <script src="../shared/EnvLoader.js"></script>

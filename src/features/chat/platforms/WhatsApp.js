@@ -101,49 +101,45 @@
             // Fallback: Check direct text content if no spans found
             let text = (textNode?.textContent || node.textContent || '').trim();
 
+            // v1.1: Clean text from embedded system placeholders (common on WA Web)
+            const cleanText = (raw) => {
+                return raw
+                    .replace(/<Media omitted>/gi, '')
+                    .replace(/<image omitted>/gi, '')
+                    .replace(/<video omitted>/gi, '')
+                    .replace(/<audio omitted>/gi, '')
+                    .replace(/<sticker omitted>/gi, '')
+                    .trim();
+            };
+
+            const processedText = cleanText(text);
+
             // If text is empty, it might be an emoji-only message or stickers
-            if (!text) {
+            if (!processedText) {
                 const img = node.querySelector('img[alt]');
                 if (img) text = img.alt; // Capture emoji alt text
+                else return null; // No usable content
+            } else {
+                text = processedText;
             }
-
-            if (!text) return null;
-
-            // Ignore "typing..." indicators
-            if (text.toLowerCase() === 'typing...' || text.toLowerCase() === 'recording audio...') return null;
 
             // Skip common non-message strings (status indicators, time, media placeholders, etc.)
             const systemPatterns = [
                 /^\d{1,2}:\d{2}\s?(AM|PM)?$/i,  // Time stamps
-                /^<Media omitted>[\s\S]*$/i,           // Media placeholders with any content
-                /^<image omitted>[\s\S]*$/i,           // Image placeholders with any content
-                /^<video omitted>[\s\S]*$/i,           // Video placeholders with any content
-                /^<audio omitted>[\s\S]*$/i,           // Audio placeholders with any content
-                /^<document omitted>[\s\S]*$/i,         // Document placeholders with any content
-                /^<sticker omitted>[\s\S]*$/i,          // Sticker placeholders with any content
-                /^<GIF omitted>[\s\S]*$/i,             // GIF placeholders with any content
-                /^<Contact card omitted>[\s\S]*$/i,        // Contact card placeholders with any content
-                /^Location:[\s\S]*$/i,                // Location shares with any content
-                /^Live location shared[\s\S]*$/i,         // Live location with any content
-                /^Poll:[\s\S]*$/i,                            // Poll messages with any content
-                /^This message was deleted[\s\S]*$/i,           // Deleted messages with any content
-                /^Messages and calls are end-to-end encrypted[\s\S]*$/i,  // Encryption notices with any content
-                /^You created group[\s\S]*$/i,                // Group creation with any content
-                /^changed this group[\s\S]*$/i,                // Group changes with any content
-                /^left[\s\S]*$/i,                             // User left with any content
-                /^was added[\s\S]*$/i,                         // User added with any content
-                /^removed[\s\S]*$/i,                           // User removed with any content
-                /^Missed[\s\S]*$/i,                           // Missed calls with any content
-                /^security code changed[\s\S]*$/i,              // Security changes with any content
-                /^You're now an admin[\s\S]*$/i,               // Admin changes
-                /^changed group[\s\S]*$/i,                       // Group settings
-                // Additional patterns for edge cases
-                /^<.*>[\s\S]*<.*>$/i,             // Any HTML tags with content
-                /^<.*>[\s\S]*<\/.*>$/i,            // Any HTML closing tags
-                /^<.*>[\s\S]*<.*>[\s\S]*<\/.*>[\s\S]*<\/.*>$/i,      // Nested HTML tags
-                // Catch any message that's primarily HTML tags or system content
-                // Also check for messages that are just system notifications
-                /^(This message was deleted|Messages and calls are end-to-end encrypted|You created group|changed this group|left|was added|removed|Missed|security code changed|You're now an admin|changed group)$/
+                /^<.*omitted.*>$/i,             // Catch all media omitted variants
+                /^Live location shared$/i,
+                /^Poll:$/i,
+                /^This message was deleted$/i,
+                /^Messages and calls are end-to-end encrypted$/i,
+                /^You created group$/i,
+                /^changed this group$/i,
+                /^left$/i,
+                /^was added$/i,
+                /^removed$/i,
+                /^Missed$/i,
+                /^security code changed$/i,
+                /^You're now an admin$/i,
+                /^changed group$/i
             ];
 
             // Check if this looks like a system message
@@ -155,6 +151,12 @@
                 node.closest?.('.message-out') ||
                 node.closest?.('[data-testid="msg-container-out"]') ||
                 node.getAttribute?.('data-id')?.includes?.('true');
+
+            // Extraction of WhatsApp unique message ID
+            const messageId = node.getAttribute?.('data-id') ||
+                node.closest('[data-id]')?.getAttribute('data-id') ||
+                node.getAttribute?.('data-testid') ||
+                node.closest('[data-testid]')?.getAttribute('data-testid');
 
             // Determine sender
             let sender = 'Unknown';
@@ -171,75 +173,87 @@
 
             if (sender === 'Unknown' && isOutgoing) sender = 'Me';
 
-            return { text, sender, isOutgoing, timestamp: Date.now() };
+            return { text, sender, isOutgoing, messageId, timestamp: Date.now() };
         }
     };
 
-    const recentMessages = new Map();
-    // Simplified dedupe: Key is JUST the text
-    // This prevents the same message being processed multiple times even if timestamp shifts slightly
-    const dedupeKey = (text) => (text || '').trim().substring(0, 60);
-
     const observer = new window.PersonaSyncMessageObserver({
         ...WHATSAPP_CONFIG,
-        onMessage: (data) => {
-            const key = dedupeKey(data.text);
+        onMessage: async (data) => {
+            const activeContact = getActiveContact();
+            const node = data.element;
 
-            // Check if we've seen this exact text recently
-            if (recentMessages.has(key)) {
-                // console.log('PersonaSync AI: [WhatsApp] Dedupe hit for:', key);
-                return;
+            // 1. Bulk View Mapping: Resolve identity from sidebar if needed
+            let conversationId = activeContact;
+            const isInMainChat = !!node.closest('#main');
+
+            if (!isInMainChat) {
+                const row = node.closest('[data-testid="list-item-container"]') ||
+                    node.closest('div[role="listitem"]');
+                if (row) {
+                    const titleEl = row.querySelector('[title]');
+                    if (titleEl) conversationId = titleEl.getAttribute('title');
+                }
+                // If we can't resolve the contact for a sidebar message, skip it for reply trigger
+                if (!conversationId || conversationId === activeContact) return;
             }
 
-            recentMessages.set(key, true);
-            setTimeout(() => recentMessages.delete(key), DEDUPE_TIMEOUT);
+            const messageContact = conversationId || 'Unknown';
 
-            // Detect contact change dynamically
-            const activeContact = getActiveContact();
+            // 3. Detect chat switches and enter hydration lock
             if (activeContact && activeContact !== currentContact) {
-                console.log(`PersonaSync AI: [WhatsApp] Chat switched from [${currentContact}] to [${activeContact}]. Entering hydration mode.`);
+                console.log(`PersonaSync AI: [WhatsApp] Chat session switched [${currentContact}] -> [${activeContact}]`);
                 currentContact = activeContact;
                 isChatLoading = true;
 
-                // Reset loading state after 2 seconds (enough time for DOM to settle)
                 if (chatLoadTimeout) clearTimeout(chatLoadTimeout);
                 chatLoadTimeout = setTimeout(() => {
                     isChatLoading = false;
-                    console.log('PersonaSync AI: [WhatsApp] Chat hydration complete. Ready for new messages.');
-                }, 2000);
+                    console.log('PersonaSync AI: [WhatsApp] Chat hydration complete for: ' + activeContact);
+                }, 2500); // Slightly longer for stability
             }
 
-            // Always track/log the message
-            chrome.runtime.sendMessage({
-                type: 'MESSAGE_DETECTED',
-                data: {
-                    platform: 'whatsapp',
-                    contact: activeContact || data.sender || 'Unknown',
-                    message: data.text,
-                    sender: data.sender,
-                    direction: data.isOutgoing ? 'outgoing' : 'incoming',
-                    isOutgoing: data.isOutgoing,
-                    timestamp: data.timestamp
-                }
+            // 4. Persistence (Awaited for thread integrity)
+            await new Promise(resolve => {
+                chrome.runtime.sendMessage({
+                    type: 'MESSAGE_DETECTED',
+                    data: {
+                        platform: 'whatsapp',
+                        contact: messageContact,
+                        message: data.text,
+                        sender: data.sender,
+                        direction: data.isOutgoing ? 'outgoing' : 'incoming',
+                        isOutgoing: data.isOutgoing,
+                        timestamp: data.timestamp
+                    }
+                }, () => resolve());
             });
 
             chrome.runtime.sendMessage({
                 type: 'CONTACT_DETECTED',
-                data: { platform: 'whatsapp', contactName: activeContact || 'Unknown' }
+                data: { platform: 'whatsapp', contactName: messageContact }
             });
 
-            // CRITICAL: Do not reply if we are just loading the chat (history render)
-            if (isChatLoading) {
-                console.log('PersonaSync AI: [WhatsApp] Ignoring message during chat load (history prevention)');
+            // 5. Reply Logic Guardrails
+            if (isChatLoading && isInMainChat) {
+                console.log('PersonaSync AI: [WhatsApp] Skipping reply: Hydration lock active');
+                return;
+            }
+
+            if (messageContact === 'Unknown' || messageContact === 'WhatsApp') {
                 return;
             }
 
             if (!data.isOutgoing) {
                 const mgr = window.PersonaSyncSuggestionManager;
                 if (mgr) {
-                    const contact = activeContact || data.sender || 'Unknown';
-                    console.log('PersonaSync AI: [WhatsApp] New message detected, requesting suggestion');
-                    mgr.requestSuggestion({ ...data, contact, conversationId: contact, incomingMessage: data.text });
+                    console.log(`PersonaSync AI: [WhatsApp] Requesting suggestion for [${messageContact}]`);
+                    mgr.requestSuggestion({
+                        ...data,
+                        contact: messageContact,
+                        conversationId: messageContact,
+                        incomingMessage: data.text
+                    });
                 }
             }
         }
@@ -400,7 +414,7 @@
     const start = () => {
         if (!window.location.hostname.includes('whatsapp.com')) return;
 
-        if (!window.PersonaSyncMessageObserver || !window.PersonaSyncObserver) {
+        if (!window.PersonaSyncMessageObserver || !window.PersonaSyncObserver || !window.PersonaSyncAttachmentUI) {
             setTimeout(start, 500);
             return;
         }
@@ -408,6 +422,34 @@
         try {
             observer.startObserving();
             console.log('PersonaSync AI: [WhatsApp] Intelligence layer stabilized');
+
+            // --- Attachment UI Initialization ---
+            const findAndAttach = () => {
+                const root = document.getElementById('main') || document.body;
+                const inputSelectors = WHATSAPP_CONFIG.selectors.input.split(',').map(s => s.trim());
+
+                const el = window.PersonaSyncAttachmentUI.findComposeBox(inputSelectors, root);
+                if (el) {
+                    // Force target the rounded compose-box on WhatsApp
+                    const capsule = el.closest('[data-testid="compose-box"]') ||
+                        el.closest('footer > div > div') ||
+                        el.parentElement;
+
+                    window.PersonaSyncAttachmentUI.attach(el, capsule);
+                }
+            };
+
+            // Initial and periodic check
+            setTimeout(findAndAttach, DETECTION_DELAY);
+            setInterval(findAndAttach, 2000);
+
+            // Hook into MutationObserver for instant reaction
+            if (window.PersonaSyncObserver?.on) {
+                window.PersonaSyncObserver.on('mutation', () => {
+                    findAndAttach();
+                });
+            }
+            // ------------------------------------
 
             // Initial contact check
             setTimeout(() => {
