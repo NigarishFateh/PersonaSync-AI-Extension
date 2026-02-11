@@ -51,7 +51,30 @@ class PersonalityEngine {
                 lowercaseStartCount++;
             }
 
-            const words = text.toLowerCase().split(/\s+/).filter(w => w.length > 0);
+            // Clean text and split into words
+            // Remove system markers like <Media omitted> which might have leaked through
+            let cleanText = text.toLowerCase();
+
+            // Comprehensive cleaner for WhatsApp export artifacts
+            cleanText = cleanText
+                .replace(/<[^>]*omitted[^>]*>/g, '') // <Media omitted>
+                .replace(/omitted>/g, '')            // stray ending tag
+                .replace(/<media/g, '')
+                .replace(/<image/g, '')
+                .replace(/<video/g, '')
+                .replace(/<audio/g, '')
+                .replace(/<sticker/g, '')
+                .replace(/<gif/g, '')
+                .replace(/[<>]/g, '');               // stray brackets
+
+            const words = cleanText.split(/\s+/).filter(w => {
+                // Filter empty strings
+                if (w.length === 0) return false;
+                // Filter artifacts that might have survived regex
+                if (w.includes('omitted') || w === 'media' || w === 'image' || w === 'video') return false;
+                return true;
+            });
+
             totalWords += words.length;
 
             // Simple n-gramish phrase extraction

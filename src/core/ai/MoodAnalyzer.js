@@ -58,10 +58,10 @@ class MoodAnalyzer {
 
         try {
             console.log(`MoodAnalyzer: Analyzing mood for ${conversationId} (${messages?.length || 0} messages)`);
-            
+
             // Get relevant messages for analysis
             const relevantMessages = this.getRelevantMessages(messages);
-            
+
             if (relevantMessages.length === 0) {
                 const neutralMood = this.createNeutralMood();
                 this.cacheMoodData(cacheKey, neutralMood);
@@ -88,7 +88,7 @@ class MoodAnalyzer {
 
             // Determine dominant mood
             const moodData = this.determineMood(combinedScores, relevantMessages);
-            
+
             // Cache the result
             this.cacheMoodData(cacheKey, moodData);
 
@@ -137,16 +137,16 @@ class MoodAnalyzer {
 
             words.forEach(word => {
                 totalWords++;
-                
+
                 // Check against mood dictionaries
                 Object.keys(this.MOOD_WEIGHTS).forEach(mood => {
                     const moodData = this.MOOD_WEIGHTS[mood];
-                    
+
                     // Check word matches
                     if (moodData.words.includes(word)) {
                         scores[mood] += moodData.weight;
                     }
-                    
+
                     // Check partial matches
                     moodData.words.forEach(indicator => {
                         if (word.includes(indicator) || indicator.includes(word)) {
@@ -179,13 +179,13 @@ class MoodAnalyzer {
 
         messages.forEach(message => {
             const text = message.message || '';
-            
+
             // Extract emojis
-            const emojis = text.match(/[\u{1F600}-\u{1F64F}]|[\u{1F300}-\u{1F5FF}]|[\u{1F680}-\u{1F6FF}]|[\u{1F1E0}-\u{1F1FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/g) || [];
-            
+            const emojis = text.match(/[\u{1F600}-\u{1F64F}]|[\u{1F300}-\u{1F5FF}]|[\u{1F680}-\u{1F6FF}]|[\u{1F1E0}-\u{1F1FF}]|[\u{2600}-\u{26FF}]|[\u{2700}-\u{27BF}]/gu) || [];
+
             emojis.forEach(emoji => {
                 totalEmojis++;
-                
+
                 Object.keys(this.MOOD_WEIGHTS).forEach(mood => {
                     const moodData = this.MOOD_WEIGHTS[mood];
                     if (moodData.emojis.includes(emoji)) {
@@ -217,10 +217,10 @@ class MoodAnalyzer {
 
         messages.forEach(message => {
             const text = message.message || '';
-            
+
             Object.keys(this.MOOD_WEIGHTS).forEach(mood => {
                 const moodData = this.MOOD_WEIGHTS[mood];
-                
+
                 moodData.patterns.forEach(pattern => {
                     const matches = text.match(pattern);
                     if (matches) {
@@ -258,7 +258,7 @@ class MoodAnalyzer {
         // Analyze response times
         for (let i = 1; i < timestamps.length; i++) {
             const timeDiff = timestamps[i] - timestamps[i - 1];
-            
+
             if (timeDiff < 5000) { // Fast responses (happy/engaged)
                 scores.happy += 0.1;
             } else if (timeDiff > 30000) { // Slow responses (busy/away)
@@ -337,7 +337,7 @@ class MoodAnalyzer {
 
         messages.forEach(message => {
             const text = message.message || '';
-            
+
             // Exclamation marks (happy/excited)
             const exclamations = (text.match(/!/g) || []).length;
             if (exclamations > 0) {
@@ -396,7 +396,7 @@ class MoodAnalyzer {
         Object.keys(analyses).forEach(analysisType => {
             const analysis = analyses[analysisType];
             const weight = weights[analysisType];
-            
+
             if (analysis && analysis.scores) {
                 Object.keys(analysis.scores).forEach(mood => {
                     combinedScores[mood] += (analysis.scores[mood] || 0) * weight;
@@ -441,10 +441,10 @@ class MoodAnalyzer {
     determineMood(combinedScores, messages) {
         const dominantMood = combinedScores.dominant;
         const confidence = combinedScores.scores[dominantMood];
-        
+
         // Check for mood consistency
         const consistency = this.calculateMoodConsistency(combinedScores);
-        
+
         // Adjust confidence based on consistency
         const adjustedConfidence = confidence * consistency;
 
@@ -468,12 +468,12 @@ class MoodAnalyzer {
     calculateMoodConsistency(combinedScores) {
         const scores = combinedScores.scores;
         const values = Object.values(scores);
-        
+
         if (values.length === 0) return 0.5;
-        
+
         const maxScore = Math.max(...values);
         const secondMaxScore = [...values].sort((a, b) => b - a)[1] || 0;
-        
+
         // If there's a clear winner, consistency is high
         if (maxScore > secondMaxScore * 1.5) {
             return 0.9;
@@ -563,7 +563,7 @@ class MoodAnalyzer {
      */
     calculateAverageResponseTime(timestamps) {
         if (timestamps.length < 2) return 0;
-        
+
         const responseTimes = [];
         for (let i = 1; i < timestamps.length; i++) {
             const diff = timestamps[i] - timestamps[i - 1];
@@ -571,8 +571,8 @@ class MoodAnalyzer {
                 responseTimes.push(diff);
             }
         }
-        
-        return responseTimes.length > 0 
+
+        return responseTimes.length > 0
             ? responseTimes.reduce((sum, time) => sum + time, 0) / responseTimes.length
             : 0;
     }
@@ -676,7 +676,7 @@ class MoodAnalyzer {
 
 // Export for use in ReplyService and other components
 (function () {
-    const globalScope = (typeof self !== 'undefined' && 
+    const globalScope = (typeof self !== 'undefined' &&
         (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
         ? self : (typeof window !== 'undefined' ? window : globalThis);
 

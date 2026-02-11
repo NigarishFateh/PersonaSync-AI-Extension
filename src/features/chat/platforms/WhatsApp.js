@@ -226,12 +226,21 @@
                         isOutgoing: data.isOutgoing,
                         timestamp: data.timestamp
                     }
-                }, () => resolve());
+                }, (response) => {
+                    if (chrome.runtime.lastError) {
+                        console.warn('PersonaSync AI: [WhatsApp] Message detection send failed:', chrome.runtime.lastError.message);
+                    }
+                    resolve();
+                });
             });
 
             chrome.runtime.sendMessage({
                 type: 'CONTACT_DETECTED',
                 data: { platform: 'whatsapp', contactName: messageContact }
+            }, (response) => {
+                if (chrome.runtime.lastError) {
+                    // Silently ignore - contact detection is not critical
+                }
             });
 
             // 5. Reply Logic Guardrails
@@ -458,6 +467,10 @@
                     chrome.runtime.sendMessage({
                         type: 'CONTACT_DETECTED',
                         data: { platform: 'whatsapp', contactName: contact }
+                    }, (response) => {
+                        if (chrome.runtime.lastError) {
+                            // Silently ignore - initial contact detection is not critical
+                        }
                     });
                 }
             }, DETECTION_DELAY);

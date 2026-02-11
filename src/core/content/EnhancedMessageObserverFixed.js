@@ -57,7 +57,7 @@
 
                 if (newNodes.length > 0) {
                     console.log(`PersonaSync AI: [Enhanced Poll] Detected ${newNodes.length} new message nodes for ${this.config.platform} (Bulk: ${this.bulkModeActive})`);
-                    
+
                     // Process in order to maintain context
                     for (const node of newNodes) {
                         await this.handleNewNode(node);
@@ -81,7 +81,7 @@
          */
         detectBulkMode(nodes) {
             const previousBulkMode = this.bulkModeActive;
-            
+
             // Consider bulk mode if we have many messages (>10) in a short time window
             const recentMessages = nodes.filter(node => {
                 const timestamp = this.extractTimestamp(node);
@@ -92,7 +92,7 @@
 
             if (this.bulkModeActive !== previousBulkMode) {
                 console.log(`PersonaSync AI: [Enhanced Poll] Bulk mode ${this.bulkModeActive ? 'ACTIVATED' : 'DEACTIVATED'} for ${this.config.platform}`);
-                
+
                 // Adjust polling interval based on mode
                 if (this.pollIntervalId) {
                     clearInterval(this.pollIntervalId);
@@ -122,9 +122,9 @@
                 for (const selector of timestampSelectors) {
                     const timeElement = node.querySelector(selector);
                     if (timeElement) {
-                        const timeText = timeElement.getAttribute('data-timestamp') || 
-                                        timeElement.getAttribute('data-time') || 
-                                        timeElement.textContent;
+                        const timeText = timeElement.getAttribute('data-timestamp') ||
+                            timeElement.getAttribute('data-time') ||
+                            timeElement.textContent;
                         if (timeText) {
                             const timestamp = new Date(timeText).getTime();
                             if (!isNaN(timestamp)) return timestamp;
@@ -176,9 +176,9 @@
             // Fallback: Content-based hashing with time bucket and context
             const timeBucket = Math.floor((timestamp || Date.now()) / 10000);
             const normalizedText = (text || '').trim().toLowerCase().substring(0, 500);
-            const contextHash = this.lastProcessedMessage ? 
+            const contextHash = this.lastProcessedMessage ?
                 `prev_${this.lastProcessedMessage.sender?.substring(0, 10)}` : 'new';
-            
+
             return `${this.config.platform}|CONTENT|${sender.toLowerCase()}|${normalizedText}|${timeBucket}|${contextHash}`;
         }
 
@@ -230,19 +230,19 @@
             for (const selector of idSelectors) {
                 const idElement = node.querySelector(selector);
                 if (idElement) {
-                    const id = idElement.getAttribute('data-message-id') || 
-                                   idElement.getAttribute('data-id') || 
-                                   idElement.getAttribute('data-msg-id') ||
-                                   idElement.getAttribute('id') ||
-                                   idElement.getAttribute('data-testid');
+                    const id = idElement.getAttribute('data-message-id') ||
+                        idElement.getAttribute('data-id') ||
+                        idElement.getAttribute('data-msg-id') ||
+                        idElement.getAttribute('id') ||
+                        idElement.getAttribute('data-testid');
                     return id;
                 }
             }
 
             // Try to extract from timestamp or other attributes
             const timestamp = node.getAttribute('data-timestamp') ||
-                               node.getAttribute('data-time') ||
-                               node.getAttribute('title');
+                node.getAttribute('data-time') ||
+                node.getAttribute('title');
 
             // Generate synthetic ID from content and timestamp if no ID found
             if (!id && timestamp) {
@@ -271,7 +271,7 @@
          */
         getMessageIndex(messageData) {
             if (!messageData.timestamp) return -1;
-            
+
             // Count messages with earlier timestamps
             let index = 0;
             for (const [key, timestamp] of this.messageCache.entries()) {
@@ -279,7 +279,7 @@
                     index++;
                 }
             }
-            
+
             return index;
         }
 
@@ -323,7 +323,7 @@
                     this.config.selectors.messageItem,
                     async (node) => {
                         if (!node || !node.isConnected) return;
-                        
+
                         // Add small delay to ensure DOM is ready
                         setTimeout(() => this.handleNewNode(node), 50);
                     },
@@ -331,10 +331,10 @@
                 );
 
                 this.isRunning = true;
-                
+
                 // Start polling with initial interval
                 this.startPolling(this.config.pollInterval || 2000);
-                
+
                 // Initial bulk mode detection
                 setTimeout(() => this.detectBulkMode(
                     window.PersonaSyncObserver.querySelectorAllDeep(this.config.selectors.messageItem)
@@ -411,17 +411,17 @@
 
         stopObserving() {
             console.log(`PersonaSync AI: [Enhanced] Stopping enhanced observer for ${this.config.platform}`);
-            
+
             if (this.pollIntervalId) {
                 clearInterval(this.pollIntervalId);
                 this.pollIntervalId = null;
             }
-            
+
             if (this.observerId) {
                 window.PersonaSyncObserver.disconnect(this.observerId);
                 this.observerId = null;
             }
-            
+
             this.isRunning = false;
             this.bulkModeActive = false;
             this.messageQueue = [];
@@ -449,16 +449,16 @@
         async refreshContext() {
             console.log('PersonaSync AI: [Enhanced] Forcing context refresh');
             this.contextLock = true;
-            
+
             try {
                 // Clear caches to force fresh context
                 this.messageCache.clear();
                 this.processedNodes = new WeakSet();
                 this.messageQueue = [];
-                
+
                 // Trigger immediate scan
                 await this.scanForNewMessages();
-                
+
                 // Wait a bit for context to settle
                 await new Promise(resolve => setTimeout(resolve, 1000));
             } finally {
@@ -467,6 +467,7 @@
         }
     }
 
-    // Export enhanced observer
+    // Export enhanced observer with both names for compatibility
     window.PersonaSyncEnhancedMessageObserver = EnhancedMessageObserver;
+    window.PersonaSyncMessageObserver = EnhancedMessageObserver; // Alias for backward compatibility
 })();

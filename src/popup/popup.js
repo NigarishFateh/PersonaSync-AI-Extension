@@ -278,6 +278,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 			tag.querySelector('.remove-btn').addEventListener('click', () => {
 				chrome.runtime.sendMessage({ type: 'BLACKLIST_CHAT', data: { platform, conversationId: id, disabled: false } }, (res) => {
+					if (chrome.runtime.lastError) {
+						console.error('Failed to remove exclusion:', chrome.runtime.lastError.message);
+						showNotification('Failed to remove exclusion', 'error');
+						return;
+					}
 					updateDisabledChatsList(res?.list || []);
 					showNotification('Exclusion removed', 'info');
 				});
@@ -340,26 +345,123 @@ document.addEventListener('DOMContentLoaded', async () => {
 	function updateMemoryHighlights() {
 		chrome.storage.local.get(['PersonaSyncGlobalBaseline'], (res) => {
 			const profile = res.PersonaSyncGlobalBaseline;
+
+			// Phrases
+			if (els.frequentPhrasesList) {
+				const phrases = (profile && profile.commonPhrases) ? profile.commonPhrases : [];
+				if (phrases.length > 0) {
+					els.frequentPhrasesList.innerHTML = phrases.slice(0, 20).map(p =>
+						`<span class="phrase-pill interactive" style="padding-right: 22px; position: relative; margin-right: 4px; margin-bottom: 4px; display: inline-block;">${p} <span class="remove-mem-btn" data-val="${p}" data-type="phrase" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.6; font-size: 14px; line-height: 1; color: #666;">×</span></span>`
+					).join('');
+				} else {
+					els.frequentPhrasesList.innerHTML = '<span class="empty-msg">No phrases saved.</span>';
+				}
+			}
+
+			// Emojis
+			if (els.commonEmojisList) {
+				const emojis = (profile && profile.traits && profile.traits.preferredEmojis) ? profile.traits.preferredEmojis : [];
+				if (emojis.length > 0) {
+					els.commonEmojisList.innerHTML = emojis.slice(0, 15).map(e =>
+						`<span class="emoji-pill interactive" style="padding-right: 22px; position: relative; margin-right: 4px; margin-bottom: 4px; display: inline-block;">${e} <span class="remove-mem-btn" data-val="${e}" data-type="emoji" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.6; font-size: 14px; line-height: 1; color: #666;">×</span></span>`
+					).join('');
+				} else {
+					els.commonEmojisList.innerHTML = '<span class="empty-msg">No emojis saved.</span>';
+				}
+			}
+
+			// Attach listeners to new elements
+			setTimeout(() => {
+				document.querySelectorAll('.remove-mem-btn').forEach(btn => {
+					btn.onclick = (e) => {
+						e.stopPropagation();
+						// Handle special characters in data attributes securely
+						removeFromMemory(e.target.dataset.type, e.target.getAttribute('data-val'));
+					};
+				});
+			}, 50);
+		});
+	}
+
+	function removeFromMemory(type, val) {
+		chrome.storage.local.get(['PersonaSyncGlobalBaseline'], (res) => {
+			const profile = res.PersonaSyncGlobalBaseline;
 			if (!profile) return;
 
-			if (els.frequentPhrasesList) {
-				const phrases = profile.commonPhrases || [];
-				if (phrases.length > 0) {
-					els.frequentPhrasesList.innerHTML = phrases.slice(0, 6).map(p =>
-						`<span class="phrase-pill">${p}</span>`
-					).join('');
+			if (type === 'phrase') {
+				if (profile.commonPhrases) {
+					profile.commonPhrases = profile.commonPhrases.filter(p => p !== val);
+				}
+			} else if (type === 'emoji') {
+				if (profile.traits && profile.traits.preferredEmojis) {
+					profile.traits.preferredEmojis = profile.traits.preferredEmojis.filter(e => e !== val);
 				}
 			}
 
-			if (els.commonEmojisList) {
-				const emojis = (profile.traits && profile.traits.preferredEmojis) ? profile.traits.preferredEmojis : [];
-				if (emojis.length > 0) {
-					els.commonEmojisList.innerHTML = emojis.slice(0, 8).map(e =>
-						`<span class="emoji-pill">${e}</span>`
-					).join('');
+			chrome.storage.local.set({ PersonaSyncGlobalBaseline: profile }, () => {
+				updateMemoryHighlights();
+				showNotification('Removed from memory', 'info');
+			});
+		});
+	}
+
+	function addToMemory(type, val) {
+		if (!val || !val.trim()) return;
+		val = val.trim();
+		chrome.storage.local.get(['PersonaSyncGlobalBaseline'], (res) => {
+			const profile = res.PersonaSyncGlobalBaseline || { commonPhrases: [], traits: { preferredEmojis: [] } };
+			// Ensure structure exists
+			if (!profile.commonPhrases) profile.commonPhrases = [];
+			if (!profile.traits) profile.traits = {};
+			if (!profile.traits.preferredEmojis) profile.traits.preferredEmojis = [];
+
+			if (type === 'phrase') {
+				if (!profile.commonPhrases.includes(val)) {
+					profile.commonPhrases.unshift(val);
+				}
+			} else if (type === 'emoji') {
+				if (!profile.traits.preferredEmojis.includes(val)) {
+					profile.traits.preferredEmojis.unshift(val);
 				}
 			}
+
+			chrome.storage.local.set({ PersonaSyncGlobalBaseline: profile }, () => {
+				updateMemoryHighlights();
+				showNotification('Added to memory', 'success');
+			});
 		});
+	}
+
+	function initMemoryEditors() {
+		const addPBtn = document.getElementById('addPhraseBtn');
+		const addPInput = document.getElementById('addPhraseInput');
+		if (addPBtn && addPInput) {
+			addPBtn.addEventListener('click', () => {
+				addToMemory('phrase', addPInput.value);
+				addPInput.value = '';
+			});
+			addPInput.addEventListener('keypress', (e) => {
+				if (e.key === 'Enter') {
+					addToMemory('phrase', addPInput.value);
+					addPInput.value = '';
+				}
+			});
+		}
+
+		const addEBtn = document.getElementById('addEmojiBtn');
+		const addEInput = document.getElementById('addEmojiInput');
+		if (addEBtn && addEInput) {
+			addEBtn.addEventListener('click', () => {
+				addToMemory('emoji', addEInput.value);
+				addEInput.value = '';
+			});
+			addEInput.addEventListener('keypress', (e) => {
+				if (e.key === 'Enter') {
+					addToMemory('emoji', addEInput.value);
+					addEInput.value = '';
+				}
+			});
+		}
 	}
 
 	async function initAI() {
@@ -405,10 +507,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	function updateRiskStatus() {
 		chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, (response) => {
+			if (chrome.runtime.lastError) {
+				console.log('PersonaSync AI: Risk stats not available yet:', chrome.runtime.lastError.message);
+				return;
+			}
 			if (response && response.data) {
 				const stats = response.data;
-				const total = stats.lastHour.totalReplies || 0;
-				const max = stats.config.maxRepliesPerHour || 100;
+				const total = stats.lastHour?.totalReplies || 0;
+				const max = stats.config?.maxRepliesPerHour || 100;
 				const perc = Math.round((total / max) * 100);
 				if (els.statsAccuracy) els.statsAccuracy.textContent = perc > 85 ? 'HIGH' : 'SAFE';
 			}
@@ -597,37 +703,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 					const parser = new window.WhatsAppTxtParser();
 					const messages = parser.parse(text, userName);
-					if (messages.length === 0) {
-						showNotification('No matching messages found', 'error');
-						progressDiv.classList.add('hidden');
-						els.importChatBtn.disabled = false;
-						return;
-					}
 
-					statusEl.textContent = 'Uploading to neural DB...';
-					chrome.runtime.sendMessage({ type: 'IMPORT_MESSAGES', data: { messages, platform: 'whatsapp' } }, (res) => {
-						if (res?.success) {
-							showNotification('Import successful!', 'success');
-							updateDashStats();
-							setTimeout(() => progressDiv.classList.add('hidden'), 2000);
-						} else {
-							showNotification('Import failed', 'error');
-						}
-						els.importChatBtn.disabled = false;
-					});
+					// Show preview modal with parsed data
+					showImportPreview(messages, userName, text);
 
-					// Fast mock animation for feedback
-					let p = 0;
-					const interval = setInterval(() => {
-						p += 5;
-						if (p > 100) {
-							clearInterval(interval);
-							return;
-						}
-						barEl.style.width = p + '%';
-						percEl.textContent = p + '%';
-						countEl.textContent = Math.round(messages.length * (p / 100)) + ' messages';
-					}, 50);
+					progressDiv.classList.add('hidden');
+					els.importChatBtn.disabled = false;
 				} catch (error) {
 					console.error('PersonaSync AI: Import failed', error);
 					showNotification('Import failed: ' + error.message, 'error');
@@ -674,14 +755,259 @@ document.addEventListener('DOMContentLoaded', async () => {
 		if (el) {
 			el.addEventListener('change', () => {
 				chrome.runtime.sendMessage({ type: 'UPDATE_RISK_CONFIG', data: { key: id, value: parseInt(el.value) } }, () => {
+					if (chrome.runtime.lastError) {
+						console.error('Failed to update config:', chrome.runtime.lastError.message);
+						return;
+					}
 					showNotification('Safety limits updated', 'info');
 				});
 			});
 		}
 	});
 
-	// 9. Startup
+	// 9. Import Preview Modal
+	function showImportPreview(messages, userName, rawText) {
+		// Create modal overlay
+		const overlay = document.createElement('div');
+		overlay.id = 'importPreviewModal';
+		overlay.style.cssText = `
+			position: fixed;
+			top: 0;
+			left: 0;
+			right: 0;
+			bottom: 0;
+			background: rgba(0, 0, 0, 0.7);
+			z-index: 10000;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: 20px;
+		`;
+
+		// Create modal content
+		const modal = document.createElement('div');
+		modal.style.cssText = `
+			background: white;
+			border-radius: 12px;
+			max-width: 700px;
+			width: 100%;
+			max-height: 80vh;
+			display: flex;
+			flex-direction: column;
+			box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+		`;
+
+		// Header
+		const header = document.createElement('div');
+		header.style.cssText = `
+			padding: 20px;
+			border-bottom: 1px solid #e5e7eb;
+		`;
+		header.innerHTML = `
+			<h2 style="margin: 0; font-size: 18px; font-weight: 700; color: #111827;">Import Preview</h2>
+			<p style="margin: 8px 0 0 0; font-size: 13px; color: #6b7280;">Review parsed data before importing</p>
+		`;
+
+		// Stats section
+		const stats = document.createElement('div');
+		stats.style.cssText = `
+			padding: 16px 20px;
+			background: #f9fafb;
+			border-bottom: 1px solid #e5e7eb;
+			display: grid;
+			grid-template-columns: repeat(3, 1fr);
+			gap: 12px;
+		`;
+
+		const totalMessages = messages.length;
+		const yourMessages = messages.filter(m => m.sender === userName || m.sender === 'Me').length;
+		const otherMessages = totalMessages - yourMessages;
+
+		stats.innerHTML = `
+			<div style="text-align: center;">
+				<div style="font-size: 24px; font-weight: 700; color: #6366f1;">${totalMessages}</div>
+				<div style="font-size: 11px; color: #6b7280; margin-top: 4px;">Total Messages</div>
+			</div>
+			<div style="text-align: center;">
+				<div style="font-size: 24px; font-weight: 700; color: #10b981;">${yourMessages}</div>
+				<div style="font-size: 11px; color: #6b7280; margin-top: 4px;">Your Messages</div>
+			</div>
+			<div style="text-align: center;">
+				<div style="font-size: 24px; font-weight: 700; color: #8b5cf6;">${otherMessages}</div>
+				<div style="font-size: 11px; color: #6b7280; margin-top: 4px;">Other Messages</div>
+			</div>
+		`;
+
+		// Content area (scrollable)
+		const content = document.createElement('div');
+		content.style.cssText = `
+			flex: 1;
+			overflow-y: auto;
+			padding: 20px;
+		`;
+
+		if (messages.length === 0) {
+			content.innerHTML = `
+				<div style="text-align: center; padding: 40px 20px;">
+					<div style="font-size: 48px; margin-bottom: 16px;">⚠️</div>
+					<h3 style="margin: 0 0 8px 0; font-size: 16px; font-weight: 600; color: #ef4444;">No Messages Found</h3>
+					<p style="margin: 0; font-size: 13px; color: #6b7280;">The parser couldn't extract any messages from your file.</p>
+					<div style="margin-top: 20px; padding: 16px; background: #fef2f2; border-radius: 8px; text-align: left;">
+						<p style="margin: 0 0 8px 0; font-size: 12px; font-weight: 600; color: #991b1b;">Possible reasons:</p>
+						<ul style="margin: 0; padding-left: 20px; font-size: 12px; color: #7f1d1d;">
+							<li>Your name "${userName}" doesn't match the name in the chat</li>
+							<li>The file format is not a standard WhatsApp export</li>
+							<li>The file is empty or corrupted</li>
+						</ul>
+					</div>
+					<div style="margin-top: 16px; padding: 12px; background: #f3f4f6; border-radius: 6px; font-family: monospace; font-size: 11px; text-align: left; max-height: 200px; overflow-y: auto;">
+						<strong>Raw file preview (first 500 chars):</strong><br>
+						${rawText.substring(0, 500).replace(/</g, '&lt;').replace(/>/g, '&gt;')}${rawText.length > 500 ? '...' : ''}
+					</div>
+				</div>
+			`;
+		} else {
+			// Show sample messages
+			const sampleSize = Math.min(10, messages.length);
+			const samples = messages.slice(0, sampleSize);
+
+			content.innerHTML = `
+				<div style="margin-bottom: 16px;">
+					<h3 style="margin: 0 0 12px 0; font-size: 14px; font-weight: 600; color: #374151;">Sample Messages (${sampleSize} of ${totalMessages})</h3>
+				</div>
+			`;
+
+			samples.forEach((msg, idx) => {
+				const msgDiv = document.createElement('div');
+				msgDiv.style.cssText = `
+					margin-bottom: 12px;
+					padding: 12px;
+					background: ${msg.sender === userName || msg.sender === 'Me' ? '#eff6ff' : '#f9fafb'};
+					border-left: 3px solid ${msg.sender === userName || msg.sender === 'Me' ? '#3b82f6' : '#9ca3af'};
+					border-radius: 6px;
+				`;
+				msgDiv.innerHTML = `
+					<div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+						<span style="font-size: 12px; font-weight: 600; color: #374151;">${msg.sender}</span>
+						<span style="font-size: 11px; color: #9ca3af;">${new Date(msg.timestamp).toLocaleString()}</span>
+					</div>
+					<div style="font-size: 13px; color: #1f2937; word-break: break-word;">${msg.message}</div>
+				`;
+				content.appendChild(msgDiv);
+			});
+
+			if (messages.length > sampleSize) {
+				const moreDiv = document.createElement('div');
+				moreDiv.style.cssText = `
+					text-align: center;
+					padding: 12px;
+					background: #f3f4f6;
+					border-radius: 6px;
+					font-size: 12px;
+					color: #6b7280;
+					font-style: italic;
+				`;
+				moreDiv.textContent = `... and ${messages.length - sampleSize} more messages`;
+				content.appendChild(moreDiv);
+			}
+		}
+
+		// Footer with actions
+		const footer = document.createElement('div');
+		footer.style.cssText = `
+			padding: 16px 20px;
+			border-top: 1px solid #e5e7eb;
+			display: flex;
+			gap: 12px;
+			justify-content: flex-end;
+		`;
+
+		const cancelBtn = document.createElement('button');
+		cancelBtn.textContent = 'Cancel';
+		cancelBtn.className = 'action-btn secondary';
+		cancelBtn.style.cssText = `flex: 1; max-width: 120px;`;
+		cancelBtn.onclick = () => overlay.remove();
+
+		const importBtn = document.createElement('button');
+		importBtn.textContent = messages.length > 0 ? `Import ${messages.length} Messages` : 'Close';
+		importBtn.className = 'action-btn primary';
+		importBtn.style.cssText = `flex: 1; max-width: 200px;`;
+		importBtn.disabled = messages.length === 0;
+
+		if (messages.length > 0) {
+			importBtn.onclick = () => {
+				overlay.remove();
+				// Proceed with actual import
+				proceedWithImport(messages);
+			};
+		} else {
+			importBtn.onclick = () => overlay.remove();
+		}
+
+		footer.appendChild(cancelBtn);
+		footer.appendChild(importBtn);
+
+		// Assemble modal
+		modal.appendChild(header);
+		modal.appendChild(stats);
+		modal.appendChild(content);
+		modal.appendChild(footer);
+		overlay.appendChild(modal);
+		document.body.appendChild(overlay);
+
+		// Close on overlay click
+		overlay.addEventListener('click', (e) => {
+			if (e.target === overlay) overlay.remove();
+		});
+	}
+
+	// Function to proceed with actual import
+	function proceedWithImport(messages) {
+		const progressDiv = document.getElementById('importProgress');
+		const statusEl = document.getElementById('importStatus');
+		const barEl = document.getElementById('importProgressBar');
+		const countEl = document.getElementById('importCount');
+		const percEl = document.getElementById('importPercentage');
+
+		progressDiv.classList.remove('hidden');
+		statusEl.textContent = 'Uploading to neural DB...';
+
+		chrome.runtime.sendMessage({ type: 'IMPORT_MESSAGES', data: { messages, platform: 'whatsapp' } }, (res) => {
+			if (chrome.runtime.lastError) {
+				console.error('PersonaSync AI: Import connection error:', chrome.runtime.lastError.message);
+				showNotification('Import connection failed. Please reload.', 'error');
+				progressDiv.classList.add('hidden');
+				if (els.importChatBtn) els.importChatBtn.disabled = false;
+				return;
+			}
+			if (res?.success) {
+				showNotification('Import successful!', 'success');
+				updateDashStats();
+				setTimeout(() => progressDiv.classList.add('hidden'), 2000);
+			} else {
+				showNotification('Import failed: ' + (res?.error || 'Unknown error'), 'error');
+				progressDiv.classList.add('hidden');
+			}
+			if (els.importChatBtn) els.importChatBtn.disabled = false;
+		});
+
+		// Progress animation
+		let p = 0;
+		const interval = setInterval(() => {
+			p += 5;
+			if (p > 100) {
+				clearInterval(interval);
+				return;
+			}
+			barEl.style.width = p + '%';
+			percEl.textContent = p + '%';
+			countEl.textContent = Math.round(messages.length * (p / 100)) + ' messages';
+		}, 50);
+	}
+
+	// 10. Startup
 	loadSettings();
+	initMemoryEditors();
 	initAI();
 });
 

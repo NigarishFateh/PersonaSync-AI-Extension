@@ -54,9 +54,14 @@
                 "src/infrastructure/dom/DOMSimulator.js",
                 "src/core/ai/ContextValidator.js",
                 "src/core/ai/MoodAnalyzer.js",
-                "src/core/ai/BulkViewContextManager.js",
+                "src/core/content/BulkViewContextManager.js",
                 "src/core/ai/BulkViewHandler.js",
                 "src/core/personality/ContactProfileManager.js",
+                "src/ui/components/ReplyStylePresets.js",
+                "src/core/humanization/SmartDelayEngine.js",
+                "src/core/ai/ExplainableAI.js",
+                "src/core/ai/ReplyServiceHelpers.js",
+                "src/ui/components/ExplanationButton.js",
                 "src/core/content/EnhancedMessageObserverFixed.js",
                 "src/features/chat/platforms/WhatsApp.js"
             ],
@@ -67,12 +72,12 @@
                 "https://discord.com/channels/*"
             ],
             "js": [
-                "../shared/EnvLoader.js",
-                "../shared/ConversationHelpers.js",
-                "../infrastructure/dom/MutationObserver.js",
-                "../infrastructure/dom/DOMSimulator.js",
-                "../core/content/EnhancedMessageObserverFixed.js",
-                "../features/chat/platforms/Discord.js"
+                "src/shared/EnvLoader.js",
+                "src/shared/ConversationHelpers.js",
+                "src/infrastructure/dom/MutationObserver.js",
+                "src/infrastructure/dom/DOMSimulator.js",
+                "src/core/content/EnhancedMessageObserverFixed.js",
+                "src/features/chat/platforms/Discord.js"
             ],
             "run_at": "document_idle"
         },
@@ -81,12 +86,12 @@
                 "https://chat.google.com/*"
             ],
             "js": [
-                "../shared/EnvLoader.js",
-                "../shared/ConversationHelpers.js",
-                "../infrastructure/dom/MutationObserver.js",
-                "../infrastructure/dom/DOMSimulator.js",
-                "../core/content/EnhancedMessageObserverFixed.js",
-                "../features/chat/platforms/GoogleChat.js"
+                "src/shared/EnvLoader.js",
+                "src/shared/ConversationHelpers.js",
+                "src/infrastructure/dom/MutationObserver.js",
+                "src/infrastructure/dom/DOMSimulator.js",
+                "src/core/content/EnhancedMessageObserverFixed.js",
+                "src/features/chat/platforms/GoogleChat.js"
             ],
             "run_at": "document_idle"
         },

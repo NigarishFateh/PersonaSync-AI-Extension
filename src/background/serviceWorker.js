@@ -1,10 +1,17 @@
-// Import services
 importScripts('../shared/EnvLoader.js');
 importScripts('../core/ai/AIClient.js');
 importScripts('../infrastructure/storage/ChatDatabase.js');
 importScripts('../shared/ConversationHelpers.js');
 importScripts('../core/personality/PersonalityEngine.js');
 importScripts('../core/personality/Humanizer.js');
+importScripts('../core/personality/ContactProfileManager.js');
+importScripts('../core/ai/ContextValidator.js');
+importScripts('../core/ai/MoodAnalyzer.js');
+importScripts('../core/content/BulkViewContextManager.js');
+importScripts('../ui/components/ReplyStylePresets.js');
+importScripts('../core/humanization/SmartDelayEngine.js');
+importScripts('../core/ai/ExplainableAI.js');
+importScripts('../core/ai/ReplyServiceHelpers.js');
 importScripts('../core/ai/ReplyService.js');
 importScripts('../infrastructure/security/PrivacyManager.js');
 importScripts('../infrastructure/security/RiskMitigation.js');
@@ -234,6 +241,66 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const result = await personaSyncDB.importMessages(data);
           sendResponse({ success: true, added: result.added });
         } catch (err) {
+          sendResponse({ success: false, error: err.message });
+        }
+      })();
+      return true;
+
+    case 'IMPORT_MESSAGES':
+      (async () => {
+        try {
+          const { messages, platform } = message.data;
+
+          if (!messages || !Array.isArray(messages) || messages.length === 0) {
+            sendResponse({ success: false, error: 'No valid messages to import' });
+            return;
+          }
+
+          // Determine conversation_id (Contact Name)
+          // Find the most frequent sender that is NOT 'Me' or the user (incoming messages)
+          const senderCounts = {};
+          messages.forEach(m => {
+            if (!m.isOutgoing) {
+              senderCounts[m.sender] = (senderCounts[m.sender] || 0) + 1;
+            }
+          });
+
+          // Get the sender with the most messages (likely the contact in 1-on-1 chat)
+          let conversationId = Object.keys(senderCounts).reduce((a, b) => senderCounts[a] > senderCounts[b] ? a : b, 'Unknown Contact');
+
+          // Fallback if no incoming messages found
+          if (conversationId === 'Unknown Contact') {
+            conversationId = `Imported Chat ${new Date().toLocaleDateString()}`;
+          }
+
+          console.log(`PersonaSync AI: [ServiceWorker] Importing ${messages.length} messages for ${platform} / ${conversationId}`);
+
+          let added = 0;
+          // Process in chunks to avoid blocking the event loop too long
+          const chunkSize = 100;
+          for (let i = 0; i < messages.length; i += chunkSize) {
+            const chunk = messages.slice(i, i + chunkSize);
+            await Promise.all(chunk.map(msg =>
+              personaSyncDB.saveMessage({
+                platform: platform,
+                conversation_id: conversationId,
+                sender: msg.sender,
+                message: msg.message,
+                timestamp: msg.timestamp,
+                isOutgoing: msg.isOutgoing,
+                metadata: { source: 'imported', originalTimestamp: msg.rawTimestamp }
+              })
+            ));
+            added += chunk.length;
+          }
+
+          // Trigger calibration after import to immediately update personality
+          console.log('PersonaSync AI: [ServiceWorker] Triggering personality calibration after import...');
+          await handlePersonalityExtraction(platform, conversationId);
+
+          sendResponse({ success: true, added, conversationId });
+        } catch (err) {
+          console.error('PersonaSync AI: [ServiceWorker] Import error:', err);
           sendResponse({ success: false, error: err.message });
         }
       })();
@@ -665,6 +732,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
       })();
       return true;
+  }
+});
 
 async function handleMessageDetected(data) {
   // Check privacy and consent
@@ -684,7 +753,7 @@ async function handleMessageDetected(data) {
   let lockResolved = false;
 
   const unlock = startConversationOp(data.platform, conversation_id);
-  
+
   // Add timeout to prevent deadlocks
   const timeoutId = setTimeout(() => {
     if (!lockResolved) {
@@ -722,7 +791,7 @@ async function handleMessageDetected(data) {
 
       // Train more frequently for better adaptation
       const trainingInterval = messageRecord.isOutgoing ? 1 : 3; // Train every outgoing, every 3rd incoming
-      
+
       if (counters[key] % trainingInterval === 0) {
         console.log(`PersonaSync AI: Training on message ${counters[key]} for ${key}`);
         // Add small delay to ensure message is saved before training
@@ -756,7 +825,7 @@ async function handleMessageDetected(data) {
   return true;
 }
 
-// ... (rest of the code remains the same)
+/**
  * Perform analysis and store the personality profile
  */
 async function handlePersonalityExtraction(platform, conversationId) {

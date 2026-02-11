@@ -124,15 +124,29 @@
         <!-- Memory Highlights -->
         <div class="section-card" id="memoryHighlightsSection">
           <h2 class="section-title">Communication Memory</h2>
+
           <div class="memory-group">
-            <span class="setting-hint">Frequent Phrases</span>
-            <div class="pill-container" id="frequentPhrasesList">
+            <span class="setting-hint" style="display:block; margin-bottom:4px;">Frequent Phrases</span>
+            <div style="display:flex; gap: 6px; margin-bottom: 8px;">
+              <input type="text" id="addPhraseInput" placeholder="Add phrase..." class="side-input"
+                style="flex:1; font-size: 12px; padding: 6px;">
+              <button id="addPhraseBtn" class="action-btn secondary"
+                style="padding: 4px 10px; font-weight:bold;">+</button>
+            </div>
+            <div class="pill-container" id="frequentPhrasesList" style="min-height: 30px;">
               <span class="empty-msg">Waiting for history...</span>
             </div>
           </div>
+
           <div class="memory-group" style="margin-top: 16px;">
-            <span class="setting-hint">Top Emojis</span>
-            <div class="pill-container" id="commonEmojisList">
+            <span class="setting-hint" style="display:block; margin-bottom:4px;">Top Emojis</span>
+            <div style="display:flex; gap: 6px; margin-bottom: 8px;">
+              <input type="text" id="addEmojiInput" placeholder="Add emoji..." class="side-input"
+                style="flex:1; font-size: 12px; padding: 6px;">
+              <button id="addEmojiBtn" class="action-btn secondary"
+                style="padding: 4px 10px; font-weight:bold;">+</button>
+            </div>
+            <div class="pill-container" id="commonEmojisList" style="min-height: 30px;">
               <span class="empty-msg">😊 👍 ...</span>
             </div>
           </div>

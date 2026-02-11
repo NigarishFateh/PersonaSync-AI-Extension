@@ -8,11 +8,67 @@ class ReplyService {
         this.approvalMode = 'auto-send';
         this.contextCache = new Map(); // Cache context to reduce DB calls
         this.contextCacheExpiry = 5000; // 5 seconds cache
-        this.contextValidator = new PersonaSyncContextValidator(); // Initialize validator
-        this.bulkViewManager = new PersonaSyncBulkViewContextManager(); // Initialize bulk view manager
-        this.moodAnalyzer = new PersonaSyncMoodAnalyzer(); // Initialize mood analyzer
-        this.contactProfileManager = new PersonaSyncContactProfileManager(); // Initialize contact profile manager
+
+        // Lazy-load dependencies to avoid errors in content script context
+        this._contextValidator = null;
+        this._bulkViewManager = null;
+        this._moodAnalyzer = null;
+        this._contactProfileManager = null;
+        this._stylePresets = null;
+        this._smartDelayEngine = null;
+        this._explainableAI = null;
+
         this.loadSettings();
+    }
+
+    // Lazy getters for dependencies
+    get contextValidator() {
+        if (!this._contextValidator && typeof PersonaSyncContextValidator !== 'undefined') {
+            this._contextValidator = new PersonaSyncContextValidator();
+        }
+        return this._contextValidator;
+    }
+
+    get bulkViewManager() {
+        if (!this._bulkViewManager && typeof PersonaSyncBulkViewContextManager !== 'undefined') {
+            this._bulkViewManager = new PersonaSyncBulkViewContextManager();
+        }
+        return this._bulkViewManager;
+    }
+
+    get moodAnalyzer() {
+        if (!this._moodAnalyzer && typeof PersonaSyncMoodAnalyzer !== 'undefined') {
+            this._moodAnalyzer = new PersonaSyncMoodAnalyzer();
+        }
+        return this._moodAnalyzer;
+    }
+
+    get contactProfileManager() {
+        if (!this._contactProfileManager && typeof PersonaSyncContactProfileManager !== 'undefined') {
+            this._contactProfileManager = new PersonaSyncContactProfileManager();
+        }
+        return this._contactProfileManager;
+    }
+
+    get stylePresets() {
+        if (!this._stylePresets && typeof PersonaSyncReplyStylePresets !== 'undefined') {
+            this._stylePresets = new PersonaSyncReplyStylePresets();
+        }
+        return this._stylePresets;
+    }
+
+    get smartDelayEngine() {
+        if (!this._smartDelayEngine && typeof PersonaSyncSmartDelayEngine !== 'undefined') {
+            this._smartDelayEngine = new PersonaSyncSmartDelayEngine();
+        }
+        return this._smartDelayEngine;
+    }
+
+    get explainableAI() {
+        if (!this._explainableAI && typeof PersonaSyncExplainableAI !== 'undefined') {
+            this._explainableAI = new PersonaSyncExplainableAI();
+        }
+        return this._explainableAI;
     }
 
     async loadSettings() {
@@ -42,15 +98,15 @@ class ReplyService {
 
             // 1. Get and Validate Conversation Context with enhanced validation
             const contextData = await this.getContextData(platform, conversationId);
-            
+
             // Apply context validation layer
             const validationResult = this.contextValidator.validateContext(contextData);
-            
+
             // Use validated context or fallback
             let finalContext = contextData;
             if (!validationResult.isValid) {
                 console.warn(`PersonaSync AI: [ReplyService] Context validation failed (${validationResult.reason}). Using fallback.`);
-                
+
                 if (validationResult.fallbackToNew) {
                     // Use new conversation fallback
                     finalContext = this.contextValidator.generateFallbackContext({ validationResult });
@@ -92,7 +148,7 @@ class ReplyService {
             });
 
             // 6. Detect intent for better awareness
-            const intent = this.detectIntent(incomingMessage);
+            const intent = PersonaSyncReplyServiceHelpers.detectIntent(incomingMessage);
 
             // 7. Fetch a "Global Persona" if this chat is young or context is missing
             let styleSummary = profile ? profile.summary : "Casual and friendly.";
@@ -107,7 +163,7 @@ class ReplyService {
             });
 
             // 9. Get mood-based instructions
-            const moodInstructions = this.getMoodBasedInstructions(moodAnalysis.mood);
+            const moodInstructions = PersonaSyncReplyServiceHelpers.getMoodBasedInstructions(moodAnalysis.mood);
 
             // 10. Get contact-based adaptations
             const contactAdaptations = this.contactProfileManager.getReplyAdaptation(conversationId);
@@ -140,22 +196,37 @@ class ReplyService {
                 {
                     temperature: 0.7,
                     max_tokens: 150,
-                    confidence: moodAnalysis.confidence,
-                    validation: finalContext.validationResult,
-                    intent,
-                    hasHistory
+                    top_p: 0.9
                 },
                 "I'm thinking..."
             );
 
             // 10. Humanize and validate the response
-            const humanized = this.humanizeResponse(suggestion, {
-                    styleOverride: uiPrefsData.styleOverride,
-                    emojiIntensity: uiPrefsData.emojiIntensity
-                });
+            const humanized = PersonaSyncReplyServiceHelpers.humanizeResponse(suggestion, {
+                styleOverride: uiPrefsData.styleOverride,
+                emojiIntensity: uiPrefsData.emojiIntensity
+            });
+
+            // 11. Calculate and apply smart delay
+            const delayContext = {
+                messageLength: incomingMessage.length,
+                urgency: PersonaSyncReplyServiceHelpers.detectUrgency(incomingMessage),
+                userActive: PersonaSyncReplyServiceHelpers.isUserActive(),
+                userIdle: PersonaSyncReplyServiceHelpers.isUserIdle(),
+                isFirstMessage: !hasHistory,
+                isQuickReply: intent === 'greeting'
+            };
+
+            const smartDelay = await this.smartDelayEngine.calculateDelay(conversationId, platform, delayContext);
+
+            // Apply delay before proceeding
+            if (this.approvalMode === 'auto-send' && smartDelay > 0) {
+                console.log(`PersonaSync AI: [ReplyService] Applying smart delay: ${smartDelay}ms`);
+                await PersonaSyncReplyServiceHelpers.applyDelay(smartDelay);
+            }
 
             // 12. Approval Decision
-            const requiresApproval = this.determineApproval({
+            const requiresApproval = PersonaSyncReplyServiceHelpers.determineApproval({
                 mood: moodAnalysis.mood,
                 confidence: moodAnalysis.confidence,
                 isNewConversation: !hasHistory,
@@ -163,10 +234,30 @@ class ReplyService {
                 validation: finalContext.validationResult
             });
 
-            // 12. Invalidate context cache to ensure fresh data for next request
-            this.invalidateContextCache(platform, conversationId);
+            // 13. Record response for learning
+            if (requiresApproval === false) { // Auto-sent reply
+                await this.smartDelayEngine.recordResponse(conversationId, platform, Date.now() - smartDelay, Date.now());
+            }
+
+            // 14. Invalidate context cache to ensure fresh data for next request
+            PersonaSyncReplyServiceHelpers.invalidateContextCache(this.contextCache, platform, conversationId);
 
             console.log(`PersonaSync AI: [ReplyService] Generation complete - requires approval: ${requiresApproval}`);
+
+            // 15. Generate explanation for the reply
+            const explanationData = {
+                replyText: humanized,
+                incomingMessage,
+                conversationContext: finalContext,
+                userProfile: profile,
+                moodAnalysis,
+                contactProfile,
+                stylePreset: this.stylePresets.getCurrentPreset(),
+                intent,
+                platform
+            };
+
+            const explanation = await this.explainableAI.generateExplanation(explanationData);
 
             return {
                 success: true,
@@ -180,11 +271,12 @@ class ReplyService {
                     intent,
                     hasHistory
                 }),
+                detailedExplanation: explanation,
                 platform,
                 conversationId,
                 contextType: finalContext.validationResult.type,
                 hasHistory,
-                messageId: this.generateMessageId(),
+                messageId: PersonaSyncReplyServiceHelpers.generateMessageId(),
                 validationResult: finalContext.validationResult
             };
         } catch (error) {
@@ -303,7 +395,7 @@ class ReplyService {
     }
 
     /**
-     * Build prompt with system guidelines and contact awareness
+     * Build prompt with system guidelines, contact awareness, and style presets
      */
     buildPrompt(params) {
         const {
@@ -328,24 +420,29 @@ class ReplyService {
             contextSection = `# CONTEXT: ONGOING CONVERSATION\nUse the following history to maintain continuity and respond naturally to the flow:\n${context}`;
         }
 
-        // Load Overrides from Storage (Synced from popup)
-        const overrides = params.overrides || { style: 'auto', emoji: 50 };
+        // Get style preset overrides
+        const presetOverrides = this.stylePresets.getStyleOverrides();
+        const presetRules = this.stylePresets.getPromptRules();
+
+        // Merge overrides with user preferences
+        const overrides = { ...params.overrides, ...presetOverrides };
         let finalStyleSummary = styleSummary;
         let toneConstraint = "";
         let presetLengthHint = null;
 
+        // Apply preset-specific constraints
         if (overrides.style === 'professional') {
-            toneConstraint = "Maintain a Polished & Professional tone. Avoid slang. Use proper punctuation.";
+            toneConstraint = presetRules.tone || "Maintain a Polished & Professional tone. Avoid slang. Use proper punctuation.";
             finalStyleSummary = `${styleSummary}\nOVERRIDE: ${toneConstraint}`;
         } else if (overrides.style === 'chill') {
-            toneConstraint = "Keep it very Chill & Relaxed. Use lowercase where natural and casual slang.";
+            toneConstraint = presetRules.tone || "Keep it very Chill & Relaxed. Use lowercase where natural and casual slang.";
             finalStyleSummary = `${styleSummary}\nOVERRIDE: ${toneConstraint}`;
         } else if (overrides.style === 'funny') {
-            toneConstraint = "Be Funny & Witty. Add a touch of humor or lightheartedness to the response.";
+            toneConstraint = presetRules.tone || "Be Funny & Witty. Add a touch of humor or lightheartedness to the response.";
             finalStyleSummary = `${styleSummary}\nOVERRIDE: ${toneConstraint}`;
         } else if (overrides.style === 'short') {
-            toneConstraint = "Be extremely Short & Sweet. Use minimum words to convey the message.";
-            presetLengthHint = "Keep reply ultra-short (under 15 words).";
+            toneConstraint = presetRules.tone || "Be extremely Short & Sweet. Use minimum words to convey the message.";
+            presetLengthHint = presetRules.lengthHint || "Keep reply ultra-short (under 15 words).";
             finalStyleSummary = `${styleSummary}\nOVERRIDE: ${toneConstraint}`;
         }
 
@@ -353,8 +450,8 @@ class ReplyService {
             ? "Occasionally use minor typos or informal grammar (e.g., 'dont' instead of 'don't') if it matches the 'chill' vibe."
             : "Use correct grammar.";
 
-        // Enhanced emoji handling with mood and contact-based instructions
-        let emojiHint = "Use emojis sparingly.";
+        // Enhanced emoji handling with mood, contact, and preset-based instructions
+        let emojiHint = presetRules.emojiPolicy || "Use emojis sparingly.";
         if (moodInstructions && moodInstructions.emojiPolicy) {
             emojiHint = moodInstructions.emojiPolicy;
         } else if (contactAdaptations && contactAdaptations.emojiPolicy) {
@@ -369,9 +466,9 @@ class ReplyService {
             } else if (emojiIntensity < 10) emojiHint = "Do not use any emojis.";
         }
 
-        // Enhanced tone and length instructions with mood and contact integration
-        let toneHint = "Match the conversation tone naturally.";
-        let lengthHint = presetLengthHint || "Keep reply concise (under 40 words).";
+        // Enhanced tone and length instructions with mood, contact, and preset integration
+        let toneHint = presetRules.tone || "Match the conversation tone naturally.";
+        let lengthHint = presetLengthHint || presetRules.lengthHint || "Keep reply concise (under 40 words).";
 
         if (moodInstructions && moodInstructions.tone) {
             toneHint = moodInstructions.tone;
@@ -385,8 +482,8 @@ class ReplyService {
             lengthHint = contactAdaptations.lengthHint;
         }
 
-        // Style guidance with mood and contact integration
-        let styleHint = "Follow user's personal writing style.";
+        // Style guidance with mood, contact, and preset integration
+        let styleHint = presetRules.styleHint || "Follow user's personal writing style.";
         if (moodInstructions && moodInstructions.style) {
             styleHint = moodInstructions.style;
         } else if (contactAdaptations && contactAdaptations.styleHint) {
@@ -404,6 +501,17 @@ Relationship Type: ${contactProfile.category.charAt(0).toUpperCase() + contactPr
 `;
         }
 
+        // Add style preset context
+        const currentPreset = this.stylePresets.getCurrentPreset();
+        let presetSection = '';
+        if (currentPreset && currentPreset.id !== 'auto') {
+            presetSection = `
+# STYLE PRESET
+Selected Preset: ${currentPreset.name} ${currentPreset.emoji}
+Description: ${currentPreset.description}
+`;
+        }
+
         return `
 # ROLE
 You are the user in a chat conversation. Respond naturally, and strictly following the user's personal writing style.
@@ -412,6 +520,8 @@ You are the user in a chat conversation. Respond naturally, and strictly followi
 ${finalStyleSummary}
 
 ${contactSection}
+
+${presetSection}
 
 # STYLE GUIDELINES
 1. GRAMMAR: ${grammarHint}
@@ -451,7 +561,10 @@ User Message: "${inputMessage}"
         // Use MoodAnalyzer for comprehensive analysis
         const conversationId = messages[0]?.conversationId || 'unknown';
         const platform = messages[0]?.platform || 'unknown';
-        
+        return await this.moodAnalyzer.analyzeMood(messages, conversationId, platform);
+    }
+
+    /**
      * Aggregate messaging baseline from all stored history
      */
     async getGlobalBaseline() {
@@ -509,7 +622,7 @@ User Message: "${inputMessage}"
 
         try {
             console.log(`PersonaSync AI: [ReplyService] Fetching fresh context for ${platform}/${conversationId}`);
-            
+
             // Use bulk view manager for thread-safe context retrieval
             const contextData = await this.bulkViewManager.getConversationContext(conversationId, platform, forceRefresh);
 
@@ -632,9 +745,99 @@ User Message: "${inputMessage}"
     setApprovalMode(mode) {
         this.approvalMode = mode;
     }
+
+    /**
+     * Reset delay learning data
+     */
+    async resetDelayLearning() {
+        await this.smartDelayEngine.reset();
+    }
+
+    /**
+     * Get explanation for a reply (on-demand)
+     */
+    async getExplanation(replyData) {
+        const {
+            replyText,
+            incomingMessage,
+            conversationContext,
+            userProfile,
+            moodAnalysis,
+            contactProfile,
+            stylePreset,
+            intent,
+            platform
+        } = replyData;
+
+        const explanationData = {
+            replyText,
+            incomingMessage,
+            conversationContext,
+            userProfile,
+            moodAnalysis,
+            contactProfile,
+            stylePreset: stylePreset || this.stylePresets.getCurrentPreset(),
+            intent,
+            platform
+        };
+
+        return await this.explainableAI.generateExplanation(explanationData);
+    }
+
+    /**
+     * Get simple explanation for UI display
+     */
+    async getSimpleExplanation(replyData) {
+        const explanationData = {
+            replyText: replyData.replyText,
+            incomingMessage: replyData.incomingMessage,
+            conversationContext: replyData.conversationContext,
+            userProfile: replyData.userProfile,
+            moodAnalysis: replyData.moodAnalysis,
+            contactProfile: replyData.contactProfile,
+            stylePreset: replyData.stylePreset || this.stylePresets.getCurrentPreset(),
+            intent: replyData.intent,
+            platform: replyData.platform
+        };
+
+        return await this.explainableAI.generateSimpleExplanation(explanationData);
+    }
+
+    /**
+     * Get detailed explanation with breakdown
+     */
+    async getDetailedExplanation(replyData) {
+        const explanationData = {
+            replyText: replyData.replyText,
+            incomingMessage: replyData.incomingMessage,
+            conversationContext: replyData.conversationContext,
+            userProfile: replyData.userProfile,
+            moodAnalysis: replyData.moodAnalysis,
+            contactProfile: replyData.contactProfile,
+            stylePreset: replyData.stylePreset || this.stylePresets.getCurrentPreset(),
+            intent: replyData.intent,
+            platform: replyData.platform
+        };
+
+        return await this.explainableAI.generateDetailedExplanation(explanationData);
+    }
+
+    /**
+     * Get explainable AI statistics
+     */
+    getExplainableAIStats() {
+        return this.explainableAI.getStats();
+    }
+
+    /**
+     * Reset explanation cache
+     */
+    resetExplanationCache() {
+        this.explainableAI.resetCache();
+    }
 }
 
-// Export for service worker
+// Export for service worker and content scripts
 (function () {
     const globalScope = (typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope')
         ? self
@@ -642,6 +845,7 @@ User Message: "${inputMessage}"
 
     if (globalScope) {
         globalScope.ReplyService = ReplyService;
+        globalScope.PersonaSyncReplyService = ReplyService;
         console.log('PersonaSync AI: Reply Service loaded');
     }
 })();

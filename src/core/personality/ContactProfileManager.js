@@ -22,10 +22,10 @@ class ContactProfileManager {
         try {
             // Initialize database connection
             this.db = await this.openDatabase();
-            
+
             // Load existing profiles from IndexedDB
             await this.loadProfilesFromDB();
-            
+
             this.isInitialized = true;
             console.log('ContactProfileManager: Initialized successfully');
         } catch (error) {
@@ -47,11 +47,11 @@ class ContactProfileManager {
 
             request.onupgradeneeded = (event) => {
                 const db = event.target.result;
-                
+
                 // Create object store for contact profiles
                 if (!db.objectStoreNames.contains('contactProfiles')) {
                     const store = db.createObjectStore('contactProfiles', { keyPath: 'contactId' });
-                    
+
                     // Create indexes for efficient querying
                     store.createIndex('category', 'category', { unique: false });
                     store.createIndex('platform', 'platform', { unique: false });
@@ -205,16 +205,16 @@ class ContactProfileManager {
         await this.initialize();
 
         let profile = this.profiles.get(contactId);
-        
+
         if (!profile) {
             // Try to load from database first
             profile = await this.loadProfileFromDB(contactId);
-            
+
             if (!profile) {
                 // Create new profile
                 profile = await this.createNewProfile(contactId, platform, contactName);
             }
-            
+
             // Cache in memory
             this.profiles.set(contactId, profile);
         }
@@ -227,7 +227,7 @@ class ContactProfileManager {
      */
     async createNewProfile(contactId, platform, contactName = null) {
         const now = Date.now();
-        
+
         // Auto-categorize based on contact name and platform
         const category = this.autoCategorizeContact(contactName, platform);
         const template = this.categoryTemplates[category];
@@ -267,7 +267,7 @@ class ContactProfileManager {
 
         // Save to database
         await this.saveProfileToDB(profile);
-        
+
         console.log(`ContactProfileManager: Created new profile for ${contactName || contactId} (${category})`);
         return profile;
     }
@@ -281,21 +281,21 @@ class ContactProfileManager {
         }
 
         const name = contactName.toLowerCase();
-        
+
         // Family indicators
         const familyIndicators = [
             'mom', 'dad', 'mother', 'father', 'brother', 'sister', 'son', 'daughter',
             'uncle', 'aunt', 'cousin', 'grandma', 'grandpa', 'grandmother', 'grandfather',
             'hubby', 'wife', 'spouse', 'partner', 'boyfriend', 'girlfriend'
         ];
-        
+
         // Work indicators
         const workIndicators = [
             'boss', 'manager', 'supervisor', 'director', 'ceo', 'cto', 'cfo',
             'colleague', 'coworker', 'team', 'department', 'office', 'company',
             'client', 'customer', 'vendor', 'supplier', 'hr', 'it', 'support'
         ];
-        
+
         // Friend indicators (default for most personal contacts)
         const friendIndicators = [
             'friend', 'buddy', 'pal', 'mate', 'homie', 'dude', 'bro', 'sis'
@@ -305,26 +305,26 @@ class ContactProfileManager {
         if (familyIndicators.some(indicator => name.includes(indicator))) {
             return 'family';
         }
-        
+
         // Check work indicators
         if (workIndicators.some(indicator => name.includes(indicator))) {
             return 'work';
         }
-        
+
         // Check friend indicators
         if (friendIndicators.some(indicator => name.includes(indicator))) {
             return 'friend';
         }
-        
+
         // Platform-based categorization
         if (platform === 'linkedin' || platform === 'slack') {
             return 'work';
         }
-        
+
         if (platform === 'instagram' || platform === 'facebook') {
             return 'friend';
         }
-        
+
         // Default to other
         return this.DEFAULT_CATEGORY;
     }
@@ -341,19 +341,19 @@ class ContactProfileManager {
         }
 
         const now = Date.now();
-        
+
         // Update statistics
         profile.statistics.messageCount++;
         profile.statistics.totalMessages++;
         profile.statistics.lastInteraction = now;
-        
+
         // Update response time if available
         if (interactionData.responseTime) {
             const currentAvg = profile.statistics.avgResponseTime;
             const newAvg = (currentAvg * (profile.statistics.messageCount - 1) + interactionData.responseTime) / profile.statistics.messageCount;
             profile.statistics.avgResponseTime = newAvg;
         }
-        
+
         // Update mood history
         if (interactionData.mood) {
             profile.statistics.moodHistory.push({
@@ -361,13 +361,13 @@ class ContactProfileManager {
                 confidence: interactionData.moodConfidence || 0.5,
                 timestamp: now
             });
-            
+
             // Keep only last 50 mood entries
             if (profile.statistics.moodHistory.length > 50) {
                 profile.statistics.moodHistory = profile.statistics.moodHistory.slice(-50);
             }
         }
-        
+
         // Update response history
         if (interactionData.response) {
             profile.statistics.responseHistory.push({
@@ -376,25 +376,25 @@ class ContactProfileManager {
                 timestamp: now,
                 mood: interactionData.mood
             });
-            
+
             // Keep only last 100 response entries
             if (profile.statistics.responseHistory.length > 100) {
                 profile.statistics.responseHistory = profile.statistics.responseHistory.slice(-100);
             }
         }
-        
+
         // Adaptive learning
         await this.adaptProfile(profile, interactionData);
-        
+
         // Update timestamps
         profile.updatedAt = now;
         profile.learning.lastUpdated = now;
         profile.learning.updateCount++;
-        
+
         // Save to database and cache
         await this.saveProfileToDB(profile);
         this.profiles.set(contactId, profile);
-        
+
         return profile;
     }
 
@@ -403,22 +403,22 @@ class ContactProfileManager {
      */
     async adaptProfile(profile, interactionData) {
         const learning = profile.learning;
-        
+
         // Adapt based on user feedback or patterns
         if (interactionData.userFeedback) {
             this.applyUserFeedback(profile, interactionData.userFeedback);
         }
-        
+
         // Adapt based on response patterns
         if (profile.statistics.responseHistory.length >= 10) {
             this.analyzeResponsePatterns(profile);
         }
-        
+
         // Adapt based on mood patterns
         if (profile.statistics.moodHistory.length >= 20) {
             this.analyzeMoodPatterns(profile);
         }
-        
+
         // Update learning confidence
         const totalInteractions = profile.statistics.totalMessages;
         if (totalInteractions > 0) {
@@ -431,7 +431,7 @@ class ContactProfileManager {
      */
     applyUserFeedback(profile, feedback) {
         const { type, adjustment } = feedback;
-        
+
         switch (type) {
             case 'tone':
                 if (adjustment === 'more_formal') {
@@ -440,7 +440,7 @@ class ContactProfileManager {
                     profile.traits.formality = Math.max(0.0, profile.traits.formality - 0.1);
                 }
                 break;
-                
+
             case 'emoji':
                 if (adjustment === 'more_emojis') {
                     profile.traits.emojiUsage = Math.min(1.0, profile.traits.emojiUsage + 0.1);
@@ -448,7 +448,7 @@ class ContactProfileManager {
                     profile.traits.emojiUsage = Math.max(0.0, profile.traits.emojiUsage - 0.1);
                 }
                 break;
-                
+
             case 'length':
                 if (adjustment === 'longer') {
                     profile.traits.lengthPreference = Math.min(1.0, profile.traits.lengthPreference + 0.1);
@@ -457,7 +457,7 @@ class ContactProfileManager {
                 }
                 break;
         }
-        
+
         profile.learning.adaptationScore = Math.min(1.0, profile.learning.adaptationScore + 0.05);
     }
 
@@ -466,21 +466,21 @@ class ContactProfileManager {
      */
     analyzeResponsePatterns(profile) {
         const responses = profile.statistics.responseHistory;
-        
+
         // Calculate average response length
         const avgLength = responses.reduce((sum, r) => sum + r.length, 0) / responses.length;
-        
+
         // Adjust length preference based on patterns
         if (avgLength > 100) {
             profile.traits.lengthPreference = Math.min(1.0, profile.traits.lengthPreference + 0.05);
         } else if (avgLength < 20) {
             profile.traits.lengthPreference = Math.max(0.0, profile.traits.lengthPreference - 0.05);
         }
-        
+
         // Calculate emoji usage
-        const emojiResponses = responses.filter(r => /[\u{1F600}-\u{1F64F}]|[\u{1F300}-\u{1F5FF}]|[\u{1F680}-\u{1F6FF}]/.test(r.response));
+        const emojiResponses = responses.filter(r => /[\u{1F600}-\u{1F64F}]|[\u{1F300}-\u{1F5FF}]|[\u{1F680}-\u{1F6FF}]/u.test(r.response));
         const emojiRatio = emojiResponses.length / responses.length;
-        
+
         if (emojiRatio > 0.3) {
             profile.traits.emojiUsage = Math.min(1.0, profile.traits.emojiUsage + 0.05);
         } else if (emojiRatio < 0.05) {
@@ -493,7 +493,7 @@ class ContactProfileManager {
      */
     analyzeMoodPatterns(profile) {
         const moods = profile.statistics.moodHistory;
-        
+
         // Calculate mood distribution
         const moodCounts = { happy: 0, busy: 0, serious: 0, neutral: 0 };
         moods.forEach(m => {
@@ -501,14 +501,14 @@ class ContactProfileManager {
                 moodCounts[m.mood]++;
             }
         });
-        
+
         const totalMoods = Object.values(moodCounts).reduce((sum, count) => sum + count, 0);
-        
+
         // Adjust tone based on dominant mood
-        const dominantMood = Object.keys(moodCounts).reduce((a, b) => 
+        const dominantMood = Object.keys(moodCounts).reduce((a, b) =>
             moodCounts[a] > moodCounts[b] ? a : b
         );
-        
+
         if (dominantMood === 'happy' && moodCounts.happy / totalMoods > 0.6) {
             profile.traits.tone = 'casual';
             profile.traits.humorLevel = Math.min(1.0, profile.traits.humorLevel + 0.1);
@@ -526,22 +526,22 @@ class ContactProfileManager {
         if (!profile) {
             return this.categoryTemplates[this.DEFAULT_CATEGORY].adaptation;
         }
-        
+
         // Apply custom overrides if any
         let adaptation = { ...profile.adaptation };
-        
+
         if (profile.preferences.customTone) {
             adaptation.toneHint = profile.preferences.customTone;
         }
-        
+
         if (profile.preferences.customEmojiUsage) {
             adaptation.emojiPolicy = profile.preferences.customEmojiUsage;
         }
-        
+
         if (profile.preferences.customLength) {
             adaptation.lengthHint = profile.preferences.customLength;
         }
-        
+
         return adaptation;
     }
 
@@ -553,7 +553,7 @@ class ContactProfileManager {
         if (!profile) {
             return null;
         }
-        
+
         return {
             contactId: profile.contactId,
             contactName: profile.contactName,
@@ -572,7 +572,7 @@ class ContactProfileManager {
      */
     getProfilesByCategory(category) {
         const profiles = [];
-        
+
         for (const [contactId, profile] of this.profiles.entries()) {
             if (profile.category === category) {
                 profiles.push({
@@ -584,7 +584,7 @@ class ContactProfileManager {
                 });
             }
         }
-        
+
         return profiles;
     }
 
@@ -596,21 +596,21 @@ class ContactProfileManager {
         if (!profile) {
             throw new Error(`Profile not found for contact: ${contactId}`);
         }
-        
+
         const oldCategory = profile.category;
         profile.category = newCategory;
-        
+
         // Apply new category template
         const template = this.categoryTemplates[newCategory];
         profile.traits = { ...template.traits, ...profile.traits };
         profile.replyStyle = { ...template.replyStyle };
         profile.adaptation = { ...template.adaptation };
-        
+
         // Save changes
         profile.updatedAt = Date.now();
         await this.saveProfileToDB(profile);
         this.profiles.set(contactId, profile);
-        
+
         console.log(`ContactProfileManager: Updated ${profile.contactName} from ${oldCategory} to ${newCategory}`);
         return profile;
     }
@@ -624,9 +624,9 @@ class ContactProfileManager {
         return new Promise((resolve, reject) => {
             const transaction = this.db.transaction(['contactProfiles'], 'readwrite');
             const store = transaction.objectStore('contactProfiles');
-            
+
             const request = store.put(profile);
-            
+
             request.onerror = () => reject(request.error);
             request.onsuccess = () => resolve(request.result);
         });
@@ -641,9 +641,9 @@ class ContactProfileManager {
         return new Promise((resolve, reject) => {
             const transaction = this.db.transaction(['contactProfiles'], 'readonly');
             const store = transaction.objectStore('contactProfiles');
-            
+
             const request = store.get(contactId);
-            
+
             request.onerror = () => reject(request.error);
             request.onsuccess = () => resolve(request.result || null);
         });
@@ -658,9 +658,9 @@ class ContactProfileManager {
         return new Promise((resolve, reject) => {
             const transaction = this.db.transaction(['contactProfiles'], 'readonly');
             const store = transaction.objectStore('contactProfiles');
-            
+
             const request = store.getAll();
-            
+
             request.onerror = () => reject(request.error);
             request.onsuccess = () => {
                 const profiles = request.result || [];
@@ -677,7 +677,7 @@ class ContactProfileManager {
      */
     async exportProfiles() {
         await this.initialize();
-        
+
         const profiles = [];
         for (const [contactId, profile] of this.profiles.entries()) {
             profiles.push({
@@ -685,7 +685,7 @@ class ContactProfileManager {
                 exportedAt: Date.now()
             });
         }
-        
+
         return profiles;
     }
 
@@ -694,19 +694,19 @@ class ContactProfileManager {
      */
     async importProfiles(profiles) {
         await this.initialize();
-        
+
         for (const profileData of profiles) {
             const { exportedAt, ...profile } = profileData;
-            
+
             // Update timestamps
             profile.updatedAt = Date.now();
             profile.learning.lastUpdated = Date.now();
-            
+
             // Save to database and cache
             await this.saveProfileToDB(profile);
             this.profiles.set(profile.contactId, profile);
         }
-        
+
         console.log(`ContactProfileManager: Imported ${profiles.length} profiles`);
     }
 
@@ -715,11 +715,11 @@ class ContactProfileManager {
      */
     getStats() {
         const categoryStats = {};
-        
+
         for (const category of Object.keys(this.categoryTemplates)) {
             categoryStats[category] = this.getProfilesByCategory(category).length;
         }
-        
+
         return {
             totalProfiles: this.profiles.size,
             categoryBreakdown: categoryStats,
@@ -733,17 +733,17 @@ class ContactProfileManager {
      */
     async reset() {
         console.log('ContactProfileManager: Resetting all profiles');
-        
+
         this.profiles.clear();
-        
+
         if (this.db) {
             // Clear database
             return new Promise((resolve, reject) => {
                 const transaction = this.db.transaction(['contactProfiles'], 'readwrite');
                 const store = transaction.objectStore('contactProfiles');
-                
+
                 const request = store.clear();
-                
+
                 request.onerror = () => reject(request.error);
                 request.onsuccess = () => resolve();
             });
@@ -753,7 +753,7 @@ class ContactProfileManager {
 
 // Export for use in ReplyService and other components
 (function () {
-    const globalScope = (typeof self !== 'undefined' && 
+    const globalScope = (typeof self !== 'undefined' &&
         (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
         ? self : (typeof window !== 'undefined' ? window : globalThis);
 
