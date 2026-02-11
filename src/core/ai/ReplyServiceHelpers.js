@@ -175,6 +175,38 @@ class ReplyServiceHelpers {
     }
 
     /**
+     * Generate context-aware fallback message when AI fails
+     */
+    static generateContextAwareFallback(intent, incomingMessage, contactName) {
+        const msg = (incomingMessage || '').toLowerCase();
+
+        // Context: Question
+        if (intent === 'question') {
+            if (msg.includes('time') || msg.includes('when')) return "Check and let you know!";
+            if (msg.includes('where')) return "One sec, checking.";
+            return "I'll get back to you on that in a bit.";
+        }
+
+        // Context: Greeting
+        if (intent === 'greeting') {
+            return "Hey! What's going on?";
+        }
+
+        // Context: Urgency
+        if (this.detectUrgency(incomingMessage) === 'high') {
+            return "On it!";
+        }
+
+        // Context: Confirmation/Agreement (yep, ok, cool)
+        if (['ok', 'okay', 'cool', 'sure', 'yep', 'yeah'].some(w => msg === w)) {
+            return "👍";
+        }
+
+        // Default generic acknowledgement
+        return "Got it.";
+    }
+
+    /**
      * Generate unique message ID
      */
     static generateMessageId() {

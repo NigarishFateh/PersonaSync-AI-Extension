@@ -16,16 +16,22 @@ class AttachmentUI {
         style.id = 'ps-attachment-styles';
         style.textContent = `
             @keyframes ps-border-shimmer {
-                0% { box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.6), 0 0 8px rgba(79, 70, 229, 0.3); }
-                50% { box-shadow: 0 0 0 2.5px rgba(79, 70, 229, 1), 0 0 15px rgba(79, 70, 229, 0.5); }
-                100% { box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.6), 0 0 8px rgba(79, 70, 229, 0.3); }
+                0% {
+                    box-shadow: 0 0 0 1px rgba(0, 153, 255, 0.6), 0 0 8px rgba(0, 153, 255, 0.4);
+                }
+                50% {
+                    box-shadow: 0 0 0 2px rgba(0, 195, 255, 1), 0 0 18px rgba(0, 195, 255, 0.8), 0 0 4px rgba(255, 255, 255, 0.4);
+                }
+                100% {
+                    box-shadow: 0 0 0 1px rgba(0, 153, 255, 0.6), 0 0 8px rgba(0, 153, 255, 0.4);
+                }
             }
 
             .ps-attached-input {
                 animation: ps-border-shimmer 2.5s infinite ease-in-out !important;
-                box-shadow: 0 0 0 2px #4F46E5 !important;
+                border-radius: inherit; /* Attempt to inherit correct radius */
+                z-index: 10 !important;
                 position: relative !important;
-                box-sizing: border-box !important;
             }
 
             .ps-input-badge {
@@ -36,15 +42,28 @@ class AttachmentUI {
                 height: 28px;
                 background: white;
                 border-radius: 50%;
-                box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+                box-shadow: 0 4px 12px rgba(0,0,0,0.25);
                 z-index: 1000;
                 display: flex;
                 align-items: center;
                 justify-content: center;
                 padding: 4px;
-                border: 2px solid #4F46E5;
+                border: 2px solid #00C3FF;
                 animation: ps-slide-down 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-                pointer-events: none;
+                cursor: grab;
+                transition: transform 0.1s;
+                /* Allow pointer events so it can be dragged */
+                pointer-events: auto;
+            }
+
+            .ps-input-badge:hover {
+                transform: scale(1.1);
+            }
+
+            .ps-input-badge.ps-dragging {
+                cursor: grabbing;
+                transform: scale(1.15);
+                box-shadow: 0 8px 16px rgba(0,0,0,0.3);
             }
 
             .ps-input-badge img {
@@ -52,6 +71,8 @@ class AttachmentUI {
                 height: 100%;
                 object-fit: contain;
                 border-radius: 50%;
+                user-select: none;
+                pointer-events: none;
             }
 
             @keyframes ps-slide-down {
@@ -189,10 +210,71 @@ class AttachmentUI {
 
         const logo = document.createElement('img');
         logo.src = chrome.runtime.getURL('logo.png');
+        // Prevent image dragging behavior
+        logo.draggable = false;
         badge.appendChild(logo);
 
         container.appendChild(badge);
         this.badge = badge;
+
+        // Make draggable
+        this.makeDraggable(badge);
+    }
+
+    makeDraggable(element) {
+        let isDragging = false;
+        let startX, startY;
+        let initialRight, initialTop;
+
+        const onMouseDown = (e) => {
+            isDragging = true;
+            element.classList.add('ps-dragging');
+
+            // Get initial mouse position
+            startX = e.clientX;
+            startY = e.clientY;
+
+            // Get current computed style
+            const style = window.getComputedStyle(element);
+
+            // We use 'right' for horizontal positioning in CSS, so parse 'right'. 
+            // If 'right' is 'auto' (e.g. if 'left' was set), we might need to handle that, 
+            // but our CSS sets 'right: 12px'.
+            // Note: If user drags left, 'right' increases.
+            initialRight = parseInt(style.right, 10) || 12;
+            initialTop = parseInt(style.top, 10) || -12;
+
+            // Prevent text selection
+            e.preventDefault();
+        };
+
+        const onMouseMove = (e) => {
+            if (!isDragging) return;
+
+            const deltaX = startX - e.clientX; // Dragging left increases 'right'
+            const deltaY = e.clientY - startY; // Dragging down increases 'top'
+
+            element.style.right = `${initialRight + deltaX}px`;
+            element.style.top = `${initialTop + deltaY}px`;
+        };
+
+        const onMouseUp = () => {
+            if (isDragging) {
+                isDragging = false;
+                element.classList.remove('ps-dragging');
+            }
+        };
+
+        element.addEventListener('mousedown', onMouseDown);
+        document.addEventListener('mousemove', onMouseMove);
+        document.addEventListener('mouseup', onMouseUp);
+
+        // Cleanup function for detach
+        element._cleanupDrag = () => {
+            element.removeEventListener('mousedown', onMouseDown);
+            document.removeEventListener('mousemove', onMouseMove);
+            document.removeEventListener('mouseup', onMouseUp);
+        };
     }
 
     detach() {

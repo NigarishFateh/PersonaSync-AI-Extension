@@ -159,7 +159,11 @@ class SuggestionManager {
         const storage = await new Promise(resolve => chrome.storage.local.get(['approvalMode'], resolve));
         this.approvalMode = storage.approvalMode || 'auto-send';
 
-        if (this.approvalMode === 'auto-send') {
+        // Check if we can auto-send
+        // Auto-send if: Mode is auto-send AND message doesn't require explicit approval
+        const canAutoSend = this.approvalMode === 'auto-send' && !data.requiresApproval;
+
+        if (canAutoSend) {
             this.sendApprovedMessage({
                 platform,
                 conversationId: convId,
@@ -169,6 +173,17 @@ class SuggestionManager {
             });
             return { approved: true, message: suggestion };
         }
+
+        // If not auto-sending (Manual mode OR Requires Approval), insert the draft automatically
+        // This handles the "first message written but not sent" requirement
+        console.log('PersonaSync AI: Auto-inserting draft message (Manual Approval Required)');
+        chrome.runtime.sendMessage({
+            type: 'INSERT_MESSAGE',
+            data: {
+                platform: platform,
+                message: suggestion
+            }
+        });
 
         // --- Manual Approval UI ---
         const existing = document.getElementById('persona-sync-suggestion');

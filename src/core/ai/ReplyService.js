@@ -189,7 +189,14 @@ class ReplyService {
                 }
             });
 
-            // 9. Generate suggestion using AI API with enhanced error handling
+            // 9. Generate robust fallback based on context
+            const fallbackMsg = PersonaSyncReplyServiceHelpers.generateContextAwareFallback(
+                intent,
+                incomingMessage,
+                sender
+            );
+
+            // 10. Generate suggestion using AI API with enhanced error handling
             let suggestion = await this.generateFromAI(
                 selectedModel || 'smart',
                 prompt,
@@ -198,7 +205,7 @@ class ReplyService {
                     max_tokens: 150,
                     top_p: 0.9
                 },
-                "I'm thinking..."
+                fallbackMsg // Use context-aware fallback
             );
 
             // 10. Humanize and validate the response

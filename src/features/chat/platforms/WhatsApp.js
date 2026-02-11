@@ -332,8 +332,8 @@
 
                 if (window.PersonaSyncDOMSimulator) {
                     // Use DOM Simulator which handles execCommand + InputEvent sequence
-                    await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
-                    injectSuccess = true;
+                    const simResult = await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
+                    injectSuccess = simResult !== false;
                 } else {
                     // Fallback manual sequence - robust clearing first
                     document.execCommand('selectAll', false, null);
@@ -361,7 +361,7 @@
 
                 // Verify content "latched"
                 // Verification and stabilization
-                await new Promise(r => setTimeout(r, 500));
+                await new Promise(r => setTimeout(r, 600));
 
                 const finalCheck = (input.textContent || input.innerText || '').trim();
                 console.log(`PersonaSync AI: [WhatsApp] Final content verification: "${finalCheck.substring(0, 20)}..."`);
@@ -369,18 +369,57 @@
                 // 4. Stabilize and find send control
                 await new Promise(r => setTimeout(r, 800));
 
-                const btnSelectors = WHATSAPP_CONFIG.selectors.sendBtn.split(',').map(s => s.trim());
+                const btnSelectors = [
+                    '[data-testid="compose-btn-send"]',
+                    '[data-testid="send"]',
+                    '[aria-label="Send"]',
+                    'span[data-icon="send"]',
+                    'button span[data-icon="send"]',
+                    'div[role="button"][aria-label="Send"]',
+                    'button[aria-label="Send"]'
+                ];
+
                 let sendBtn = null;
+
+                // Strategy A: Global search using selectors
                 for (const sel of btnSelectors) {
                     const found = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
                     if (found.length > 0) {
-                        // Find most likely candidate (v2: added icon-based check)
+                        // Find most likely candidate (prioritize ones with icons)
                         sendBtn = found.find(b =>
                             b.getAttribute('data-testid') === 'compose-btn-send' ||
                             b.querySelector('[data-icon="send"]') ||
-                            (b.getAttribute('aria-label') || '').toLowerCase().includes('send')
+                            (b.getAttribute('aria-label') || '').toLowerCase() === 'send'
                         ) || found[0];
-                        break;
+
+                        if (sendBtn) {
+                            console.log(`PersonaSync AI: [WhatsApp] Found send button via selector: ${sel}`);
+                            break;
+                        }
+                    }
+                }
+
+                // Strategy B: Proximity search from input (Footer traversal)
+                if (!sendBtn && input) {
+                    console.log('PersonaSync AI: [WhatsApp] Selector search failed. Attempting proximity search...');
+                    // Walk up to the footer container
+                    const footer = input.closest('footer') || input.closest('[data-testid="footer"]');
+                    if (footer) {
+                        // The send button is usually the last button-like element in the footer
+                        const buttons = Array.from(footer.querySelectorAll('button, div[role="button"]'));
+                        // Filter for likely candidates (not attachment menu, not emoji)
+                        const candidates = buttons.filter(b => {
+                            const label = (b.getAttribute('aria-label') || '').toLowerCase();
+                            const testId = (b.getAttribute('data-testid') || '').toLowerCase();
+                            return !label.includes('attach') && !label.includes('emoji') &&
+                                !testId.includes('attach') && !testId.includes('emoji');
+                        });
+
+                        // Valid send button appears only when text is typed. It usually replaces the mic.
+                        if (candidates.length > 0) {
+                            sendBtn = candidates[candidates.length - 1]; // Assume last button is send/mic
+                            console.log('PersonaSync AI: [WhatsApp] Found send button via proximity (last footer button)');
+                        }
                     }
                 }
 
@@ -396,16 +435,65 @@
                 // 5. Final fallback: Simulation of Enter key with hardware event flags
                 console.log('PersonaSync AI: [WhatsApp] Send button unreachable. Simulating hardware Enter...');
                 if (window.PersonaSyncDOMSimulator) {
-                    window.PersonaSyncDOMSimulator.simulateEnter(input);
+                    return window.PersonaSyncDOMSimulator.simulateEnter(input);
                 } else {
-                    const enterOpts = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true };
+                    const enterOpts = { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true, cancelable: true };
                     input.dispatchEvent(new KeyboardEvent('keydown', enterOpts));
+                    input.dispatchEvent(new KeyboardEvent('keypress', enterOpts));
                     input.dispatchEvent(new KeyboardEvent('keyup', enterOpts));
+                    return true;
+                }
+            } catch (error) {
+                console.error('PersonaSync AI: [WhatsApp] Automated delivery CRITICAL FAILURE:', error);
+                return false;
+            }
+        },
+
+        async insertMessage(message) {
+            console.log('PersonaSync AI: [WhatsApp] Inserting draft message...');
+            try {
+                const root = document.body || document.documentElement;
+                // Reuse sendMessage's robust input finding logic (simplified here for brevity as we are in the same object)
+                // We'll just call the first part of sendMessage logic or duplicate the input finding. 
+                // Duplicating for safety to ensure independence.
+
+                const inputSelectors = WHATSAPP_CONFIG.selectors.input.split(',').map(s => s.trim());
+                let input = null;
+                for (const sel of inputSelectors) {
+                    const els = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
+                    const filtered = els.filter(el => el.isContentEditable && !el.closest('header')); // minimal filter
+                    if (filtered.length > 0) { input = filtered[0]; break; }
+                }
+
+                if (!input) {
+                    // Fallback search
+                    const allEditables = window.PersonaSyncObserver?.querySelectorAllDeep?.('[contenteditable="true"]', root) || [];
+                    input = allEditables.find(el => {
+                        const inFooter = el.closest('footer') || el.closest('[data-testid="footer"]');
+                        return inFooter || el.getAttribute('role') === 'textbox';
+                    });
+                }
+
+                if (!input) {
+                    console.error('PersonaSync AI: [WhatsApp] Could not find input for draft insertion.');
+                    return false;
+                }
+
+                input.focus();
+
+                // Clear and Insert
+                document.execCommand('selectAll', false, null);
+                document.execCommand('delete', false, null);
+
+                if (window.PersonaSyncDOMSimulator) {
+                    await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
+                } else {
+                    document.execCommand('insertText', false, message);
                 }
 
                 return true;
             } catch (error) {
-                console.error('PersonaSync AI: [WhatsApp] Automated delivery CRITICAL FAILURE:', error);
+                console.error('PersonaSync AI: [WhatsApp] Draft insertion failed:', error);
                 return false;
             }
         }
@@ -414,6 +502,12 @@
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         if (message.type === 'SEND_MESSAGE' && message.data.platform === 'whatsapp') {
             WhatsAppSender.sendMessage(message.data.message)
+                .then(success => sendResponse({ success }))
+                .catch(err => sendResponse({ success: false, error: err.message }));
+            return true;
+        }
+        if (message.type === 'INSERT_MESSAGE' && message.data.platform === 'whatsapp') {
+            WhatsAppSender.insertMessage(message.data.message)
                 .then(success => sendResponse({ success }))
                 .catch(err => sendResponse({ success: false, error: err.message }));
             return true;
@@ -433,18 +527,41 @@
             console.log('PersonaSync AI: [WhatsApp] Intelligence layer stabilized');
 
             // --- Attachment UI Initialization ---
+            // --- Attachment UI Initialization ---
             const findAndAttach = () => {
-                const root = document.getElementById('main') || document.body;
-                const inputSelectors = WHATSAPP_CONFIG.selectors.input.split(',').map(s => s.trim());
+                try {
+                    const root = document.getElementById('main') || document.body;
 
-                const el = window.PersonaSyncAttachmentUI.findComposeBox(inputSelectors, root);
-                if (el) {
-                    // Force target the rounded compose-box on WhatsApp
-                    const capsule = el.closest('[data-testid="compose-box"]') ||
-                        el.closest('footer > div > div') ||
-                        el.parentElement;
+                    // Use config selectors but also try broad contenteditable detection immediately if defined ones fail
+                    const inputSelectors = WHATSAPP_CONFIG.selectors.input.split(',').map(s => s.trim());
 
-                    window.PersonaSyncAttachmentUI.attach(el, capsule);
+                    // Attempt to find the input element using the attachment UI helper
+                    let el = window.PersonaSyncAttachmentUI.findComposeBox(inputSelectors, root);
+
+                    if (!el) {
+                        // Fallback: Manually look for any visible contenteditable in the footer area
+                        const footer = document.querySelector('footer');
+                        if (footer) {
+                            el = footer.querySelector('[contenteditable="true"]');
+                        }
+                    }
+
+                    if (el) {
+                        // Force target the rounded compose-box on WhatsApp
+                        // Modern WhatsApp uses data-testid="compose-box" or just a div with specific class structure
+                        const capsule = el.closest('[data-testid="compose-box"]') ||
+                            el.closest('._ak1l') || // Common obfuscated class for container
+                            el.closest('footer > div > div') ||
+                            el.parentElement;
+
+                        if (capsule) {
+                            window.PersonaSyncAttachmentUI.attach(el, capsule);
+                        } else {
+                            window.PersonaSyncAttachmentUI.attach(el, el.parentElement);
+                        }
+                    }
+                } catch (err) {
+                    console.error('PersonaSync AI: [WhatsApp] Attachment error:', err);
                 }
             };
 

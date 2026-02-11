@@ -440,6 +440,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })();
       return true;
 
+    case 'INSERT_MESSAGE':
+      if (sender.tab?.id) {
+        chrome.tabs.sendMessage(sender.tab.id, message);
+      }
+      sendResponse({ success: true });
+      return true;
+
     case 'APPROVE_MESSAGE':
       (async () => {
         try {

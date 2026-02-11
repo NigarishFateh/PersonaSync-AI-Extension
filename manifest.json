@@ -63,6 +63,7 @@
                 "src/core/ai/ReplyServiceHelpers.js",
                 "src/ui/components/ExplanationButton.js",
                 "src/core/content/EnhancedMessageObserverFixed.js",
+                "src/features/chat/AttachmentUI.js",
                 "src/features/chat/platforms/WhatsApp.js"
             ],
             "run_at": "document_idle"
@@ -77,6 +78,7 @@
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/infrastructure/dom/DOMSimulator.js",
                 "src/core/content/EnhancedMessageObserverFixed.js",
+                "src/features/chat/AttachmentUI.js",
                 "src/features/chat/platforms/Discord.js"
             ],
             "run_at": "document_idle"
@@ -91,6 +93,7 @@
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/infrastructure/dom/DOMSimulator.js",
                 "src/core/content/EnhancedMessageObserverFixed.js",
+                "src/features/chat/AttachmentUI.js",
                 "src/features/chat/platforms/GoogleChat.js"
             ],
             "run_at": "document_idle"
