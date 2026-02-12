@@ -6,6 +6,14 @@
 (function () {
     'use strict';
 
+    // Fallback: Load PersonaSyncObserver if not already loaded (Manifest V3 bug workaround)
+    if (!window.PersonaSyncObserver) {
+        console.warn('PersonaSync AI: [WhatsApp] Observer missing - loading fallback');
+        const script = document.createElement('script');
+        script.src = chrome.runtime.getURL('src/infrastructure/dom/MutationObserver.js');
+        document.head.appendChild(script);
+    }
+
     // Performance and stability constants
     // Performance and stability constants
     const DETECTION_DELAY = 1000;
@@ -27,9 +35,9 @@
 
         // Enhanced header detection for new WhatsApp UI
         const selectors = [
+            '#main header',
             'header',
             '[data-testid="conversation-panel-header"]',
-            '#main header',
             'div[data-testid="chat-header"]'
         ];
 
@@ -39,23 +47,26 @@
             if (header) break;
         }
 
-        if (!header) return null;
+        if (!header) return lastKnownContact;
 
-        // Title detection
+        // Title detection - Prioritized list
         const titleNode = header.querySelector('[data-testid="conversation-info-header-chat-title"]') ||
             header.querySelector('[data-testid="contact-name"]') ||
-            header.querySelector('[title]') ||
-            header.querySelector('.copyable-text[title]');
+            header.querySelector('span[title].copyable-text') ||
+            header.querySelector('.copyable-text[title]') ||
+            header.querySelector('span[dir="auto"][title]') ||
+            header.querySelector('[title]');
 
         if (titleNode) {
             const title = titleNode.getAttribute('title') || titleNode.textContent;
-            if (title && title.trim() && title !== 'WhatsApp') {
+            // Filter out generic titles
+            if (title && title.trim() && !['WhatsApp', 'Status', 'Chats', 'Contact info'].includes(title.trim())) {
                 lastKnownContact = title.trim();
                 return lastKnownContact;
             }
         }
 
-        return lastKnownContact; // Return cached value instead of null to prevent "Unknown" flapping
+        return lastKnownContact;
     }
 
     const WHATSAPP_SELECTORS = [
@@ -296,23 +307,18 @@
                 }
 
                 if (!input) {
-                    console.log('PersonaSync AI: [WhatsApp] Standard input search failed. Attempting deep discovery...');
-                    const allEditables = window.PersonaSyncObserver?.querySelectorAllDeep?.('[contenteditable="true"]', root) || [];
-                    input = allEditables.find(el => {
-                        const isSearch = (el.getAttribute('placeholder') || '').toLowerCase().includes('search') ||
-                            (el.getAttribute('data-testid') || '').toLowerCase().includes('search') ||
-                            (el.getAttribute('aria-label') || '').toLowerCase().includes('search');
-                        const isHeader = el.closest('header');
-                        const inFooter = el.closest('footer') || el.closest('[data-testid="footer"]');
-                        const inSearchContainer = el.closest('[data-testid="chat-list-search"]') ||
-                            el.closest('[data-testid="chat-list"]') ||
-                            el.closest('[role="search"]');
-                        return !isSearch && !isHeader && !inSearchContainer && (inFooter || el.getAttribute('role') === 'textbox');
-                    });
+                    const footers = window.PersonaSyncObserver?.querySelectorAllDeep?.('footer', root) || [];
+                    for (const footer of footers) {
+                        const editable = footer.querySelector('[contenteditable="true"]');
+                        if (editable) {
+                            input = editable;
+                            break;
+                        }
+                    }
                 }
 
                 if (!input) {
-                    console.error('PersonaSync AI: [WhatsApp] CRITICAL - Could not find the active compose box.');
+                    console.error('PersonaSync AI: [WhatsApp] CRITICAL - Active compose box not found in footer.');
                     return false;
                 }
 
@@ -425,15 +431,29 @@
 
                 if (sendBtn) {
                     console.log('PersonaSync AI: [WhatsApp] Send control detected. Triggering multi-event click...');
+
+                    // Final preparation for the click: Ensure focus is correct
+                    input.focus();
+
                     const eventOpts = { bubbles: true, cancelable: true, view: window };
+
+                    // Comprehensive click sequence to satisfy React/Lexical listeners
+                    sendBtn.dispatchEvent(new MouseEvent('mouseover', eventOpts));
                     sendBtn.dispatchEvent(new MouseEvent('mousedown', eventOpts));
+                    sendBtn.dispatchEvent(new PointerEvent('pointerdown', { ...eventOpts, pointerType: 'mouse' }));
+
                     sendBtn.click();
+
                     sendBtn.dispatchEvent(new MouseEvent('mouseup', eventOpts));
-                    return true;
+                    sendBtn.dispatchEvent(new PointerEvent('pointerup', { ...eventOpts, pointerType: 'mouse' }));
+
+                    // Wait to see if it sent (usually input clears if successful)
+                    await new Promise(r => setTimeout(r, 300));
+                    if ((input.textContent || '').trim().length === 0) return true;
                 }
 
                 // 5. Final fallback: Simulation of Enter key with hardware event flags
-                console.log('PersonaSync AI: [WhatsApp] Send button unreachable. Simulating hardware Enter...');
+                console.log('PersonaSync AI: [WhatsApp] Send button fallback or verification failed. Simulating hardware Enter...');
                 if (window.PersonaSyncDOMSimulator) {
                     return window.PersonaSyncDOMSimulator.simulateEnter(input);
                 } else {
@@ -511,6 +531,13 @@
                 .then(success => sendResponse({ success }))
                 .catch(err => sendResponse({ success: false, error: err.message }));
             return true;
+        }
+        if (message.type === 'GET_VISIBLE_CONTACTS') {
+            const contacts = Array.from(document.querySelectorAll('[data-testid="list-item-container"] [title], div[role="listitem"] [title]'))
+                .map(el => el.getAttribute('title'))
+                .filter(t => t && t !== 'WhatsApp' && t !== 'Status');
+            const active = getActiveContact();
+            sendResponse({ success: true, contacts: [...new Set(contacts)], active });
         }
     });
 

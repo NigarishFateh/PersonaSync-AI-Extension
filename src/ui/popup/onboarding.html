@@ -28,9 +28,10 @@
 
         <!-- Step 1: Welcome -->
         <div class="step-content active" id="step1">
-            <div class="hero-icon">👋</div>
-            <h1>Hi, I'm PersonaSync.</h1>
-            <p class="subtitle">I learn your style so I can write replies that actually sound like <b>you</b>.</p>
+            <div class="hero-icon" id="heroIcon">👋</div>
+            <h1 id="welcomeTitle">Hi, I'm PersonaSync.</h1>
+            <p class="subtitle" id="welcomeSubtitle">I learn your style so I can write replies that actually sound like
+                <b>you</b>.</p>
 
             <div class="feature-list">
                 <div class="feature-item">
@@ -49,29 +50,29 @@
                 </div>
             </div>
 
-            <button class="action-btn primary full-width" id="btnStart">Let's Get Started</button>
+            <button class="action-btn primary full-width" id="btnStart">Teach Me Your Style</button>
         </div>
 
         <!-- Step 2: Tone Selection -->
         <div class="step-content" id="step2">
             <h2>How do you usually sound?</h2>
-            <p class="subtitle">Pick the vibe that fits you best.</p>
+            <p class="subtitle">Choose your default vibe. You can always change it later.</p>
 
             <div class="selection-grid">
                 <div class="selection-card" data-tone="casual">
                     <div class="card-emoji">😌</div>
                     <h3>Casual</h3>
-                    <p>Relaxed, lowercase, maybe some slang.</p>
+                    <p>Relaxed, natural, maybe a little slang.</p>
                 </div>
-                <div class="selection-card" data-tone="professional">
-                    <div class="card-emoji">💼</div>
-                    <h3>Professional</h3>
-                    <p>Proper grammar, clear and polite.</p>
+                <div class="selection-card" data-tone="semi_formal">
+                    <div class="card-emoji">🤝</div>
+                    <h3>Semi-formal</h3>
+                    <p>Clear and polite, not too stiff.</p>
                 </div>
-                <div class="selection-card" data-tone="funny">
-                    <div class="card-emoji">😂</div>
-                    <h3>Friendly</h3>
-                    <p>Detailed, enthusiastic, warm.</p>
+                <div class="selection-card" data-tone="formal">
+                    <div class="card-emoji">👔</div>
+                    <h3>Formal</h3>
+                    <p>Professional, structured, and precise.</p>
                 </div>
             </div>
 
@@ -101,18 +102,24 @@
             </div>
 
             <div class="preview-box">
-                <div class="preview-label">PREVIEW: "Got the files?"</div>
-                <div class="preview-reply" id="livePreview">Thanks, I received them! Will check shortly. 👍</div>
+                <div class="preview-label">BEFORE (generic): "Got the files?"</div>
+                <div class="preview-reply" id="genericPreview">Thanks, I received them! Will check shortly.</div>
             </div>
 
-            <button class="action-btn primary full-width" id="btnStep3">Looks Good</button>
+            <div class="preview-box" style="margin-top: 12px;">
+                <div class="preview-label">AFTER (your style)</div>
+                <div class="preview-reply" id="livePreview">Got them — I’ll check soon. 👍</div>
+            </div>
+
+            <button class="action-btn primary full-width" id="btnStep3">Save My Style</button>
         </div>
 
         <!-- Step 4: Permissions & Ready -->
         <div class="step-content" id="step4">
             <div class="hero-icon">🚀</div>
-            <h1> You're All Set!</h1>
-            <p class="subtitle">I'll start learning from your new messages automatically.</p>
+            <h1 id="finishTitle">You're all set!</h1>
+            <p class="subtitle" id="finishSubtitle">I’ll use this baseline right away, and keep learning as you chat.
+            </p>
 
             <div class="permission-box">
                 <label class="switch-row">
@@ -127,7 +134,7 @@
                 </label>
             </div>
 
-            <button class="action-btn primary full-width" id="btnFinish">Start Using PersonaSync</button>
+            <button class="action-btn primary full-width" id="btnFinish">Done</button>
         </div>
 
     </div>

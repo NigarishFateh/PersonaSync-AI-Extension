@@ -30,7 +30,11 @@
         {
             "resources": [
                 ".env",
-                "logo.png"
+                "logo.png",
+                "src/infrastructure/dom/MutationObserver.js",
+                "src/infrastructure/dom/DOMSimulator.js",
+                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/features/AttachmentUI.js"
             ],
             "matches": [
                 "<all_urls>"
@@ -45,32 +49,14 @@
             "matches": [
                 "https://web.whatsapp.com/*"
             ],
-            "all_frames": true,
             "js": [
-                "src/shared/utils/RecoveryHandler.js",
-                "src/shared/config/EnvLoader.js",
-                "src/shared/utils/ConversationHelpers.js",
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/infrastructure/dom/DOMSimulator.js",
-                "src/domain/ai/ContextValidator.js",
-                "src/domain/ai/MoodAnalyzer.js",
-                "src/infrastructure/context/BulkViewContextManager.js",
-                "src/infrastructure/context/BulkViewHandler.js",
-                "src/domain/personality/ContactProfileManager.js",
-                "src/ui/shared/components/ReplyStylePresets.js",
-                "src/domain/humanization/SmartDelayEngine.js",
-                "src/domain/ai/ExplainableAI.js",
-                "src/ui/shared/components/ExplanationButton.js",
-                "src/app/services/PersonaSyncCore.js",
-                "src/domain/personality/EnhancedPersonalityEngine.js",
-                "src/domain/detection/EnhancedMessageDetector.js",
-                "src/app/services/ReplyService.js",
-                "src/domain/humanization/EnhancedHumanizationEngine.js",
-                "src/infrastructure/dom/EnhancedDOMInjector.js",
                 "src/ui/content/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/features/AttachmentUI.js",
                 "src/ui/content/features/platforms/WhatsApp.js"
             ],
-            "run_at": "document_idle"
+            "run_at": "document_end"
         },
         {
             "matches": [

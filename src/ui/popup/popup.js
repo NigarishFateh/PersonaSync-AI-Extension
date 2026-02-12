@@ -41,16 +41,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 		'clearDataBtn', 'testGenerateBtn', 'testInput', 'testOutput', 'aiStatus',
 		'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn',
 		'styleOverrideSelect', 'emojiIntensity', 'responseSpeed', 'calibratePersonalityBtn', 'disabledChatsList',
+		'openStyleTrainingBtn',
 		'activeContextSection', 'activeContactName', 'activePlatformName', 'tuneContactBtn', 'modelSelect',
 		'maxRepliesPerHour', 'randomDelayMin', 'randomDelayMax', 'nonReplyChance', 'perConversationLimit', 'contactCategorySelect',
-		'frequentPhrasesList', 'commonEmojisList',
+		'frequentPhrasesList', 'commonEmojisList', 'addPhraseBtn', 'addEmojiBtn',
 		'statsMessages', 'statsReplies', 'statsAccuracy',
 		'importUserName', 'chatImportFile', 'importChatBtn', 'fileUploadTrigger', 'fileName',
 		'shareProfileBtn', 'importProfileBtn', 'viewWeeklyReportBtn',
 		'modePersonalBtn', 'modeTeamBtn', 'teamRoleSelect', 'teamRoleSection', 'importTeamRoleBtn',
 		'toggleNoAIZone', 'lockBadge', 'togglePersonalityLock', 'resetPersonalityBtn',
 		'forgetContactBtn', 'retentionDaysSelect', 'memoryCapacitySelect',
-		'consistencyScoreVal', 'consistencyBar', 'badgeContainer'
+		'consistencyScoreVal', 'consistencyBar', 'badgeContainer', 'voiceConceptInfo',
+		'importIdentityLabel', 'selectedUserName'
 	];
 
 	const els = {};
@@ -60,6 +62,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 	});
 
 	// ... (rest of code) ...
+
+	if (els.openStyleTrainingBtn) {
+		els.openStyleTrainingBtn.addEventListener('click', () => {
+			window.location.href = 'onboarding.html?mode=training';
+		});
+	}
 
 	// Duplicate code removed.
 	// Original definitions are located further down in the file.
@@ -341,27 +349,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 	// ... (existing code) ...
 
 	function updateVoiceState(isTeam, role = '') {
+		const voiceBtns = document.querySelectorAll('.voice-tab-btn');
 		if (isTeam) {
-			els.modeTeamBtn.classList.add('active');
-			els.modeTeamBtn.style.background = 'white';
-			els.modeTeamBtn.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
-
-			els.modePersonalBtn.classList.remove('active');
-			els.modePersonalBtn.style.background = 'transparent';
-			els.modePersonalBtn.style.boxShadow = 'none';
-
-			els.teamRoleSection.classList.remove('hidden');
-			if (role) els.teamRoleSelect.value = role;
+			if (els.modeTeamBtn) {
+				els.modeTeamBtn.classList.add('active');
+				els.modeTeamBtn.style.background = 'white';
+				els.modeTeamBtn.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
+			}
+			if (els.modePersonalBtn) {
+				els.modePersonalBtn.classList.remove('active');
+				els.modePersonalBtn.style.background = 'transparent';
+				els.modePersonalBtn.style.boxShadow = 'none';
+			}
+			if (els.teamRoleSection) els.teamRoleSection.classList.remove('hidden');
+			if (role && els.teamRoleSelect) els.teamRoleSelect.value = role;
 		} else {
-			els.modePersonalBtn.classList.add('active');
-			els.modePersonalBtn.style.background = 'white';
-			els.modePersonalBtn.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
-
-			els.modeTeamBtn.classList.remove('active');
-			els.modeTeamBtn.style.background = 'transparent';
-			els.modeTeamBtn.style.boxShadow = 'none';
-
-			els.teamRoleSection.classList.add('hidden');
+			if (els.modePersonalBtn) {
+				els.modePersonalBtn.classList.add('active');
+				els.modePersonalBtn.style.background = 'white';
+				els.modePersonalBtn.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
+			}
+			if (els.modeTeamBtn) {
+				els.modeTeamBtn.classList.remove('active');
+				els.modeTeamBtn.style.background = 'transparent';
+				els.modeTeamBtn.style.boxShadow = 'none';
+			}
+			if (els.teamRoleSection) els.teamRoleSection.classList.add('hidden');
 		}
 	}
 
@@ -577,11 +590,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 			tag.querySelector('.remove-btn').addEventListener('click', () => {
 				chrome.runtime.sendMessage({ type: 'BLACKLIST_CHAT', data: { platform, conversationId: id, disabled: false } }, (res) => {
-					if (chrome.runtime.lastError) {
-						console.error('Failed to remove exclusion:', chrome.runtime.lastError.message);
-						showNotification('Failed to remove exclusion', 'error');
-						return;
-					}
+					if (chrome.runtime.lastError) return;
 					updateDisabledChatsList(res?.list || []);
 					showNotification('Exclusion removed', 'info');
 				});
@@ -624,8 +633,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 				if (els.activePlatformName) els.activePlatformName.textContent = platform.charAt(0).toUpperCase() + platform.slice(1);
 
 				let contactName = stored ? stored.contactName : title.split('|')[0].split('(')[0].trim();
-				if (contactName === 'WhatsApp') contactName = 'Active Session';
-				if (els.activeContactName) els.activeContactName.textContent = contactName || 'Unknown Contact';
+				if (contactName === 'WhatsApp' || contactName === 'Active Session') {
+					// Proactive ping to resolve identity
+					chrome.tabs.sendMessage(tabId, { type: 'GET_VISIBLE_CONTACTS' }, (res) => {
+						if (chrome.runtime.lastError) return;
+						if (res?.success && res.active) {
+							if (els.activeContactName) els.activeContactName.textContent = res.active;
+							// Update storage so we don't keep pinging
+							chrome.storage.local.set({ [`activeContact_${tabId}`]: { platform: 'whatsapp', contactName: res.active, timestamp: Date.now() } });
+						}
+					});
+				}
+				if (els.activeContactName) els.activeContactName.textContent = contactName || 'Detecting Chat...';
 
 				if (contactName) {
 					const chatKey = `${platform}:${contactName}`;
@@ -656,6 +675,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 											disabled: newState
 										}
 									}, (response) => {
+										if (chrome.runtime.lastError) return;
 										if (response?.success) {
 											showNotification(newState ? "Safety Lock engaged" : "Safety Lock released", newState ? "error" : "success");
 											if (els.lockBadge) els.lockBadge.classList.toggle('hidden', !newState);
@@ -686,11 +706,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 			if (els.frequentPhrasesList) {
 				const phrases = (profile && profile.commonPhrases) ? profile.commonPhrases : [];
 				if (phrases.length > 0) {
-					els.frequentPhrasesList.innerHTML = phrases.slice(0, 20).map(p =>
-						`<span class="phrase-pill interactive" style="padding-right: 22px; position: relative; margin-right: 4px; margin-bottom: 4px; display: inline-block;">${p} <span class="remove-mem-btn" data-val="${p}" data-type="phrase" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.6; font-size: 14px; line-height: 1; color: #666;">×</span></span>`
+					els.frequentPhrasesList.innerHTML = phrases.slice(0, 25).map(p =>
+						`<span class="phrase-pill interactive" data-val="${p}" data-type="phrase" style="padding-right: 22px; position: relative; margin-right: 4px; margin-bottom: 4px; display: inline-block;">
+							<span class="pill-text">${p}</span>
+							<span class="remove-mem-btn" data-val="${p}" data-type="phrase" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 14px; line-height: 1; color: var(--error-500); font-weight: bold;">×</span>
+						</span>`
 					).join('');
 				} else {
-					els.frequentPhrasesList.innerHTML = '<span class="empty-msg">No phrases saved.</span>';
+					els.frequentPhrasesList.innerHTML = '<span class="empty-msg">No phrases in neural cortex.</span>';
 				}
 			}
 
@@ -698,24 +721,59 @@ document.addEventListener('DOMContentLoaded', async () => {
 			if (els.commonEmojisList) {
 				const emojis = (profile && profile.traits && profile.traits.preferredEmojis) ? profile.traits.preferredEmojis : [];
 				if (emojis.length > 0) {
-					els.commonEmojisList.innerHTML = emojis.slice(0, 15).map(e =>
-						`<span class="emoji-pill interactive" style="padding-right: 22px; position: relative; margin-right: 4px; margin-bottom: 4px; display: inline-block;">${e} <span class="remove-mem-btn" data-val="${e}" data-type="emoji" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%); cursor: pointer; opacity: 0.6; font-size: 14px; line-height: 1; color: #666;">×</span></span>`
+					els.commonEmojisList.innerHTML = emojis.slice(0, 20).map(e =>
+						`<span class="emoji-pill interactive" data-val="${e}" data-type="emoji" style="padding-right: 22px; position: relative; margin-right: 4px; margin-bottom: 4px; display: inline-block; font-size: 18px;">
+							<span class="pill-text">${e}</span>
+							<span class="remove-mem-btn" data-val="${e}" data-type="emoji" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%); cursor: pointer; font-size: 14px; line-height: 1; color: var(--error-500); font-weight: bold;">×</span>
+						</span>`
 					).join('');
 				} else {
-					els.commonEmojisList.innerHTML = '<span class="empty-msg">No emojis saved.</span>';
+					els.commonEmojisList.innerHTML = '<span class="empty-msg">😊 👍 ...</span>';
 				}
 			}
 
-			// Attach listeners to new elements
+			// Attach listeners
 			setTimeout(() => {
+				// Delete
 				document.querySelectorAll('.remove-mem-btn').forEach(btn => {
 					btn.onclick = (e) => {
 						e.stopPropagation();
-						// Handle special characters in data attributes securely
-						removeFromMemory(e.target.dataset.type, e.target.getAttribute('data-val'));
+						removeFromMemory(btn.dataset.type, btn.dataset.val);
+					};
+				});
+
+				// Update (Edit)
+				document.querySelectorAll('.phrase-pill, .emoji-pill').forEach(pill => {
+					pill.onclick = () => {
+						const type = pill.dataset.type;
+						const oldVal = pill.dataset.val;
+						const newVal = prompt(`Edit ${type}:`, oldVal);
+						if (newVal && newVal.trim() !== oldVal) {
+							updateMemoryItem(type, oldVal, newVal.trim());
+						}
 					};
 				});
 			}, 50);
+		});
+	}
+
+	function updateMemoryItem(type, oldVal, newVal) {
+		chrome.storage.local.get(['PersonaSyncGlobalBaseline'], (res) => {
+			const profile = res.PersonaSyncGlobalBaseline;
+			if (!profile) return;
+
+			if (type === 'phrase') {
+				const idx = profile.commonPhrases.indexOf(oldVal);
+				if (idx > -1) profile.commonPhrases[idx] = newVal;
+			} else {
+				const idx = profile.traits.preferredEmojis.indexOf(oldVal);
+				if (idx > -1) profile.traits.preferredEmojis[idx] = newVal;
+			}
+
+			chrome.storage.local.set({ PersonaSyncGlobalBaseline: profile }, () => {
+				updateMemoryHighlights();
+				showNotification('Neural node updated', 'success');
+			});
 		});
 	}
 
@@ -725,18 +783,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 			if (!profile) return;
 
 			if (type === 'phrase') {
-				if (profile.commonPhrases) {
-					profile.commonPhrases = profile.commonPhrases.filter(p => p !== val);
-				}
-			} else if (type === 'emoji') {
-				if (profile.traits && profile.traits.preferredEmojis) {
-					profile.traits.preferredEmojis = profile.traits.preferredEmojis.filter(e => e !== val);
-				}
+				profile.commonPhrases = profile.commonPhrases.filter(p => p !== val);
+			} else {
+				profile.traits.preferredEmojis = profile.traits.preferredEmojis.filter(e => e !== val);
 			}
 
 			chrome.storage.local.set({ PersonaSyncGlobalBaseline: profile }, () => {
 				updateMemoryHighlights();
-				showNotification('Removed from memory', 'info');
+				showNotification('Node purged', 'info');
 			});
 		});
 	}
@@ -746,57 +800,64 @@ document.addEventListener('DOMContentLoaded', async () => {
 		val = val.trim();
 		chrome.storage.local.get(['PersonaSyncGlobalBaseline'], (res) => {
 			const profile = res.PersonaSyncGlobalBaseline || { commonPhrases: [], traits: { preferredEmojis: [] } };
-			// Ensure structure exists
 			if (!profile.commonPhrases) profile.commonPhrases = [];
 			if (!profile.traits) profile.traits = {};
 			if (!profile.traits.preferredEmojis) profile.traits.preferredEmojis = [];
 
 			if (type === 'phrase') {
-				if (!profile.commonPhrases.includes(val)) {
-					profile.commonPhrases.unshift(val);
-				}
-			} else if (type === 'emoji') {
-				if (!profile.traits.preferredEmojis.includes(val)) {
-					profile.traits.preferredEmojis.unshift(val);
-				}
+				if (!profile.commonPhrases.includes(val)) profile.commonPhrases.unshift(val);
+			} else {
+				if (!profile.traits.preferredEmojis.includes(val)) profile.traits.preferredEmojis.unshift(val);
 			}
 
 			chrome.storage.local.set({ PersonaSyncGlobalBaseline: profile }, () => {
 				updateMemoryHighlights();
-				showNotification('Added to memory', 'success');
+				showNotification('New node mapped', 'success');
 			});
 		});
 	}
 
 	function initMemoryEditors() {
-		const addPBtn = document.getElementById('addPhraseBtn');
-		const addPInput = document.getElementById('addPhraseInput');
-		if (addPBtn && addPInput) {
-			addPBtn.addEventListener('click', () => {
-				addToMemory('phrase', addPInput.value);
-				addPInput.value = '';
+		const phraseEntry = document.getElementById('phraseEntryRow');
+		const emojiEntry = document.getElementById('emojiEntryRow');
+
+		// Toggle Rows
+		if (els.addPhraseBtn) {
+			els.addPhraseBtn.addEventListener('click', () => {
+				phraseEntry.classList.toggle('hidden');
+				if (!phraseEntry.classList.contains('hidden')) document.getElementById('addPhraseInput').focus();
 			});
-			addPInput.addEventListener('keypress', (e) => {
-				if (e.key === 'Enter') {
-					addToMemory('phrase', addPInput.value);
-					addPInput.value = '';
-				}
+		}
+		if (els.addEmojiBtn) {
+			els.addEmojiBtn.addEventListener('click', () => {
+				emojiEntry.classList.toggle('hidden');
+				if (!emojiEntry.classList.contains('hidden')) document.getElementById('addEmojiInput').focus();
 			});
 		}
 
-		const addEBtn = document.getElementById('addEmojiBtn');
-		const addEInput = document.getElementById('addEmojiInput');
-		if (addEBtn && addEInput) {
-			addEBtn.addEventListener('click', () => {
-				addToMemory('emoji', addEInput.value);
-				addEInput.value = '';
-			});
-			addEInput.addEventListener('keypress', (e) => {
-				if (e.key === 'Enter') {
-					addToMemory('emoji', addEInput.value);
-					addEInput.value = '';
-				}
-			});
+		// Save Logic
+		const saveP = document.getElementById('savePhraseBtn');
+		const inputP = document.getElementById('addPhraseInput');
+		if (saveP && inputP) {
+			const triggerP = () => {
+				addToMemory('phrase', inputP.value);
+				inputP.value = '';
+				phraseEntry.classList.add('hidden');
+			};
+			saveP.onclick = triggerP;
+			inputP.onkeypress = (e) => { if (e.key === 'Enter') triggerP(); };
+		}
+
+		const saveE = document.getElementById('saveEmojiBtn');
+		const inputE = document.getElementById('addEmojiInput');
+		if (saveE && inputE) {
+			const triggerE = () => {
+				addToMemory('emoji', inputE.value);
+				inputE.value = '';
+				emojiEntry.classList.add('hidden');
+			};
+			saveE.onclick = triggerE;
+			inputE.onkeypress = (e) => { if (e.key === 'Enter') triggerE(); };
 		}
 	}
 
@@ -940,6 +1001,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 			if (confirmed) {
 				showNotification('Neural calibration in progress...', 'info');
 				chrome.runtime.sendMessage({ type: 'CALIBRATE_PERSONALITY' }, (res) => {
+					if (chrome.runtime.lastError) return;
 					if (res?.success) {
 						showNotification('Identity calibrated', 'success');
 						updateDashStats();
@@ -951,14 +1013,49 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	if (els.tuneContactBtn) {
 		els.tuneContactBtn.addEventListener('click', async () => {
-			const platform = els.activePlatformName.textContent.toLowerCase();
-			const cid = els.activeContactName.textContent;
-			const confirmed = await customConfirm('Contact Tuning', `Analyze samples specifically for [${cid}]?`);
-			if (confirmed) {
-				showNotification('Calibrating relationship...', 'info');
-				chrome.runtime.sendMessage({ type: 'FORCE_CALIBRATION', data: { platform, conversationId: cid } }, (res) => {
-					if (res?.success) showNotification('Relationship tuned', 'success');
+			let platform = els.activePlatformName.textContent.toLowerCase();
+			let cid = els.activeContactName.textContent;
+
+			if (cid === 'Detecting Chat...' || cid === 'Unknown Contact') {
+				// Search for contacts in the tab
+				const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+				if (!tab || !tab.url.includes('whatsapp.com')) {
+					showNotification('Please open a WhatsApp chat first', 'error');
+					return;
+				}
+
+				showNotification('Scanning neural interface...', 'info');
+				chrome.tabs.sendMessage(tab.id, { type: 'GET_VISIBLE_CONTACTS' }, async (res) => {
+					if (chrome.runtime.lastError) return;
+					if (res?.success && res.contacts.length > 0) {
+						const options = res.contacts.map(c => `<option value="${c}">${c}</option>`).join('');
+						const selectedCid = await customConfirm('Neural Selector', `
+                            <div style="margin-bottom:12px;">Which identity should we fine-tune?</div>
+                            <select id="tuneSelector" class="form-select">${options}</select>
+                        `, true);
+
+						if (selectedCid) {
+							const finalId = document.getElementById('tuneSelector').value;
+							startTuning('whatsapp', finalId);
+						}
+					} else {
+						showNotification('No active chats detected. Try clicking on a chat.', 'error');
+					}
 				});
+			} else {
+				const confirmed = await customConfirm('Contact Tuning', `Analyze samples specifically for [${cid}]?`);
+				if (confirmed) startTuning(platform, cid);
+			}
+		});
+	}
+
+	async function startTuning(platform, cid) {
+		showNotification('Calibrating relationship...', 'info');
+		chrome.runtime.sendMessage({ type: 'FORCE_CALIBRATION', data: { platform, conversationId: cid } }, (res) => {
+			if (chrome.runtime.lastError) return;
+			if (res?.success) {
+				showNotification('Relationship tuned', 'success');
+				updateActiveContext();
 			}
 		});
 	}
@@ -969,6 +1066,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 			const cid = els.activeContactName.textContent;
 			if (platform && cid) {
 				chrome.runtime.sendMessage({ type: 'UPDATE_CONTACT_CATEGORY', data: { platform, conversationId: cid, category: els.contactCategorySelect.value } }, (res) => {
+					if (chrome.runtime.lastError) return;
 					if (res?.success) showNotification('Context updated', 'success');
 				});
 			}
@@ -980,6 +1078,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 			const confirmed = await customConfirm('Factory Reset', 'This will wipe all learned patterns and history. Confirm wipe?');
 			if (confirmed) {
 				chrome.runtime.sendMessage({ type: 'CLEAR_ALL_DATA' }, (res) => {
+					if (chrome.runtime.lastError) return;
 					if (res?.success) {
 						showNotification('Data purged', 'success');
 						setTimeout(() => location.reload(), 500);
@@ -995,20 +1094,104 @@ document.addEventListener('DOMContentLoaded', async () => {
 	}
 
 	if (els.chatImportFile) {
-		els.chatImportFile.addEventListener('change', (e) => {
+		els.chatImportFile.addEventListener('change', async (e) => {
 			const file = e.target.files[0];
-			if (file && els.fileName) {
-				els.fileName.textContent = file.name;
-				els.importChatBtn.disabled = !els.importUserName.value.trim();
+			if (!file) return;
+
+			if (els.fileName) els.fileName.textContent = file.name;
+
+			// Check if WhatsApp parser is available
+			if (!window.WhatsAppTxtParser) {
+				showNotification('WhatsApp parser not loaded. Please refresh.', 'error');
+				return;
 			}
+
+			showNotification('Analyzing identity list...', 'info');
+
+			const reader = new FileReader();
+			reader.onload = async (event) => {
+				const text = event.target.result;
+				const parser = new window.WhatsAppTxtParser();
+
+				if (!parser.isValidWhatsAppExport(text)) {
+					showNotification('Invalid WhatsApp export format', 'error');
+					return;
+				}
+
+				const meta = parser.extractMetadata(text);
+				if (meta.participants && meta.participants.length > 0) {
+					// Helper: Generate consistent gradient based on name
+					const getAvatarStyle = (name) => {
+						const colors = [
+							['#4F46E5', '#9333EA'], // Indigo -> Purple
+							['#0EA5E9', '#2563EB'], // Blue -> Royal
+							['#10B981', '#059669'], // Emerald -> Green
+							['#F59E0B', '#D97706'], // Amber -> Orange
+							['#EF4444', '#B91C1C']  // Red -> Dark Red
+						];
+						let hash = 0;
+						for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+						const pair = colors[Math.abs(hash) % colors.length];
+						return `background: linear-gradient(135deg, ${pair[0]}, ${pair[1]});`;
+					};
+
+					const optionsHtml = meta.participants.map(p => `
+                        <div class="identity-option" data-value="${p}">
+                            <div class="identity-avatar" style="${getAvatarStyle(p)}">${p.trim().charAt(0).toUpperCase()}</div>
+                            <div class="identity-name">${p}</div>
+                        </div>
+                    `).join('');
+
+					const modalPromise = customConfirm('Neural Identity Selector', `
+                        <div style="margin-bottom:12px; font-size:13px; color: var(--neutral-600); text-align:center;">Multiple identities detected in this neural thread. Which patterns define <strong>YOU</strong>?</div>
+                        <div class="identity-grid" id="identityGrid">
+                            ${optionsHtml}
+                        </div>
+                        <input type="hidden" id="userImportSelect" value="">
+                    `, true);
+
+					// Disable confirm until selection
+					if (modal.confirm) modal.confirm.disabled = true;
+
+					setTimeout(() => {
+						const grid = document.getElementById('identityGrid');
+						if (grid) {
+							grid.querySelectorAll('.identity-option').forEach(opt => {
+								opt.onclick = () => {
+									grid.querySelectorAll('.identity-option').forEach(o => o.classList.remove('active'));
+									opt.classList.add('active');
+									const val = opt.dataset.value;
+									const hiddenInput = document.getElementById('userImportSelect');
+									if (hiddenInput) hiddenInput.value = val;
+									if (modal.confirm) {
+										modal.confirm.disabled = false;
+										modal.confirm.style.opacity = '1';
+									}
+								};
+							});
+						}
+					}, 50);
+
+					const confirmed = await modalPromise;
+
+					if (confirmed) {
+						const selected = document.getElementById('userImportSelect').value;
+						if (els.importUserName) els.importUserName.value = selected;
+						if (els.selectedUserName) els.selectedUserName.textContent = selected;
+						if (els.importIdentityLabel) els.importIdentityLabel.style.display = 'block';
+
+						if (els.importChatBtn) els.importChatBtn.disabled = false;
+						showNotification(`Behavioral baseline locked: ${selected}`, 'success');
+					}
+				} else {
+					showNotification('Neural data insufficient for participant discovery.', 'error');
+					if (els.importChatBtn) els.importChatBtn.disabled = false;
+				}
+			};
+			reader.readAsText(file);
 		});
 	}
 
-	if (els.importUserName) {
-		els.importUserName.addEventListener('input', () => {
-			els.importChatBtn.disabled = !els.importUserName.value.trim() || !els.chatImportFile.files[0];
-		});
-	}
 
 	if (els.importChatBtn) {
 		els.importChatBtn.addEventListener('click', () => {
@@ -1073,6 +1256,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 	const handleExport = (encrypted = false) => {
 		chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, (response) => {
+			if (chrome.runtime.lastError) return;
 			if (response?.data) {
 				const blob = new Blob([JSON.stringify(response.data, null, 2)], { type: 'application/json' });
 				const url = URL.createObjectURL(blob);
@@ -1344,6 +1528,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 	// Voice Mode Listeners
 	function updateSocialMetrics() {
 		chrome.runtime.sendMessage({ type: 'GET_SOCIAL_METRICS' }, (res) => {
+			if (chrome.runtime.lastError) return;
 			if (res?.success && res.data) {
 				const { consistencyScore, badges, insufficientData } = res.data;
 
@@ -1370,7 +1555,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 						badges.forEach(badge => {
 							const badgeEl = document.createElement('div');
 							badgeEl.style.cssText = `
-								background: rgba(255,255,255,0.2);
+								background: var(--primary-50);
+								color: var(--primary-700);
 								padding: 4px 10px;
 								border-radius: 20px;
 								display: flex;
@@ -1378,8 +1564,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 								gap: 6px;
 								font-size: 10px;
 								font-weight: 700;
-								border: 1px solid rgba(255,255,255,0.3);
+								border: 1px solid var(--primary-100);
 								cursor: help;
+								transition: all 0.2s;
 							`;
 							badgeEl.title = badge.description;
 							badgeEl.innerHTML = `<span>${badge.icon}</span><span>${badge.name}</span>`;
@@ -1402,6 +1589,26 @@ document.addEventListener('DOMContentLoaded', async () => {
 			}
 		};
 		window.requestAnimationFrame(step);
+	}
+
+	if (els.voiceConceptInfo) {
+		els.voiceConceptInfo.addEventListener('click', () => {
+			customAlert("Identity Concepts", `
+                <div style="text-align:left; font-size:13px; line-height:1.5;">
+                    <div style="margin-bottom:12px; padding:10px; background:var(--primary-50); border-radius:8px;">
+                        <strong style="color:var(--primary-700);">👤 Personal Mode</strong><br>
+                        AI behaves like <strong>YOU</strong>. It uses your learned patterns, phrases, and emojis from your own history to simulate your unique personality.
+                    </div>
+                    <div style="padding:10px; background:var(--secondary-50); border-radius:8px;">
+                        <strong style="color:var(--secondary-700);">👥 Team Mode</strong><br>
+                        AI behaves like a <strong>ROLE</strong> (e.g., Support, Sales). Use this for business chats where you want a professional persona rather than your personal style.
+                    </div>
+                    <div style="margin-top:12px; font-size:11px; color:#666; font-style:italic;">
+                        * You can switch modes instantly depending on who you are chatting with!
+                    </div>
+                </div>
+            `);
+		});
 	}
 
 	if (els.modePersonalBtn) {

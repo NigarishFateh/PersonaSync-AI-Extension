@@ -1,4 +1,13 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const isTrainingMode = urlParams.get('mode') === 'training';
+
+    const welcomeTitle = document.getElementById('welcomeTitle');
+    const welcomeSubtitle = document.getElementById('welcomeSubtitle');
+    const heroIcon = document.getElementById('heroIcon');
+    const finishTitle = document.getElementById('finishTitle');
+    const finishSubtitle = document.getElementById('finishSubtitle');
+
     // ---- DOM Elements ----
     const steps = {
         1: document.getElementById('step1'),
@@ -22,6 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const emojiRange = document.getElementById('emojiRange');
     const lengthRange = document.getElementById('lengthRange');
     const livePreview = document.getElementById('livePreview');
+    const genericPreview = document.getElementById('genericPreview');
     const emojiValLabel = document.getElementById('emojiVal');
     const lengthValLabel = document.getElementById('lengthVal');
 
@@ -35,6 +45,14 @@ document.addEventListener('DOMContentLoaded', () => {
         emojiIntensity: 50,
         replyLength: 50
     };
+
+    if (isTrainingMode) {
+        if (heroIcon) heroIcon.textContent = '🎯';
+        if (welcomeTitle) welcomeTitle.textContent = "Teach PersonaSync your style";
+        if (welcomeSubtitle) welcomeSubtitle.innerHTML = "This takes about <b>2 minutes</b>. You'll see a before/after preview in real time.";
+        if (finishTitle) finishTitle.textContent = "Style saved!";
+        if (finishSubtitle) finishSubtitle.textContent = "Nice. I’ll use this baseline immediately for new suggestions.";
+    }
 
     // ---- Navigation Logic ----
     function showStep(stepNum) {
@@ -51,7 +69,7 @@ document.addEventListener('DOMContentLoaded', () => {
         });
 
         // Show current
-        steps[stepNum].style.display = 'flex';
+        steps[stepNum].style.display = 'block';
         // Small delay to trigger CSS transition/animation
         setTimeout(() => steps[stepNum].classList.add('active'), 10);
 
@@ -93,12 +111,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // Step 4 -> Finish
     btnFinish.addEventListener('click', async () => {
         // Save Everything
+        const toneMap = {
+            casual: 'casual',
+            semi_formal: 'semi-formal',
+            formal: 'formal'
+        };
+
         const preferences = {
             styleOverride: 'auto', // Keep auto as main setting, but we seed the "baseline"
             emojiIntensity: parseInt(userSettings.emojiIntensity),
             responseSpeed: 50, // default
             // Seed a "contact profile" hint?
-            userTonePreference: userSettings.tone,
+            userTonePreference: toneMap[userSettings.tone] || 'casual',
             replyLengthPreference: parseInt(userSettings.replyLength)
         };
 
@@ -118,38 +142,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ---- Live Preview Logic ----
     function updatePreview() {
-        // Simple heuristic for preview text
-        const baseMsg = "I received the files, will check shortly.";
-        let finalMsg = baseMsg;
+        if (genericPreview) {
+            genericPreview.textContent = 'Thanks, I received them! Will check shortly.';
+        }
+
+        let finalMsg = "Got them — I’ll check soon.";
 
         // 1. Tone
         if (userSettings.tone === 'casual') {
-            finalMsg = "got the files, checking soon.";
-        } else if (userSettings.tone === 'professional') {
-            finalMsg = "I have received the files and will review them shortly.";
-        } else if (userSettings.tone === 'funny') {
-            finalMsg = "Files received! Time to dive in! 🏊‍♂️";
+            finalMsg = "got them — i'll check soon";
+        } else if (userSettings.tone === 'semi_formal') {
+            finalMsg = "Got them — I’ll take a look shortly.";
+        } else if (userSettings.tone === 'formal') {
+            finalMsg = "I’ve received the files and will review them shortly.";
         }
 
         // 2. Length
         const len = parseInt(userSettings.replyLength);
         if (len < 30) {
-            // Shorten
-            if (userSettings.tone === 'casual') finalMsg = "files received checking soon";
-            else if (userSettings.tone === 'professional') finalMsg = "Files received.";
-            else finalMsg = "Got em!";
+            if (userSettings.tone === 'casual') finalMsg = "got it, checking soon";
+            else if (userSettings.tone === 'semi_formal') finalMsg = "Got it — will check shortly.";
+            else finalMsg = "Files received.";
         } else if (len > 70) {
-            // Lengthen
-            if (userSettings.tone === 'casual') finalMsg = "hey got the files! thanks for sending them over, i'll take a look in a bit.";
-            else if (userSettings.tone === 'professional') finalMsg = "Thank you for sending the files. I have received them and will proceed with the review process shortly.";
-            else finalMsg = "Woohoo! Files secured! 📂 Thanks a bunch, will check 'em out ASAP!";
+            if (userSettings.tone === 'casual') finalMsg = "got them — thanks for sending. i'll check in a bit and get back to you.";
+            else if (userSettings.tone === 'semi_formal') finalMsg = "Got them — thanks for sending these over. I’ll review shortly and follow up.";
+            else finalMsg = "Thank you for sending the files. I’ve received them and will review them shortly before I follow up.";
         }
 
         // 3. Emojis
         const emo = parseInt(userSettings.emojiIntensity);
         if (emo > 60) {
-            if (!finalMsg.includes('📂')) finalMsg += " 👍";
-            if (userSettings.tone === 'funny' && emo > 80) finalMsg += " 🔥";
+            if (!finalMsg.includes('👍')) finalMsg += " 👍";
+            if (emo > 85) finalMsg += "✨";
         } else if (emo < 20) {
             // Strip emojis
             finalMsg = finalMsg.replace(/[\u{1F600}-\u{1F64F}]/gu, "");
@@ -181,5 +205,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Initialize Default Selection
-    document.querySelector('[data-tone="casual"]').click();
+    const defaultTone = document.querySelector('[data-tone="casual"]');
+    if (defaultTone) defaultTone.click();
 });

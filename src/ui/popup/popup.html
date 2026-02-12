@@ -23,7 +23,6 @@
   <div class="extension-container">
     <!-- Header -->
     <header class="header">
-      <div class="identity-pulse" id="identityPulse"></div>
       <div class="header-content">
         <div class="logo-section">
           <div class="logo-icon">
@@ -42,14 +41,6 @@
               <path d="M3 12a9 9 0 0 1 15-6.7L21 8" />
               <path d="M3 22v-6h6" />
               <path d="M21 12a9 9 0 0 1-15 6.7L3 16" />
-            </svg>
-          </button>
-          <button class="icon-btn" id="themeToggleBtn" title="Settings">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-              stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="3" />
-              <path
-                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
             </svg>
           </button>
         </div>
@@ -159,32 +150,64 @@
           </div>
         </div>
 
-        <!-- Memory Highlights -->
+        <!-- Neural Knowledge Base (Communication Memory) -->
         <div class="section-card" id="memoryHighlightsSection">
-          <h2 class="section-title">Communication Memory</h2>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+            <h2 class="section-title" style="margin-bottom: 0;">Neural Knowledge</h2>
+            <div
+              style="font-size: 10px; padding: 2px 8px; background: var(--primary-100); color: var(--primary-700); border-radius: 10px; font-weight: 700;">
+              LIVE BINDING</div>
+          </div>
 
+          <!-- Phrase Memory -->
           <div class="memory-group">
-            <span class="setting-hint" style="display:block; margin-bottom:4px;">Frequent Phrases</span>
-            <div style="display:flex; gap: 6px; margin-bottom: 8px;">
-              <input type="text" id="addPhraseInput" placeholder="Add phrase..." class="side-input"
-                style="flex:1; font-size: 12px; padding: 6px;">
-              <button id="addPhraseBtn" class="action-btn secondary"
-                style="padding: 4px 10px; font-weight:bold;">+</button>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span class="setting-hint" style="font-weight: 700; color: var(--neutral-800);">Learned Phrases</span>
+              <button id="addPhraseBtn" class="pill-add-btn" title="Add new phrase">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+              </button>
             </div>
-            <div class="pill-container" id="frequentPhrasesList" style="min-height: 30px;">
+
+            <div id="phraseEntryRow" class="hidden"
+              style="display:flex; gap: 6px; margin-bottom: 12px; animation: slideDown 0.2s ease;">
+              <input type="text" id="addPhraseInput" placeholder="Type a phrase you use often..." class="side-input"
+                style="flex:1;">
+              <button id="savePhraseBtn" class="action-btn primary"
+                style="padding: 0 12px; width: auto; font-size: 12px;">Save</button>
+            </div>
+
+            <div class="pill-container" id="frequentPhrasesList"
+              style="min-height: 40px; background: rgba(0,0,0,0.02); padding: 8px; border-radius: 12px; border: 1px dashed var(--neutral-200);">
               <span class="empty-msg">Waiting for history...</span>
             </div>
           </div>
 
-          <div class="memory-group" style="margin-top: 16px;">
-            <span class="setting-hint" style="display:block; margin-bottom:4px;">Top Emojis</span>
-            <div style="display:flex; gap: 6px; margin-bottom: 8px;">
-              <input type="text" id="addEmojiInput" placeholder="Add emoji..." class="side-input"
-                style="flex:1; font-size: 12px; padding: 6px;">
-              <button id="addEmojiBtn" class="action-btn secondary"
-                style="padding: 4px 10px; font-weight:bold;">+</button>
+          <!-- Emoji Memory -->
+          <div class="memory-group" style="margin-top: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span class="setting-hint" style="font-weight: 700; color: var(--neutral-800);">Emoji Baseline</span>
+              <button id="addEmojiBtn" class="pill-add-btn" title="Add new emoji">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+              </button>
             </div>
-            <div class="pill-container" id="commonEmojisList" style="min-height: 30px;">
+
+            <div id="emojiEntryRow" class="hidden"
+              style="display:flex; gap: 6px; margin-bottom: 12px; animation: slideDown 0.2s ease;">
+              <input type="text" id="addEmojiInput" placeholder="Add emoji..." class="side-input" style="flex:1;">
+              <button id="saveEmojiBtn" class="action-btn primary"
+                style="padding: 0 12px; width: auto; font-size: 12px;">Add</button>
+            </div>
+
+            <div class="pill-container" id="commonEmojisList"
+              style="min-height: 40px; background: rgba(0,0,0,0.02); padding: 8px; border-radius: 12px; border: 1px dashed var(--neutral-200);">
               <span class="empty-msg">😊 👍 ...</span>
             </div>
           </div>
@@ -204,38 +227,45 @@
           </div>
           <div class="setting-row" id="activeContextSection"
             style="border-top: 1px solid var(--neutral-100); margin-top: 8px; padding-top: 12px; display:none; flex-direction: column; gap: 10px;">
-            <div style="display: flex; justify-content: space-between; align-items: flex-start; width: 100%;">
-              <div class="setting-meta">
-                <div style="display: flex; align-items: center; gap: 6px;">
-                  <span class="setting-title" id="activeContactName">Chat detected</span>
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 12px; margin-bottom: 4px;">
+              <div class="setting-meta" style="flex: 1; min-width: 0;">
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow: hidden;">
+                  <span class="setting-title" id="activeContactName"
+                    style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; font-size: 13px; flex: 1;">Detecting
+                    Chat...</span>
                   <span id="lockBadge" class="hidden"
-                    style="background: var(--error-100); color: var(--error-600); font-size: 9px; padding: 2px 6px; border-radius: 4px; font-weight: 700;">🔒
+                    style="background: var(--error-100); color: var(--error-600); font-size: 8px; padding: 2px 4px; border-radius: 4px; font-weight: 700; white-space: nowrap; flex-shrink: 0;">🔒
                     LOCKED</span>
                 </div>
-                <span class="setting-hint" id="activePlatformName">Identifying platform...</span>
+                <span class="setting-hint" id="activePlatformName"
+                  style="text-transform: capitalize; font-size: 10px; margin-top: 2px; display: block;">Waiting...</span>
               </div>
               <button class="action-btn secondary" id="tuneContactBtn"
-                style="padding: 6px 12px; font-size: 11px;">Fine-Tune</button>
+                style="width: auto !important; padding: 6px 12px; height: 32px; font-size: 11px; flex-shrink: 0; white-space: nowrap; margin: 0;">Fine-Tune</button>
             </div>
 
             <!-- No AI Zone Toggle -->
             <div
-              style="display:flex; justify-content: space-between; align-items: center; background: var(--neutral-50); padding: 8px 12px; border-radius: 10px; border: 1px solid var(--neutral-100);">
-              <div style="display:flex; align-items: center; gap: 8px;">
-                <span style="font-size: 14px;">🛡️</span>
+              style="display:flex; justify-content: space-between; align-items: center; background: var(--neutral-50); padding: 10px 14px; border-radius: 12px; border: 1px solid var(--neutral-100);">
+              <div style="display:flex; align-items: center; gap: 10px;">
+                <span style="font-size: 16px;">🛡️</span>
                 <div style="display:flex; flex-direction: column;">
                   <span style="font-size: 11px; font-weight: 700; color: var(--neutral-800);">Safety Lock (No AI
                     Zone)</span>
                   <span style="font-size: 9px; color: var(--neutral-500);">Disable AI for sensitive topics</span>
                 </div>
               </div>
-              <label class="switch">
+              <label class="switch" style="transform: scale(0.85); transform-origin: right;">
                 <input type="checkbox" id="toggleNoAIZone">
                 <span class="slider"></span>
               </label>
-              <!-- Forget Context Action -->
+            </div>
+
+            <!-- Forget Context Action -->
+            <div style="margin-top: 4px; padding: 0 4px;">
               <button class="action-btn secondary" id="forgetContactBtn"
-                style="width: 100%; font-size: 10px; border-color: var(--error-100); color: var(--error-600); padding: 4px;">
+                style="width: 100%; font-size: 10px; border-color: var(--error-100); color: var(--error-600); background: rgba(239, 68, 68, 0.03); padding: 6px; font-weight: 600;">
                 🗑️ Forget this conversation history
               </button>
             </div>
@@ -247,41 +277,49 @@
       <div id="identityView" class="view-content">
         <!-- Persona Intelligence (Consistency & Badges) -->
         <div class="section-card"
-          style="background: linear-gradient(135deg, var(--primary-600) 0%, var(--primary-800) 100%); color: white;">
-          <h2 class="section-title" style="color: rgba(255,255,255,0.8); border-bottom-color: rgba(255,255,255,0.1);">
+          style="background: white; border: 1px solid var(--neutral-200); box-shadow: var(--shadow-sm); color: var(--neutral-800);">
+          <h2 class="section-title" style="color: var(--neutral-800); border-bottom-color: var(--neutral-100);">
             Persona Intelligence</h2>
 
           <div style="margin-bottom: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
               <span
-                style="font-size: 11px; opacity: 0.8; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;">Tone
+                style="font-size: 11px; color: var(--neutral-500); font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;">Tone
                 Consistency</span>
-              <span id="consistencyScoreVal" style="font-size: 18px; font-weight: 800;">--%</span>
+              <span id="consistencyScoreVal"
+                style="font-size: 18px; font-weight: 800; color: var(--primary-600);">--%</span>
             </div>
-            <div style="height: 6px; background: rgba(0,0,0,0.2); border-radius: 3px; overflow: hidden;">
+            <div style="height: 8px; background: var(--neutral-100); border-radius: 4px; overflow: hidden;">
               <div id="consistencyBar"
-                style="height: 100%; width: 0%; background: #00f2fe; transition: width 1s cubic-bezier(0.1, 0, 0.3, 1);">
+                style="height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary-500), var(--secondary-500)); transition: width 1s cubic-bezier(0.1, 0, 0.3, 1);">
               </div>
             </div>
           </div>
 
           <div id="badgeContainer" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
             <!-- Badges injected here -->
-            <span style="font-size: 10px; opacity: 0.6; font-style: italic;">Calibrating social metrics...</span>
+            <span style="font-size: 10px; color: var(--neutral-400); font-style: italic;">Calibrating social
+              metrics...</span>
           </div>
         </div>
 
         <div class="section-card">
-          <h2 class="section-title">Identity Source</h2>
+          <div
+            style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; border-bottom: 1px solid var(--neutral-100); padding-bottom: 4px;">
+            <h2 class="section-title" style="margin-bottom: 0; border: none;">Identity Source</h2>
+            <span id="voiceConceptInfo"
+              style="cursor: pointer; color: #991b1b; opacity: 0.8; font-size: 14px; padding: 4px; font-weight: bold;"
+              title="What are these?">❓</span>
+          </div>
 
           <!-- Voice Mode Switch -->
           <div
             style="background: var(--neutral-100); padding: 4px; border-radius: 8px; display: flex; margin-bottom: 12px;">
-            <button class="tab-btn active" id="modePersonalBtn"
-              style="flex:1; border-radius:6px; padding:6px; border:none; text-transform:none; font-size:12px;">👤
+            <button class="voice-tab-btn active" id="modePersonalBtn"
+              style="flex:1; border-radius:6px; padding:6px; border:none; text-transform:none; font-size:12px; cursor:pointer;">👤
               Personal</button>
-            <button class="tab-btn" id="modeTeamBtn"
-              style="flex:1; border-radius:6px; padding:6px; border:none; text-transform:none; font-size:12px;">👥
+            <button class="voice-tab-btn" id="modeTeamBtn"
+              style="flex:1; border-radius:6px; padding:6px; border:none; text-transform:none; font-size:12px; cursor:pointer;">👥
               Team</button>
           </div>
 
@@ -345,6 +383,10 @@
             </div>
             <input type="range" id="responseSpeed" min="0" max="100" value="50" class="premium-range">
           </div>
+
+          <button class="action-btn primary" style="width: 100%; margin-top: 12px;" id="openStyleTrainingBtn">
+            🎯 Teach PersonaSync Your Style (2 min)
+          </button>
 
           <button class="action-btn secondary" style="width: 100%; margin-top: 12px; font-size: 11px;"
             id="calibratePersonalityBtn">
@@ -411,15 +453,18 @@
           <h2 class="section-title">Flash-Learn (Import)</h2>
           <div class="form-group">
             <span class="setting-hint" style="display: block; margin-bottom: 8px;">Import WhatsApp history (.txt)</span>
-            <input type="text" id="importUserName" placeholder="Your name in chat..." class="side-input"
-              style="width: 100%; margin-bottom: 8px;">
-            <div class="file-row" style="display: flex; gap: 8px;">
+            <div class="file-row" style="display: flex; gap: 8px; margin-bottom: 8px;">
               <input type="file" id="chatImportFile" class="hidden" accept=".txt">
               <button class="action-btn secondary" id="fileUploadTrigger" style="flex: 1;">Choose File</button>
               <button class="action-btn primary" id="importChatBtn" style="flex: 1;" disabled>Import</button>
             </div>
+            <div id="importIdentityLabel"
+              style="font-size: 11px; font-weight: 700; color: var(--primary-600); text-align: center; margin-top: 4px; display: none;">
+              Mapped to: <span id="selectedUserName">None</span>
+            </div>
             <div id="fileName" style="font-size: 10px; margin-top: 4px; color: var(--neutral-500); text-align: center;">
             </div>
+            <input type="hidden" id="importUserName">
           </div>
 
           <!-- Progress -->
