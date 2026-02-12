@@ -23,6 +23,18 @@ if (!window.WhatsAppTxtParser) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
+	// 0. Onboarding Check
+	const onboardingStatus = await new Promise(resolve => {
+		chrome.storage.local.get(['onboardingComplete'], (result) => {
+			resolve(result.onboardingComplete);
+		});
+	});
+
+	if (!onboardingStatus) {
+		window.location.href = 'onboarding.html';
+		return;
+	}
+
 	// 1. Element Mapping
 	const ids = [
 		'toggleAutoSync', 'togglePrivacyShield', 'toggleAutoReply', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
@@ -33,7 +45,12 @@ document.addEventListener('DOMContentLoaded', async () => {
 		'maxRepliesPerHour', 'randomDelayMin', 'randomDelayMax', 'nonReplyChance', 'perConversationLimit', 'contactCategorySelect',
 		'frequentPhrasesList', 'commonEmojisList',
 		'statsMessages', 'statsReplies', 'statsAccuracy',
-		'importUserName', 'chatImportFile', 'importChatBtn', 'fileUploadTrigger', 'fileName'
+		'importUserName', 'chatImportFile', 'importChatBtn', 'fileUploadTrigger', 'fileName',
+		'shareProfileBtn', 'importProfileBtn', 'viewWeeklyReportBtn',
+		'modePersonalBtn', 'modeTeamBtn', 'teamRoleSelect', 'teamRoleSection', 'importTeamRoleBtn',
+		'toggleNoAIZone', 'lockBadge', 'togglePersonalityLock', 'resetPersonalityBtn',
+		'forgetContactBtn', 'retentionDaysSelect', 'memoryCapacitySelect',
+		'consistencyScoreVal', 'consistencyBar', 'badgeContainer'
 	];
 
 	const els = {};
@@ -41,6 +58,64 @@ document.addEventListener('DOMContentLoaded', async () => {
 		const el = document.getElementById(id);
 		if (el) els[id] = el;
 	});
+
+	// ... (rest of code) ...
+
+	// Duplicate code removed.
+	// Original definitions are located further down in the file.
+
+	// ... (rest of code) ...
+
+	if (els.viewWeeklyReportBtn) {
+		els.viewWeeklyReportBtn.addEventListener('click', () => {
+			chrome.storage.local.get(['PersonaSyncStats'], (res) => {
+				const stats = res.PersonaSyncStats || { history: [] };
+				const now = new Date();
+				const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+				// Filter last 7 days
+				const weeklyData = stats.history.filter(d => new Date(d.date) >= oneWeekAgo);
+
+				const totalHandled = weeklyData.reduce((acc, d) => acc + (d.handled || 0), 0);
+				const totalSaved = weeklyData.reduce((acc, d) => acc + (d.savedMinutes || 0), 0);
+
+				const hours = Math.floor(totalSaved / 60);
+				const minutes = Math.floor(totalSaved % 60);
+
+				const timeStr = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+
+				// Consistency Score (Gamified: 10 points per msg, max 100%)
+				// Or just a calculated metric. Let's use "Consistency" based on activity days/7
+				const activeDays = weeklyData.length;
+				const consistency = Math.round((activeDays / 7) * 100);
+
+				const html = `
+                    <div style="text-align:center; margin-bottom:16px;">
+                        <div style="font-size:48px; margin-bottom:8px;">⏱️</div>
+                        <div style="font-weight:800; font-size:18px; color:var(--primary-600);">You saved ${timeStr}</div>
+                        <div style="font-size:12px; color:#666;">this week using PersonaSync</div>
+                    </div>
+                    
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px;">
+                        <div style="background:var(--neutral-100); padding:12px; border-radius:8px; text-align:center;">
+                            <div style="font-size:24px; font-weight:800; color:#333;">${totalHandled}</div>
+                            <div style="font-size:10px; text-transform:uppercase; color:#888; font-weight:700;">Replies Sent</div>
+                        </div>
+                        <div style="background:var(--neutral-100); padding:12px; border-radius:8px; text-align:center;">
+                            <div style="font-size:24px; font-weight:800; color:var(--success-500);">${consistency}%</div>
+                            <div style="font-size:10px; text-transform:uppercase; color:#888; font-weight:700;">Consistency</div>
+                        </div>
+                    </div>
+                    
+                    <div style="padding:12px; background:var(--primary-50); border-radius:8px; border:1px solid var(--primary-100); font-size:11px; color:var(--primary-700); line-height:1.4;">
+                        <strong>💡 Insight:</strong> Your AI usage trend is ${activeDays > 3 ? 'high! Keep it up for maximum efficiency.' : 'growing. Use quick modes to reply faster!'}
+                    </div>
+                 `;
+
+				customAlert("Weekly Productivity", html);
+			});
+		});
+	}
 
 	// 2. Tab Navigation Logic
 	const tabButtons = document.querySelectorAll('.tab-btn');
@@ -100,14 +175,33 @@ document.addEventListener('DOMContentLoaded', async () => {
 		resolve: null
 	};
 
-	const customConfirm = (title, message) => {
+	const customConfirm = (title, message, isHtml = false) => {
 		return new Promise((resolve) => {
 			if (modal.title) modal.title.textContent = title;
-			if (modal.body) modal.body.textContent = message;
+			if (modal.body) {
+				if (isHtml) modal.body.innerHTML = message;
+				else modal.body.textContent = message;
+			}
+			if (modal.confirm) modal.confirm.textContent = 'Confirm';
+			if (modal.cancel) modal.cancel.style.display = 'block';
+
 			if (modal.overlay) modal.overlay.classList.add('active');
 			modal.resolve = resolve;
 		});
 	};
+
+	const customAlert = (title, htmlContent) => {
+		return new Promise((resolve) => {
+			if (modal.title) modal.title.textContent = title;
+			if (modal.body) modal.body.innerHTML = htmlContent;
+
+			if (modal.confirm) modal.confirm.textContent = 'Close';
+			if (modal.cancel) modal.cancel.style.display = 'none';
+
+			if (modal.overlay) modal.overlay.classList.add('active');
+			modal.resolve = resolve;
+		});
+	}
 
 	if (modal.confirm) modal.confirm.addEventListener('click', () => {
 		if (modal.overlay) modal.overlay.classList.remove('active');
@@ -118,6 +212,84 @@ document.addEventListener('DOMContentLoaded', async () => {
 		if (modal.overlay) modal.overlay.classList.remove('active');
 		if (modal.resolve) modal.resolve(false);
 	});
+
+	// ... (rest of listeners)
+
+	// Share/Import Listeners
+	if (els.shareProfileBtn) {
+		els.shareProfileBtn.addEventListener('click', () => {
+			chrome.storage.local.get(['PersonaSyncGlobalBaseline'], (res) => {
+				const profile = res.PersonaSyncGlobalBaseline;
+				if (!profile) {
+					showNotification("No style profile to share yet!", "error");
+					return;
+				}
+
+				// Compress/Encode
+				const json = JSON.stringify(profile);
+				const b64 = btoa(unescape(encodeURIComponent(json)));
+				const code = `PS-STYLE-${b64}`;
+
+				customAlert("Share Style Pack", `
+                    <div style="font-size:12px; color:#555; margin-bottom:8px;">Copy this code to share your persona:</div>
+                    <textarea id="shareCodeOutput" readonly style="width:100%; height:80px; font-size:10px; padding:8px; border-radius:6px; border:1px solid #ccc;">${code}</textarea>
+                    <button class="action-btn primary" id="copyShareBtn" style="width:100%; margin-top:8px;">Copy Code</button>
+                 `).then(() => { });
+
+				setTimeout(() => {
+					const copyBtn = document.getElementById('copyShareBtn');
+					const txt = document.getElementById('shareCodeOutput');
+					if (copyBtn && txt) {
+						copyBtn.onclick = () => {
+							txt.select();
+							document.execCommand('copy');
+							copyBtn.textContent = 'Copied!';
+							showNotification("Copied to clipboard!", "success");
+						};
+					}
+				}, 100);
+			});
+		});
+	}
+
+	if (els.importProfileBtn) {
+		els.importProfileBtn.addEventListener('click', async () => {
+			// We need an input prompt. reusing customConfirm with HTML injection for input
+			const confirmed = await customConfirm("Load Style Pack", `
+                <div style="margin-bottom:8px;">Paste a PS-STYLE code to adopt that personality:</div>
+                <textarea id="importCodeInput" placeholder="PS-STYLE-..." style="width:100%; height:80px; font-size:10px; padding:8px; border-radius:6px; border:1px solid #ccc;"></textarea>
+             `, true);
+
+			if (confirmed) {
+				const input = document.getElementById('importCodeInput');
+				const code = input ? input.value.trim() : '';
+
+				if (!code.startsWith('PS-STYLE-')) {
+					showNotification("Invalid Style Pack code", "error");
+					return;
+				}
+
+				try {
+					const b64 = code.replace('PS-STYLE-', '');
+					const json = decodeURIComponent(escape(atob(b64)));
+					const profile = JSON.parse(json);
+
+					if (!profile || !profile.summary) throw new Error("Invalid profile data");
+
+					// Save it
+					chrome.storage.local.set({ PersonaSyncGlobalBaseline: profile }, () => {
+						showNotification("Style Pack loaded successfully!", "success");
+						updateMemoryHighlights();
+						updateDashStats();
+					});
+
+				} catch (e) {
+					console.error(e);
+					showNotification("Failed to load style pack", "error");
+				}
+			}
+		});
+	}
 
 	// 5. Notification & Visual Feedback Utility
 	const pulseEl = document.getElementById('identityPulse');
@@ -165,6 +337,34 @@ document.addEventListener('DOMContentLoaded', async () => {
 		}, 3000);
 	}
 
+	// 5. Notification & Visual Feedback Utility
+	// ... (existing code) ...
+
+	function updateVoiceState(isTeam, role = '') {
+		if (isTeam) {
+			els.modeTeamBtn.classList.add('active');
+			els.modeTeamBtn.style.background = 'white';
+			els.modeTeamBtn.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
+
+			els.modePersonalBtn.classList.remove('active');
+			els.modePersonalBtn.style.background = 'transparent';
+			els.modePersonalBtn.style.boxShadow = 'none';
+
+			els.teamRoleSection.classList.remove('hidden');
+			if (role) els.teamRoleSelect.value = role;
+		} else {
+			els.modePersonalBtn.classList.add('active');
+			els.modePersonalBtn.style.background = 'white';
+			els.modePersonalBtn.style.boxShadow = '0 1px 3px rgba(0,0,0,0.1)';
+
+			els.modeTeamBtn.classList.remove('active');
+			els.modeTeamBtn.style.background = 'transparent';
+			els.modeTeamBtn.style.boxShadow = 'none';
+
+			els.teamRoleSection.classList.add('hidden');
+		}
+	}
+
 	// 6. Settings Persistence & UI Load
 	function loadSettings() {
 		chrome.storage.sync.get(['uiPrefs', 'approvalMode'], (res) => {
@@ -174,11 +374,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 				emojiIntensity: 50,
 				responseSpeed: 50,
 				selectedModel: '',
+				quickMode: 'normal',
 				platforms: { whatsapp: true, discord: true, google_chat: false, instagram: false }
 			};
 
 			const prefs = res.uiPrefs || DEFAULTS;
 			const approvalMode = res.approvalMode || 'auto-send';
+
+			// Load Quick Mode
+			document.querySelectorAll('.mode-btn').forEach(btn => {
+				if (btn.dataset.mode === (prefs.quickMode || 'normal')) btn.classList.add('active');
+				else btn.classList.remove('active');
+			});
 
 			if (els.toggleAutoReply) els.toggleAutoReply.checked = approvalMode === 'auto-send';
 			if (els.styleOverrideSelect) {
@@ -212,11 +419,45 @@ document.addEventListener('DOMContentLoaded', async () => {
 					tile.classList.remove('active');
 				}
 			});
+
+			// Load Team Roles and Voice State
+			chrome.storage.local.get(['PersonaSyncTeamProfiles'], (localRes) => {
+				const profiles = localRes.PersonaSyncTeamProfiles || {};
+
+				const defaultOptions = ['support', 'sales', 'founder'];
+				const allRoles = [...new Set([...defaultOptions, ...Object.keys(profiles)])];
+
+				els.teamRoleSelect.innerHTML = '<option value="">Select Role...</option>';
+				allRoles.forEach(role => {
+					let label = role.charAt(0).toUpperCase() + role.slice(1);
+					if (role === 'support') label = '🛡️ Customer Support';
+					if (role === 'sales') label = '🚀 Sales / Growth';
+					if (role === 'founder') label = '👔 Founder Voice';
+
+					const opt = document.createElement('option');
+					opt.value = role;
+					opt.textContent = label;
+					els.teamRoleSelect.appendChild(opt);
+				});
+
+				if (prefs.activeVoice && prefs.activeVoice.startsWith('team:')) {
+					const role = prefs.activeVoice.split(':')[1];
+					updateVoiceState(true, role);
+				} else {
+					updateVoiceState(false);
+				}
+			});
 		});
 
-		chrome.storage.local.get(['privacyEnabled', 'dataCollectionEnabled', 'disabledChats', 'PersonaSyncRiskConfig'], (res) => {
+		chrome.storage.local.get(['privacyEnabled', 'dataCollectionEnabled', 'disabledChats', 'PersonaSyncRiskConfig', 'personalityLocked', 'memorySettings'], (res) => {
 			if (els.toggleMasterSwitch) els.toggleMasterSwitch.checked = res.privacyEnabled !== false;
 			if (els.toggleDataCollection) els.toggleDataCollection.checked = res.dataCollectionEnabled !== false;
+			if (els.togglePersonalityLock) els.togglePersonalityLock.checked = !!res.personalityLocked;
+
+			const mem = res.memorySettings || { retentionDays: 30, maxCount: 2000 };
+			if (els.retentionDaysSelect) els.retentionDaysSelect.value = mem.retentionDays;
+			if (els.memoryCapacitySelect) els.memoryCapacitySelect.value = mem.maxCount;
+
 			updateDisabledChatsList(res.disabledChats || []);
 
 			const config = res.PersonaSyncRiskConfig || {};
@@ -235,14 +476,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 		updateMemoryHighlights();
 		updateRiskStatus();
 		updateDashStats();
+		updateSocialMetrics();
 	}
 
 	function saveSettings() {
+		// Get current mode
+		const activeModeBtn = document.querySelector('.mode-btn.active');
+		const currentMode = activeModeBtn ? activeModeBtn.dataset.mode : 'normal';
+
 		const prefs = {
 			styleOverride: els.styleOverrideSelect ? els.styleOverrideSelect.value : 'auto',
 			emojiIntensity: els.emojiIntensity ? parseInt(els.emojiIntensity.value) : 50,
 			responseSpeed: els.responseSpeed ? parseInt(els.responseSpeed.value) : 50,
 			selectedModel: els.modelSelect ? els.modelSelect.value : '',
+			quickMode: currentMode,
 			platforms: {}
 		};
 
@@ -252,6 +499,58 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 		chrome.storage.sync.set({ uiPrefs: prefs });
 		showNotification('Baseline Profile Saved', 'success');
+	}
+
+	// Quick Mode Logic
+	document.querySelectorAll('.mode-btn').forEach(btn => {
+		btn.addEventListener('click', () => {
+			document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+			btn.classList.add('active');
+
+			const mode = btn.dataset.mode;
+			applyQuickMode(mode);
+		});
+	});
+
+	function applyQuickMode(mode) {
+		// Updates UI elements based on selected mode
+		// Note: This temporarily changes the UI values to reflect the mode, 
+		// which then gets saved to storage by saveSettings()
+
+		if (!els.styleOverrideSelect || !els.emojiIntensity) return;
+
+		switch (mode) {
+			case 'fast':
+				els.styleOverrideSelect.value = 'short';
+				// Fast doesn't force emoji, but keeps response speed high? (Assuming no UI for speed)
+				break;
+			case 'professional':
+				els.styleOverrideSelect.value = 'professional';
+				els.emojiIntensity.value = 0;
+				break;
+			case 'friendly':
+				els.styleOverrideSelect.value = 'chill'; // closest to friendly/warm
+				els.emojiIntensity.value = 80;
+				break;
+			case 'busy':
+				els.styleOverrideSelect.value = 'short'; // terse
+				// Logic to set approval mode to auto?? Or just longer delay?
+				// For now, busy mode implies "Short + Auto Reply" usually, 
+				// but let's just stick to style/tone changes to avoid confusing UX side-effects
+				break;
+			case 'normal':
+			default:
+				els.styleOverrideSelect.value = 'auto';
+				els.emojiIntensity.value = 50;
+				break;
+		}
+
+		// Trigger updates
+		els.styleOverrideSelect.dispatchEvent(new Event('change'));
+		els.emojiIntensity.dispatchEvent(new Event('input'));
+
+		saveSettings();
+		showNotification(`Mode switched: ${mode.charAt(0).toUpperCase() + mode.slice(1)}`, 'info');
 	}
 
 	function updateDisabledChatsList(list) {
@@ -329,11 +628,48 @@ document.addEventListener('DOMContentLoaded', async () => {
 				if (els.activeContactName) els.activeContactName.textContent = contactName || 'Unknown Contact';
 
 				if (contactName) {
+					const chatKey = `${platform}:${contactName}`;
 					const profileKey = `profile_${platform}_${contactName}`;
-					chrome.storage.local.get([profileKey], (res) => {
+
+					chrome.storage.local.get([profileKey, 'disabledChats'], (res) => {
 						const prof = res[profileKey];
+						const disabledChats = res.disabledChats || [];
+						const isLocked = disabledChats.includes(chatKey);
+
 						if (prof && prof.category && els.contactCategorySelect) els.contactCategorySelect.value = prof.category;
 						else if (els.contactCategorySelect) els.contactCategorySelect.value = 'other';
+
+						if (els.toggleNoAIZone) {
+							els.toggleNoAIZone.checked = isLocked;
+							// Add listener if not already added (using a simple flag)
+							if (!els.toggleNoAIZone.dataset.listenerAdded) {
+								els.toggleNoAIZone.addEventListener('change', () => {
+									const activeName = els.activeContactName.textContent;
+									const activePlatform = platform;
+									const newState = els.toggleNoAIZone.checked;
+
+									chrome.runtime.sendMessage({
+										type: 'BLACKLIST_CHAT',
+										data: {
+											platform: activePlatform,
+											conversationId: activeName,
+											disabled: newState
+										}
+									}, (response) => {
+										if (response?.success) {
+											showNotification(newState ? "Safety Lock engaged" : "Safety Lock released", newState ? "error" : "success");
+											if (els.lockBadge) els.lockBadge.classList.toggle('hidden', !newState);
+											updateDisabledChatsList(response.list || []);
+										}
+									});
+								});
+								els.toggleNoAIZone.dataset.listenerAdded = "true";
+							}
+						}
+
+						if (els.lockBadge) {
+							els.lockBadge.classList.toggle('hidden', !isLocked);
+						}
 					});
 				}
 			} else if (els.activeContextSection) {
@@ -1004,6 +1340,228 @@ document.addEventListener('DOMContentLoaded', async () => {
 			countEl.textContent = Math.round(messages.length * (p / 100)) + ' messages';
 		}, 50);
 	}
+
+	// Voice Mode Listeners
+	function updateSocialMetrics() {
+		chrome.runtime.sendMessage({ type: 'GET_SOCIAL_METRICS' }, (res) => {
+			if (res?.success && res.data) {
+				const { consistencyScore, badges, insufficientData } = res.data;
+
+				if (insufficientData) {
+					if (els.consistencyScoreVal) els.consistencyScoreVal.textContent = '--%';
+					return;
+				}
+
+				// Update Score
+				if (els.consistencyScoreVal) {
+					animateValue(els.consistencyScoreVal, 0, consistencyScore, 1000, '%');
+				}
+				if (els.consistencyBar) {
+					els.consistencyBar.style.width = `${consistencyScore}%`;
+				}
+
+				// Update Badges
+				if (els.badgeContainer) {
+					els.badgeContainer.innerHTML = '';
+
+					if (badges.length === 0) {
+						els.badgeContainer.innerHTML = '<span style="font-size: 10px; opacity: 0.6; font-style: italic;">No badges earned yet. Keep messaging!</span>';
+					} else {
+						badges.forEach(badge => {
+							const badgeEl = document.createElement('div');
+							badgeEl.style.cssText = `
+								background: rgba(255,255,255,0.2);
+								padding: 4px 10px;
+								border-radius: 20px;
+								display: flex;
+								align-items: center;
+								gap: 6px;
+								font-size: 10px;
+								font-weight: 700;
+								border: 1px solid rgba(255,255,255,0.3);
+								cursor: help;
+							`;
+							badgeEl.title = badge.description;
+							badgeEl.innerHTML = `<span>${badge.icon}</span><span>${badge.name}</span>`;
+							els.badgeContainer.appendChild(badgeEl);
+						});
+					}
+				}
+			}
+		});
+	}
+
+	function animateValue(obj, start, end, duration, suffix = '') {
+		let startTimestamp = null;
+		const step = (timestamp) => {
+			if (!startTimestamp) startTimestamp = timestamp;
+			const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+			obj.innerHTML = Math.floor(progress * (end - start) + start) + suffix;
+			if (progress < 1) {
+				window.requestAnimationFrame(step);
+			}
+		};
+		window.requestAnimationFrame(step);
+	}
+
+	if (els.modePersonalBtn) {
+		els.modePersonalBtn.addEventListener('click', () => {
+			updateVoiceState(false);
+			chrome.storage.sync.get(['uiPrefs'], (res) => {
+				const prefs = res.uiPrefs || {};
+				prefs.activeVoice = 'personal';
+				chrome.storage.sync.set({ uiPrefs: prefs });
+				showNotification("Switched to Personal Voice", "info");
+			});
+		});
+	}
+
+	if (els.modeTeamBtn) {
+		els.modeTeamBtn.addEventListener('click', () => {
+			const currentRole = els.teamRoleSelect.value || 'support';
+			updateVoiceState(true, currentRole);
+			chrome.storage.sync.get(['uiPrefs'], (res) => {
+				const prefs = res.uiPrefs || {};
+				prefs.activeVoice = `team:${currentRole}`;
+				chrome.storage.sync.set({ uiPrefs: prefs });
+				showNotification(`Switched to Team Voice: ${currentRole}`, "info");
+			});
+		});
+	}
+
+	if (els.teamRoleSelect) {
+		els.teamRoleSelect.addEventListener('change', () => {
+			const role = els.teamRoleSelect.value;
+			if (!role) return;
+
+			chrome.storage.sync.get(['uiPrefs'], (res) => {
+				const prefs = res.uiPrefs || {};
+				prefs.activeVoice = `team:${role}`;
+				chrome.storage.sync.set({ uiPrefs: prefs });
+				showNotification(`Active Role: ${role}`, "success");
+			});
+		});
+	}
+
+	if (els.importTeamRoleBtn) {
+		els.importTeamRoleBtn.addEventListener('click', async () => {
+			const roleName = prompt("Enter a name for this role (e.g., 'Intern', 'Legal'):");
+			if (!roleName) return;
+			const safeRole = roleName.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+			const confirmed = await customConfirm(`Import Role: ${roleName}`, `
+                <div style="margin-bottom:8px;">Paste the PS-STYLE code for this role:</div>
+                <textarea id="importRoleInput" placeholder="PS-STYLE-..." style="width:100%; height:80px; font-size:10px; padding:8px; border-radius:6px; border:1px solid #ccc;"></textarea>
+             `, true);
+
+			if (confirmed) {
+				const input = document.getElementById('importRoleInput');
+				const code = input ? input.value.trim() : '';
+
+				if (!code.startsWith('PS-STYLE-')) {
+					showNotification("Invalid code", "error");
+					return;
+				}
+
+				try {
+					const b64 = code.replace('PS-STYLE-', '');
+					const json = decodeURIComponent(escape(atob(b64)));
+					const profile = JSON.parse(json);
+
+					chrome.storage.local.get(['PersonaSyncTeamProfiles'], (res) => {
+						const profiles = res.PersonaSyncTeamProfiles || {};
+						profiles[safeRole] = profile;
+
+						chrome.storage.local.set({ PersonaSyncTeamProfiles: profiles }, () => {
+							showNotification(`Role '${roleName}' imported!`, "success");
+							loadSettings();
+						});
+					});
+
+				} catch (e) {
+					console.error(e);
+					showNotification("Failed to import role", "error");
+				}
+			}
+		});
+	}
+
+	if (els.togglePersonalityLock) {
+		els.togglePersonalityLock.addEventListener('change', () => {
+			const locked = els.togglePersonalityLock.checked;
+			chrome.runtime.sendMessage({
+				type: 'TOGGLE_PERSONALITY_LOCK',
+				data: { locked }
+			}, (res) => {
+				if (res?.success) {
+					showNotification(locked ? "Personality Locked" : "Personality Unlocked", locked ? "error" : "success");
+					triggerPulse(locked ? 'error' : 'success');
+				}
+			});
+		});
+	}
+
+	if (els.resetPersonalityBtn) {
+		els.resetPersonalityBtn.addEventListener('click', async () => {
+			const confirmed = await customConfirm("Purge Personality?", `
+				This will delete all learned personality profiles. Your AI will start learning your style from scratch.
+				<br><br><b style="color:var(--error-600)">This cannot be undone.</b>
+			`);
+
+			if (confirmed) {
+				chrome.runtime.sendMessage({ type: 'RESET_PERSONALITY' }, (res) => {
+					if (res?.success) {
+						showNotification("Personality Reset Successful", "success");
+						triggerPulse('success');
+						loadSettings();
+					} else {
+						showNotification("Reset failed: " + (res?.error || "Unknown"), "error");
+					}
+				});
+			}
+		});
+	}
+
+	if (els.forgetContactBtn) {
+		els.forgetContactBtn.addEventListener('click', async () => {
+			const activeName = els.activeContactName.textContent;
+			if (!activeName || activeName === 'Chat detected') return;
+
+			const confirmed = await customConfirm(`Forget ${activeName}?`, `
+				This will wipe all stored chat history and the personality profile associated with this contact.
+				<br><br><b style="color:var(--error-600)">This cannot be undone.</b>
+			`);
+
+			if (confirmed) {
+				const platform = els.activePlatformName.textContent.toLowerCase();
+				chrome.runtime.sendMessage({
+					type: 'FORGET_CONVERSATION',
+					data: { platform, conversationId: activeName }
+				}, (res) => {
+					if (res?.success) {
+						showNotification("Conversation Forgotten", "success");
+						triggerPulse('success');
+						updateActiveContext();
+					}
+				});
+			}
+		});
+	}
+
+	const saveMemorySettings = () => {
+		const data = {
+			retentionDays: parseInt(els.retentionDaysSelect.value),
+			maxCount: parseInt(els.memoryCapacitySelect.value)
+		};
+		chrome.runtime.sendMessage({ type: 'UPDATE_MEMORY_SETTINGS', data }, (res) => {
+			if (res?.success) {
+				showNotification("Memory Settings Updated", "success");
+			}
+		});
+	};
+
+	if (els.retentionDaysSelect) els.retentionDaysSelect.addEventListener('change', saveMemorySettings);
+	if (els.memoryCapacitySelect) els.memoryCapacitySelect.addEventListener('change', saveMemorySettings);
 
 	// 10. Startup
 	loadSettings();

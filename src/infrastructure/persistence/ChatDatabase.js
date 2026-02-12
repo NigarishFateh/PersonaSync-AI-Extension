@@ -178,35 +178,96 @@ class ChatDatabase {
     }
 
     /**
-     * Prune old messages to stay within limits
+     * Prune old messages to stay within limits and time retention
      */
     async pruneOldMessages(platform) {
         if (!this.db) await this.init();
 
-        const transaction = this.db.transaction([STORE_NAME], 'readwrite');
-        const store = transaction.objectStore(STORE_NAME);
-        const index = store.index('platform');
-        const range = IDBKeyRange.only(platform);
+        // Load retention settings
+        const settingsRes = await new Promise(resolve => {
+            chrome.storage.local.get(['memorySettings'], res => resolve(res.memorySettings || {}));
+        });
 
-        const countRequest = index.count(range);
+        const maxCount = settingsRes.maxCount || MAX_MESSAGES_PER_PLATFORM;
+        const retentionDays = settingsRes.retentionDays || 30; // 30 days default
+        const now = Date.now();
+        const cutoffTimestamp = now - (retentionDays * 24 * 60 * 60 * 1000);
 
-        countRequest.onsuccess = () => {
-            const count = countRequest.result;
-            if (count > MAX_MESSAGES_PER_PLATFORM) {
-                const toDelete = count - MAX_MESSAGES_PER_PLATFORM;
-                const cursorRequest = index.openCursor(range, 'next');
-                let deletedCount = 0;
+        return new Promise((resolve) => {
+            const transaction = this.db.transaction([STORE_NAME], 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
 
-                cursorRequest.onsuccess = (event) => {
-                    const cursor = event.target.result;
-                    if (cursor && deletedCount < toDelete) {
-                        cursor.delete();
-                        deletedCount++;
-                        cursor.continue();
-                    }
-                };
-            }
-        };
+            // 1. Time-based pruning
+            const timeIndex = store.index('timestamp');
+            const timeRange = IDBKeyRange.upperBound(cutoffTimestamp);
+            const deleteByTimeReq = timeIndex.openKeyCursor(timeRange);
+
+            deleteByTimeReq.onsuccess = (event) => {
+                const cursor = event.target.result;
+                if (cursor) {
+                    store.delete(cursor.primaryKey);
+                    cursor.continue();
+                } else {
+                    // 2. Count-based pruning (fallback/maintenance)
+                    const platformIndex = store.index('platform');
+                    const platformRange = IDBKeyRange.only(platform);
+                    const countRequest = platformIndex.count(platformRange);
+
+                    countRequest.onsuccess = () => {
+                        const count = countRequest.result;
+                        if (count > maxCount) {
+                            const toDelete = count - maxCount;
+                            const cursorRequest = platformIndex.openCursor(platformRange, 'next');
+                            let deletedCount = 0;
+
+                            cursorRequest.onsuccess = (event) => {
+                                const cursor = event.target.result;
+                                if (cursor && deletedCount < toDelete) {
+                                    cursor.delete();
+                                    deletedCount++;
+                                    cursor.continue();
+                                } else {
+                                    resolve(true);
+                                }
+                            };
+                        } else {
+                            resolve(true);
+                        }
+                    };
+                }
+            };
+
+            transaction.onerror = (event) => {
+                console.error('PersonaSync AI: Pruning transaction failed', event.target.error);
+                resolve(false);
+            };
+        });
+    }
+
+    /**
+     * Delete all messages for a specific conversation
+     */
+    async deleteMessagesForConversation(platform, conversationId) {
+        if (!this.db) await this.init();
+
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([STORE_NAME], 'readwrite');
+            const store = transaction.objectStore(STORE_NAME);
+            const index = store.index('platform_conversation');
+            const range = IDBKeyRange.only([platform, conversationId]);
+
+            const request = index.openKeyCursor(range);
+            request.onsuccess = (event) => {
+                const cursor = event.target.result;
+                if (cursor) {
+                    store.delete(cursor.primaryKey);
+                    cursor.continue();
+                }
+            };
+
+            transaction.oncomplete = () => resolve(true);
+            transaction.onerror = (event) => reject(event.target.error);
+        });
     }
 
     /**
@@ -292,6 +353,46 @@ class ChatDatabase {
     }
 
     /**
+     * Find profiles across other platforms with matching contact name
+     */
+    async findCrossPlatformProfiles(normalizedName, excludePlatform) {
+        if (!this.db) await this.init();
+
+        // Helper to normalize
+        const normalize = (str) => (str || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const target = normalize(normalizedName);
+
+        if (!target || target.length < 3) return []; // Too short to be safe
+
+        return new Promise((resolve) => {
+            const transaction = this.db.transaction([PROFILE_STORE], 'readonly');
+            const store = transaction.objectStore(PROFILE_STORE);
+            const request = store.openCursor();
+            const matches = [];
+
+            request.onsuccess = (event) => {
+                const cursor = event.target.result;
+                if (cursor) {
+                    const profile = cursor.value;
+                    const pPlatform = profile.platform || '';
+
+                    // Skip same platform
+                    if (pPlatform !== excludePlatform) {
+                        const pName = normalize(profile.contactName || profile.conversationId || '');
+                        if (pName === target) {
+                            matches.push(profile);
+                        }
+                    }
+                    cursor.continue();
+                } else {
+                    resolve(matches);
+                }
+            };
+            request.onerror = () => resolve([]);
+        });
+    }
+
+    /**
      * Import an array of messages (for history import)
      * Each item: { platform, conversation_id, sender, message, timestamp, isOutgoing }
      * @returns {{ added: number }}
@@ -334,6 +435,22 @@ class ChatDatabase {
         }
 
         return { added };
+    }
+
+    /**
+     * Clear only personality-related data
+     */
+    async clearProfiles() {
+        if (!this.db) await this.init();
+
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([PROFILE_STORE, METADATA_STORE], 'readwrite');
+            transaction.objectStore(PROFILE_STORE).clear();
+            transaction.objectStore(METADATA_STORE).clear();
+
+            transaction.oncomplete = () => resolve(true);
+            transaction.onerror = (event) => reject(event.target.error);
+        });
     }
 
     /**

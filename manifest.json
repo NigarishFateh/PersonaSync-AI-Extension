@@ -38,7 +38,7 @@
         }
     ],
     "background": {
-        "service_worker": "src/background/serviceWorker.js"
+        "service_worker": "src/app/background/serviceWorker.js"
     },
     "content_scripts": [
         {
@@ -47,24 +47,28 @@
             ],
             "all_frames": true,
             "js": [
-                "src/shared/RecoveryHandler.js",
-                "src/shared/EnvLoader.js",
-                "src/shared/ConversationHelpers.js",
+                "src/shared/utils/RecoveryHandler.js",
+                "src/shared/config/EnvLoader.js",
+                "src/shared/utils/ConversationHelpers.js",
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/infrastructure/dom/DOMSimulator.js",
-                "src/core/ai/ContextValidator.js",
-                "src/core/ai/MoodAnalyzer.js",
-                "src/core/content/BulkViewContextManager.js",
-                "src/core/ai/BulkViewHandler.js",
-                "src/core/personality/ContactProfileManager.js",
-                "src/ui/components/ReplyStylePresets.js",
-                "src/core/humanization/SmartDelayEngine.js",
-                "src/core/ai/ExplainableAI.js",
-                "src/core/ai/ReplyServiceHelpers.js",
-                "src/ui/components/ExplanationButton.js",
-                "src/core/content/EnhancedMessageObserverFixed.js",
-                "src/features/chat/AttachmentUI.js",
-                "src/features/chat/platforms/WhatsApp.js"
+                "src/domain/ai/ContextValidator.js",
+                "src/domain/ai/MoodAnalyzer.js",
+                "src/infrastructure/context/BulkViewContextManager.js",
+                "src/infrastructure/context/BulkViewHandler.js",
+                "src/domain/personality/ContactProfileManager.js",
+                "src/ui/shared/components/ReplyStylePresets.js",
+                "src/domain/humanization/SmartDelayEngine.js",
+                "src/domain/ai/ExplainableAI.js",
+                "src/ui/shared/components/ExplanationButton.js",
+                "src/app/services/PersonaSyncCore.js",
+                "src/domain/personality/EnhancedPersonalityEngine.js",
+                "src/domain/detection/EnhancedMessageDetector.js",
+                "src/app/services/ReplyService.js",
+                "src/domain/humanization/EnhancedHumanizationEngine.js",
+                "src/infrastructure/dom/EnhancedDOMInjector.js",
+                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/features/platforms/WhatsApp.js"
             ],
             "run_at": "document_idle"
         },
@@ -73,13 +77,13 @@
                 "https://discord.com/channels/*"
             ],
             "js": [
-                "src/shared/EnvLoader.js",
-                "src/shared/ConversationHelpers.js",
+                "src/shared/config/EnvLoader.js",
+                "src/shared/utils/ConversationHelpers.js",
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/infrastructure/dom/DOMSimulator.js",
-                "src/core/content/EnhancedMessageObserverFixed.js",
-                "src/features/chat/AttachmentUI.js",
-                "src/features/chat/platforms/Discord.js"
+                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/features/AttachmentUI.js",
+                "src/ui/content/features/platforms/Discord.js"
             ],
             "run_at": "document_idle"
         },
@@ -88,13 +92,13 @@
                 "https://chat.google.com/*"
             ],
             "js": [
-                "src/shared/EnvLoader.js",
-                "src/shared/ConversationHelpers.js",
+                "src/shared/config/EnvLoader.js",
+                "src/shared/utils/ConversationHelpers.js",
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/infrastructure/dom/DOMSimulator.js",
-                "src/core/content/EnhancedMessageObserverFixed.js",
-                "src/features/chat/AttachmentUI.js",
-                "src/features/chat/platforms/GoogleChat.js"
+                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/features/AttachmentUI.js",
+                "src/ui/content/features/platforms/GoogleChat.js"
             ],
             "run_at": "document_idle"
         },
@@ -103,24 +107,24 @@
                 "https://www.instagram.com/direct/*"
             ],
             "js": [
-                "src/shared/RecoveryHandler.js",
-                "src/shared/BaseErrorBoundary.js",
-                "src/features/chat/PlatformDetector.js",
+                "src/shared/utils/RecoveryHandler.js",
+                "src/shared/utils/BaseErrorBoundary.js",
+                "src/ui/content/features/PlatformDetector.js",
                 "src/infrastructure/dom/MutationObserver.js",
-                "src/core/personality/TypingSimulator.js",
+                "src/domain/personality/TypingSimulator.js",
                 "src/infrastructure/dom/DOMSimulator.js",
-                "src/core/content/EnhancedMessageObserverFixed.js",
-                "src/features/chat/ApprovalModal.js",
-                "src/features/chat/ApprovalService.js",
-                "src/features/chat/SuggestionManager.js",
-                "src/features/chat/AttachmentUI.js",
-                "src/features/chat/platforms/Instagram.js"
+                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/features/ApprovalModal.js",
+                "src/ui/content/features/ApprovalService.js",
+                "src/ui/content/features/SuggestionManager.js",
+                "src/ui/content/features/AttachmentUI.js",
+                "src/ui/content/features/platforms/Instagram.js"
             ],
             "run_at": "document_idle"
         }
     ],
     "action": {
-        "default_popup": "src/popup/popup.html",
+        "default_popup": "src/ui/popup/popup.html",
         "default_title": "PersonaSync AI",
         "default_icon": "logo.png"
     },

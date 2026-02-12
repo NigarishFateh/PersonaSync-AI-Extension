@@ -902,6 +902,31 @@ input:checked+.slider:before {
 }
 
 /* Utils */
+.mode-btn {
+  background: var(--neutral-50);
+  border: 1px solid var(--neutral-200);
+  border-radius: var(--radius-md);
+  color: var(--neutral-600);
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mode-btn:hover {
+  background: var(--neutral-100);
+  transform: translateY(-2px);
+}
+
+.mode-btn.active {
+  background: linear-gradient(135deg, var(--primary-500), var(--primary-600));
+  border-color: var(--primary-600);
+  color: white;
+  box-shadow: var(--shadow-sm);
+}
+
 .hidden {
   display: none !important;
 }

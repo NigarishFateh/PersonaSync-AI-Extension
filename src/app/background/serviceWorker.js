@@ -1,21 +1,25 @@
-importScripts('../shared/EnvLoader.js');
-importScripts('../core/ai/AIClient.js');
-importScripts('../infrastructure/storage/ChatDatabase.js');
-importScripts('../shared/ConversationHelpers.js');
-importScripts('../core/personality/PersonalityEngine.js');
-importScripts('../core/personality/Humanizer.js');
-importScripts('../core/personality/ContactProfileManager.js');
-importScripts('../core/ai/ContextValidator.js');
-importScripts('../core/ai/MoodAnalyzer.js');
-importScripts('../core/content/BulkViewContextManager.js');
-importScripts('../ui/components/ReplyStylePresets.js');
-importScripts('../core/humanization/SmartDelayEngine.js');
-importScripts('../core/ai/ExplainableAI.js');
-importScripts('../core/ai/ReplyServiceHelpers.js');
-importScripts('../core/ai/ReplyService.js');
-importScripts('../infrastructure/security/PrivacyManager.js');
-importScripts('../infrastructure/security/RiskMitigation.js');
-importScripts('../shared/RecoveryHandler.js');
+importScripts('../../shared/config/EnvLoader.js');
+importScripts('../../infrastructure/network/AIClient.js');
+importScripts('../../domain/ai/LiteEngine.js');
+importScripts('../../infrastructure/persistence/ChatDatabase.js');
+importScripts('../../shared/utils/ConversationHelpers.js');
+importScripts('../../domain/personality/PersonalityEngine.js');
+importScripts('../../domain/personality/Humanizer.js');
+importScripts('../../domain/personality/ContactProfileManager.js');
+importScripts('../../domain/ai/ContextValidator.js');
+importScripts('../../domain/ai/MoodAnalyzer.js');
+importScripts('../../infrastructure/context/BulkViewContextManager.js');
+importScripts('../../ui/shared/components/ReplyStylePresets.js');
+importScripts('../../domain/humanization/SmartDelayEngine.js');
+importScripts('../../domain/ai/ExplainableAI.js');
+importScripts('../../shared/utils/ReplyServiceHelpers.js');
+importScripts('../../domain/context/CrossPlatformContextManager.js');
+importScripts('../../domain/ai/SentimentRiskDetector.js');
+importScripts('../services/ReplyService.js');
+importScripts('../../infrastructure/security/PrivacyManager.js');
+importScripts('../../infrastructure/security/RiskMitigation.js');
+importScripts('../../domain/analytics/SocialMetricsEngine.js');
+importScripts('../../shared/utils/RecoveryHandler.js');
 
 // Initialize services
 // personaSyncEngine is initialized in personalityEngine.js
@@ -23,6 +27,7 @@ const replyGenerator = new ReplyService();
 const privacyManager = new PrivacyManager();
 const riskMitigation = new RiskMitigation();
 const recoveryHandler = self.PersonaSyncRecoveryHandler;
+const socialMetrics = new PersonaSyncSocialMetrics(personaSyncDB);
 
 // Thread-safe lock for conversation updates to prevent race conditions in Bulk View
 const conversationLocks = new Map();
@@ -195,6 +200,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'CALIBRATE_PERSONALITY':
       (async () => {
         try {
+          // Check for Personality Lock
+          const lockRes = await new Promise(resolve => chrome.storage.local.get(['personalityLocked'], resolve));
+          if (lockRes.personalityLocked) {
+            console.log('PersonaSync AI: [ServiceWorker] Calibration skipped - Personality is LOCKED.');
+            sendResponse({ success: false, error: 'Personality is locked' });
+            return;
+          }
+
           console.log('PersonaSync AI: [ServiceWorker] Starting global personality calibration...');
           // Get all messages from all platforms
           const allMessages = await personaSyncDB.getAllMessages();
@@ -531,6 +544,37 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })();
       return true;
 
+    case 'RESET_PERSONALITY':
+      (async () => {
+        try {
+          console.log('PersonaSync AI: [ServiceWorker] Resetting all personality data...');
+          // 1. Clear global baseline from storage
+          await chrome.storage.local.remove(['PersonaSyncGlobalBaseline']);
+
+          // 2. Find and remove all profile_* keys from storage
+          const allData = await new Promise(resolve => chrome.storage.local.get(null, resolve));
+          const profileKeys = Object.keys(allData).filter(key => key.startsWith('profile_'));
+          if (profileKeys.length > 0) {
+            await chrome.storage.local.remove(profileKeys);
+          }
+
+          // 3. Clear profiles from IndexedDB
+          await personaSyncDB.clearProfiles();
+
+          sendResponse({ success: true });
+        } catch (error) {
+          console.error('PersonaSync AI: Reset personality failed:', error);
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'TOGGLE_PERSONALITY_LOCK':
+      chrome.storage.local.set({ personalityLocked: message.data.locked }, () => {
+        sendResponse({ success: true, locked: message.data.locked });
+      });
+      return true;
+
     case 'GET_PRIVACY_STATUS':
       (async () => {
         try {
@@ -596,10 +640,114 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })();
       return true;
 
+    case 'UPDATE_MEMORY_SETTINGS':
+      (async () => {
+        try {
+          await chrome.storage.local.set({ memorySettings: message.data });
+          // Trigger immediate prune for all platforms enabled
+          const platforms = ['whatsapp', 'discord', 'google_chat', 'instagram'];
+          for (const p of platforms) {
+            await personaSyncDB.pruneOldMessages(p);
+          }
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'FORGET_CONVERSATION':
+      (async () => {
+        try {
+          const { platform, conversationId } = message.data;
+          // 1. Delete messages from IndexedDB
+          await personaSyncDB.deleteMessagesForConversation(platform, conversationId);
+          // 2. Clear profile from storage
+          const profileKey = `profile_${platform}_${conversationId}`;
+          await chrome.storage.local.remove([profileKey]);
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
     case 'GET_PLATFORM_RISK_METRICS':
       (async () => {
         try {
           const metrics = await riskMitigation.getPlatformMetrics(message.data.platform);
+          sendResponse({ success: true, data: metrics });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'ONE_CLICK_EDIT':
+      (async () => {
+        try {
+          const { draft, editType, platform, conversationId } = message.data;
+
+          if (!draft) {
+            sendResponse({ success: false, error: "No draft provided" });
+            return;
+          }
+
+          console.log(`PersonaSync AI: [ServiceWorker] One-Click Edit '${editType}' requested for ${conversationId}`);
+
+          // 1. Get Profile to ensure we keep the user's voice even when editing
+          const profileKey = `profile_${platform}_${conversationId}`;
+          const profile = await personaSyncDB.getProfile(profileKey);
+
+          // 2. Build the refinement prompt
+          // We construct a specific prompt that asks the AI to rewrite the draft 
+          // while applying the requested transformation AND maintaining the user's baseline style.
+
+          let instruction = "";
+          switch (editType) {
+            case 'polite': instruction = "Make it more polite and diplomatic, but keep it natural."; break;
+            case 'shorter': instruction = "Make it shorter and more concise. Remove fluff."; break;
+            case 'warmer': instruction = "Add warmth and friendliness. Use softer language."; break;
+            case 'grammar': instruction = "Fix grammar and spelling errors only. Do not change the tone."; break;
+            case 'formal': instruction = "Make it more formal and professional."; break;
+            default: instruction = "Improve the clarity and flow.";
+          }
+
+          const styleContext = profile ?
+            `Your Baseline Style: ${profile.summary}\nTraits: ${profile.traits?.tone || 'neutral'}` :
+            "Style: Casual and conversational.";
+
+          const prompt = `
+System: You are an AI writing assistant. You must rewrite the user's draft based on their instruction, while strictly adhering to their personal style voice.
+
+${styleContext}
+
+Task: Rewrite the following draft.
+Instruction: ${instruction}
+Draft: "${draft}"
+
+Output only the rewritten text. nothing else.
+`.trim();
+
+          // 3. Generate
+          const improvedDraft = await replyGenerator.generateFromAI('smart', prompt, {
+            temperature: 0.6,
+            max_tokens: 150
+          }, draft); // Fallback is the original draft
+
+          sendResponse({ success: true, suggestion: improvedDraft });
+
+        } catch (error) {
+          console.error("PersonaSync AI: One-Click Edit failed", error);
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'GET_SOCIAL_METRICS':
+      (async () => {
+        try {
+          const metrics = await socialMetrics.calculateMetrics();
           sendResponse({ success: true, data: metrics });
         } catch (error) {
           sendResponse({ success: false, error: error.message });
@@ -739,6 +887,49 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         }
       })();
       return true;
+
+    case 'RECORD_PRODUCTIVITY_STAT':
+      (async () => {
+        try {
+          const { messageLength, timestamp } = message.data;
+
+          chrome.storage.local.get(['PersonaSyncStats'], (result) => {
+            const stats = result.PersonaSyncStats || { history: [] };
+
+            // Normalize Date
+            const date = new Date(timestamp || Date.now()).toISOString().split('T')[0];
+
+            // Find or create daily bucket
+            let daily = stats.history.find(d => d.date === date);
+            if (!daily) {
+              daily = { date, handled: 0, savedMinutes: 0 };
+              stats.history.push(daily);
+            }
+
+            daily.handled += 1;
+            // Est. time saved computation: 
+            // Average typing speed is ~200 CPM (40 WPM).
+            // Time = (chars / 200) minutes + "Thinking Time" (approx 0.5 min / 30s)
+            const estimatedTypingTime = (messageLength / 200);
+            const thinkingTime = 0.5;
+            daily.savedMinutes += (estimatedTypingTime + thinkingTime);
+
+            // Keep only last 30 days
+            if (stats.history.length > 30) {
+              stats.history = stats.history.slice(-30);
+            }
+
+            chrome.storage.local.set({ PersonaSyncStats: stats });
+            console.log(`PersonaSync AI: [Stats] Recorded productivity. Handled: ${daily.handled}, Saved: ${daily.savedMinutes.toFixed(2)}m`);
+          });
+
+          sendResponse({ success: true });
+        } catch (error) {
+          console.error('PersonaSync AI: Error recording stats:', error);
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
   }
 });
 
@@ -837,6 +1028,13 @@ async function handleMessageDetected(data) {
  */
 async function handlePersonalityExtraction(platform, conversationId) {
   try {
+    // 0. Check for Personality Lock
+    const lockRes = await new Promise(resolve => chrome.storage.local.get(['personalityLocked'], resolve));
+    if (lockRes.personalityLocked) {
+      console.log('PersonaSync AI: [ServiceWorker] Style extraction skipped - Personality is LOCKED.');
+      return null;
+    }
+
     // Get last 100 messages for balanced analysis
     const messages = await personaSyncDB.getMessages(platform, conversationId, 100);
 

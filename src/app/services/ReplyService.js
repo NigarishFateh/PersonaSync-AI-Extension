@@ -17,11 +17,20 @@ class ReplyService {
         this._stylePresets = null;
         this._smartDelayEngine = null;
         this._explainableAI = null;
+        this._crossPlatformManager = null;
+        this._sentimentRiskDetector = null;
 
         this.loadSettings();
     }
 
     // Lazy getters for dependencies
+    get crossPlatformManager() {
+        if (!this._crossPlatformManager && typeof CrossPlatformContextManager !== 'undefined') {
+            this._crossPlatformManager = new CrossPlatformContextManager();
+        }
+        return this._crossPlatformManager;
+    }
+
     get contextValidator() {
         if (!this._contextValidator && typeof PersonaSyncContextValidator !== 'undefined') {
             this._contextValidator = new PersonaSyncContextValidator();
@@ -69,6 +78,13 @@ class ReplyService {
             this._explainableAI = new PersonaSyncExplainableAI();
         }
         return this._explainableAI;
+    }
+
+    get sentimentRiskDetector() {
+        if (!this._sentimentRiskDetector && typeof SentimentRiskDetector !== 'undefined') {
+            this._sentimentRiskDetector = new SentimentRiskDetector();
+        }
+        return this._sentimentRiskDetector;
     }
 
     async loadSettings() {
@@ -150,17 +166,49 @@ class ReplyService {
             // 6. Detect intent for better awareness
             const intent = PersonaSyncReplyServiceHelpers.detectIntent(incomingMessage);
 
-            // 7. Fetch a "Global Persona" if this chat is young or context is missing
-            let styleSummary = profile ? profile.summary : "Casual and friendly.";
-            if (!profile || (profile.stats && profile.stats.msgCount < 5)) {
-                const globalProfile = await this.getGlobalBaseline();
-                if (globalProfile) styleSummary = globalProfile.summary;
-            }
-
             // 8. Fetch user interface preferences
             const uiPrefsData = await new Promise(resolve => {
                 chrome.storage.sync.get(['uiPrefs'], res => resolve(res.uiPrefs || {}));
             });
+
+            // 8b. Fetch Cross-Platform Memory (if enabled)
+            let crossPlatformData = null;
+            if (uiPrefsData.crossPlatformContext === true) {
+                if (this.crossPlatformManager) {
+                    crossPlatformData = await this.crossPlatformManager.getCrossPlatformContext(platform, conversationId);
+                }
+            }
+
+            // --- Active Voice Override (Team Mode) ---
+            let activeProfile = profile; // Default to personal profile
+            let voiceContext = "";
+
+            if (uiPrefsData.activeVoice && uiPrefsData.activeVoice.startsWith('team:')) {
+                const teamRole = uiPrefsData.activeVoice.split(':')[1];
+                const teamProfiles = await new Promise(r => chrome.storage.local.get(['PersonaSyncTeamProfiles'], res => r(res.PersonaSyncTeamProfiles || {})));
+
+                if (teamProfiles[teamRole]) {
+                    activeProfile = teamProfiles[teamRole];
+                    voiceContext = `\n[TEAM MODE: ${teamRole.toUpperCase()} VOICE ACTIVE]`;
+                    console.log(`PersonaSync AI: [ReplyService] Using Team Voice: ${teamRole}`);
+                }
+            }
+
+            // Extract onboarding preferences
+            const baselineTone = uiPrefsData.userTonePreference || 'casual';
+            const baselineLength = uiPrefsData.replyLengthPreference || 50;
+
+            // 7. Fetch a "Global Persona" if this chat is young or context is missing
+            // Use onboarding preference as default fallback instead of hardcoded "Casual and friendly"
+            let styleSummary = activeProfile ? activeProfile.summary : `Generally ${baselineTone}.`;
+
+            // Only fallback to global baseline if NOT in team mode and profile is weak
+            if (!activeProfile && (!profile || (profile.stats && profile.stats.msgCount < 5))) {
+                const globalProfile = await this.getGlobalBaseline();
+                if (globalProfile) styleSummary = globalProfile.summary;
+            }
+
+            if (voiceContext) styleSummary += voiceContext;
 
             // 9. Get mood-based instructions
             const moodInstructions = PersonaSyncReplyServiceHelpers.getMoodBasedInstructions(moodAnalysis.mood);
@@ -183,9 +231,12 @@ class ReplyService {
                 inputMessage: incomingMessage,
                 intent,
                 validation: finalContext.validationResult, // Pass validation info to prompt builder
+                crossPlatformData: crossPlatformData,
                 overrides: {
                     style: uiPrefsData.styleOverride || 'auto',
-                    emoji: uiPrefsData.emojiIntensity || 50
+                    emoji: uiPrefsData.emojiIntensity || 50,
+                    baselineTone: baselineTone,
+                    baselineLength: baselineLength
                 }
             });
 
@@ -197,16 +248,25 @@ class ReplyService {
             );
 
             // 10. Generate suggestion using AI API with enhanced error handling
-            let suggestion = await this.generateFromAI(
+            let aiResult = await this.generateFromAI(
                 selectedModel || 'smart',
                 prompt,
                 {
                     temperature: 0.7,
                     max_tokens: 150,
-                    top_p: 0.9
+                    top_p: 0.9,
+                    context: {
+                        profile: activeProfile,
+                        platform,
+                        mood: moodAnalysis.mood
+                    }
                 },
                 fallbackMsg // Use context-aware fallback
             );
+
+            // Handle both object and string return (for backward compatibility during migration)
+            const suggestion = typeof aiResult === 'object' ? aiResult.text : aiResult;
+            const isLite = typeof aiResult === 'object' ? aiResult.isLite : false;
 
             // 10. Humanize and validate the response
             const humanized = PersonaSyncReplyServiceHelpers.humanizeResponse(suggestion, {
@@ -252,39 +312,33 @@ class ReplyService {
             console.log(`PersonaSync AI: [ReplyService] Generation complete - requires approval: ${requiresApproval}`);
 
             // 15. Generate explanation for the reply
-            const explanationData = {
-                replyText: humanized,
-                incomingMessage,
-                conversationContext: finalContext,
-                userProfile: profile,
-                moodAnalysis,
-                contactProfile,
-                stylePreset: this.stylePresets.getCurrentPreset(),
+            // 15. Generate natural language explanation
+            const basicExplanation = this.explainReasoning(
+                activeProfile,
+                moodAnalysis.mood,
+                moodAnalysis.confidence,
                 intent,
-                platform
-            };
+                finalContext.validationResult
+            );
 
-            const explanation = await this.explainableAI.generateExplanation(explanationData);
+            // 16. Analyze sentiment risk for the generated reply
+            const sentimentRisks = this.sentimentRiskDetector ? this.sentimentRiskDetector.analyze(humanized) : [];
 
             return {
                 success: true,
                 suggestion: humanized,
                 requiresApproval,
-                explanation: this.generateExplanation({
-                    profile,
-                    mood: moodAnalysis.mood,
-                    confidence: moodAnalysis.confidence,
-                    validation: finalContext.validationResult,
-                    intent,
-                    hasHistory
-                }),
-                detailedExplanation: explanation,
+                explanation: basicExplanation,
+                detailedExplanation: basicExplanation, // Mapping for compatibility
                 platform,
                 conversationId,
                 contextType: finalContext.validationResult.type,
                 hasHistory,
                 messageId: PersonaSyncReplyServiceHelpers.generateMessageId(),
-                validationResult: finalContext.validationResult
+                validationResult: finalContext.validationResult,
+                sentimentRisks: sentimentRisks,
+                isLite: isLite || (finalContext.isFallback ? true : false),
+                source: (typeof aiResult === 'object' ? aiResult.source : 'unknown')
             };
         } catch (error) {
             console.error('PersonaSync AI: [ReplyService] Critical failure in generation cycle:', error);
@@ -402,6 +456,41 @@ class ReplyService {
     }
 
     /**
+     * Explain functionality for transparency panel
+     */
+    explainReasoning(profile, mood, moodConfidence, intent, validation) {
+        let reasons = [];
+
+        // 1. Context Reason
+        if (validation.type === 'ongoing_thread') {
+            reasons.push("I analyzed your chat history to maintain the flow.");
+        } else if (validation.type === 'new_conversation' || validation.type === 'first_message') {
+            reasons.push("This is a fresh interaction, so I'm establishing a friendly start.");
+        }
+
+        // 2. Personality Reason
+        if (profile && profile.traits) {
+            reasons.push(`I used your ${profile.traits.tone || "casual"} tone and ${profile.traits.lengthPreference || "medium"} length habits.`);
+        } else {
+            reasons.push("I'm using a neutral, polite baseline as I learn your style.");
+        }
+
+        // 3. Mood Reason
+        if (mood !== 'neutral' && moodConfidence > 0.6) {
+            reasons.push(`I detected a ${mood} vibe, so I adjusted the empathy accordingly.`);
+        }
+
+        // 4. Intent Reason
+        if (intent === 'question') {
+            reasons.push("I focused on providing a helpful answer to their query.");
+        } else if (intent === 'greeting') {
+            reasons.push("I matched their energy with a quick, mirrored greeting.");
+        }
+
+        return reasons.length > 0 ? reasons.join(' ') : "I followed your general communication style.";
+    }
+
+    /**
      * Build prompt with system guidelines, contact awareness, and style presets
      */
     buildPrompt(params) {
@@ -416,7 +505,8 @@ class ReplyService {
             moodInstructions = null,
             contactProfile = null,
             contactAdaptations = null,
-            validation = null
+            validation = null,
+            crossPlatformData = null
         } = params;
 
         // Build Context Section
@@ -425,6 +515,11 @@ class ReplyService {
             contextSection = `# CONTEXT: NEW CONVERSATION\nThis is the very first message from the user. Respond appropriately without referring to any past interactions.`;
         } else {
             contextSection = `# CONTEXT: ONGOING CONVERSATION\nUse the following history to maintain continuity and respond naturally to the flow:\n${context}`;
+        }
+
+        // Append Cross-Platform Context
+        if (crossPlatformData) {
+            contextSection += `\n\n# CROSS-PLATFORM MEMORY\nThe user also talks to this contact on ${crossPlatformData.sourcePlatform}. Recent context:\n${crossPlatformData.summary}`;
         }
 
         // Get style preset overrides
@@ -451,6 +546,14 @@ class ReplyService {
             toneConstraint = presetRules.tone || "Be extremely Short & Sweet. Use minimum words to convey the message.";
             presetLengthHint = presetRules.lengthHint || "Keep reply ultra-short (under 15 words).";
             finalStyleSummary = `${styleSummary}\nOVERRIDE: ${toneConstraint}`;
+        } else if (overrides.style === 'auto' && overrides.baselineTone) {
+            // Apply onboarding baseline if no specific preset is chosen
+            finalStyleSummary = `${styleSummary}\nBASELINE TONE: ${overrides.baselineTone}`;
+            if (overrides.baselineLength) {
+                const lenVal = parseInt(overrides.baselineLength);
+                if (lenVal < 30) presetLengthHint = "Keep reply concise.";
+                else if (lenVal > 70) presetLengthHint = "Provide a detailed reply.";
+            }
         }
 
         const grammarHint = (['chill', 'funny'].includes(overrides.style) || (profile && profile.traits.grammarStyle === 'casual/imperfect'))
@@ -590,7 +693,7 @@ User Message: "${inputMessage}"
     /**
      * Generate response from AI providers
      */
-    async generateFromAI(model, prompt, fallback, context = null) {
+    async generateFromAI(model, prompt, options = {}, fallback = "", context = null) {
         try {
             // Initialize AI client if not already done
             if (!this.aiClient) {
@@ -599,15 +702,20 @@ User Message: "${inputMessage}"
                 this.aiClient = new globalScope.PersonaSyncAIClient();
             }
 
-            const response = await this.aiClient.generateResponse(model, prompt, {
-                temperature: 0.7,
-                max_tokens: 60
-            }, fallback, context);
+            // Merge context if provided separately
+            if (context) options.context = { ...options.context, ...context };
 
-            return response || fallback || "";
+            const responseObj = await this.aiClient.generateResponse(model, prompt, options, fallback, context);
+
+            // Handle return type from AIClient
+            if (typeof responseObj === 'object' && responseObj.text) {
+                return responseObj;
+            }
+
+            return { text: responseObj || fallback || "", isLite: false };
         } catch (error) {
             console.error('AI generation error:', error);
-            return fallback || "";
+            return { text: fallback || "", isLite: true }; // Treat errors as falling back to lite
         }
     }
 

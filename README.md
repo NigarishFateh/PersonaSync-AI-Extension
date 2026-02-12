@@ -73,6 +73,81 @@
 - Emoji usage tracking visually presented in the side panel
 - Live-updating communication insights as you chat
 
+
+#### **Smart Onboarding & Style Training**
+- **Instant Style Calibration**: New users start with a guided setup to define their casual/professional baseline.
+- **Identity Tuning**: Sets initial emoji and length preferences before the AI learns from history.
+- **Live Preview**: See how your settings affect AI replies in real-time during setup.
+
+#### **Cross-Platform Memory**
+- **Unified Persona**: Recognizes when you talk to the same contact on different apps (e.g., WhatsApp & Instagram).
+- **Context Sharing**: Remembers topics discussed on one platform to maintain flow on another.
+- **Privacy-First**: This feature is optional and enabled via settings.
+
+#### **One-Click Refinement**
+- **Draft Toolbar**: Instantly polish AI suggestions (or your own drafts) with a single click.
+- **Style Preserving**: Actions like "Make it Polite" or "Fix Grammar" respect your unique personality profile.
+- **Modes**:
+  - ✨ Polite: Adds diplomatic phrasing.
+  - ✂️ Short: Condenses text without losing meaning.
+  - 🔥 Warm: Infuses friendliness and empathy.
+  - 📝 Fix: Corrects grammar while keeping your slang/vibe intact.
+
+#### **Smart Reply Modes**
+- **⚡ Fast**: Generates short, direct responses.
+- **💼 Professional**: Switches to a formal, emoji-free tone.
+- **😊 Warm**: Prioritizes friendliness and higher emoji usage.
+- **⏳ Busy**: Keeps replies terse (and can be configured to auto-reply).
+- **✨ Normal**: Your balanced, learned persona.
+
+#### **Shareable Personality Profiles**
+- **📤 Share Style**: Export your learned persona as a unique `PS-STYLE` code.
+- **📥 Load Style**: Import a friend's or celebrity's style pack to reply like them.
+
+#### **Productivity Analytics**
+- **📊 Weekly Report**: Track time saved and messages handled with AI.
+- **💡 Consistency Score**: Gamified metric to track your AI adoption.
+
+#### **Lightweight Team Mode**
+- **👥 Team Voices**: Switch from your personal style to shared team roles (e.g., Support, Sales, Founder).
+- **📥 Import Roles**: Distribute standardized `PS-STYLE` codes to your team to ensure brand consistency.
+
+#### **🔍 AI Transparency**
+- **Explainability**: Click the magnifying glass icon next to any suggestion to see *why* the AI generated it.
+- **Context Reveal**: See which personality traits, mood signals, and context factors influenced the reply.
+
+#### **🛡️ No AI Zones (Safety Lock)**
+- **Selective Privacy**: One-click toggle to disable AI in sensitive chats (Family, Legal, Personal).
+- **Hard Block**: Ensures no data from "Locked" zones is ever sent to or processed by AI models.
+- **Visual Safety**: A "Locked" indicator appears in the dashboard when you're in a No AI Zone.
+
+#### **🔒 Personality Lock**
+- **Prevent Drift**: Freeze your AI's learned behavior once it perfectly matches your voice.
+- **Behavioral Stability**: Stop the AI from being "corrupted" by unusual or one-off conversation patterns.
+- **Neural Reset**: Purge all learned profiles to start fresh if your communication style changes significantly.
+
+#### **🧠 Sentiment-Risk Detector**
+- **Conflict Mitigation**: Real-time warnings if a generated reply might sound rude, cold, or passive-aggressive.
+- **Tone Guardian**: Ensures professional users maintain a consistent, positive, and non-escalating tone in every interaction.
+- **Social Anxiety Patch**: Provides "peace of mind" by pre-screening AI suggestions for unintended emotional baggage.
+
+#### **🧠 Memory Controls (Privacy & Compliance)**
+- **Selective Retention**: Set global "Auto-Forget" periods (24h, 7 days, 30 days) to comply with data privacy standards.
+- **Per-Contact Wipe**: One-click "Forget this conversation" to immediately purge history and personality data for specific contacts.
+- **Capacity Management**: Choose between "Compact" or "Heavy" memory modes to optimize performance and disk usage.
+
+#### **⚡ Offline Mode (Lite AI)**
+- **Edge Intelligence**: Provides basic reply suggestions even without an internet connection using local heuristic engines.
+- **Chrome AI Fallback**: Seamlessly utilizes Chrome's built-in `window.ai` (Gemini Nano) for on-device processing when available.
+- **Zero-Latency Replies**: Instant "Lite" suggestions for common interactions (greetings, busy status) tailored to your learned style.
+
+#### **🧠 Social Intelligence (Persona Analytics)**
+- **Tone Consistency Score**: A gamified metric (0-100%) showing how consistent your communication style is across different platforms (WhatsApp vs Discord vs LinkedIn).
+- **Persona Badges**: Achievement system that recognizes your communication strengths:
+    - ⚡ **Fast Responder**: For those with ultra-low response latency.
+    - ❤️ **Empathetic Communicator**: Awarded for maintaining warm and supportive interactions.
+    - 💼 **Professional Communicator**: For consistent excellence in serious/formal contexts.
+
 ### 🎭 Humanization Layer (Anti-Detection)
 
 #### **Typing Simulation**
@@ -323,45 +398,70 @@ graph TD
     I -->|Keyboard Events| A
 ```
 
+### Advanced Project Structure
+
+The project follows a modular, domain-driven architecture for maximum maintainability:
+
+```text
+src/
+├── app/                # Application Layer (Orchestration)
+│   ├── background/     # Extension Service Worker
+│   └── services/       # Business Logic Orchestrators
+├── domain/             # Domain Layer (Core Logic)
+│   ├── ai/             # AI Engines & Validators
+│   ├── analytics/      # Social & Performance Metrics
+│   ├── context/        # Context Management Logic
+│   ├── detection/      # Message & Intent Detection
+│   ├── humanization/   # Anti-Detection & Timing
+│   ├── importers/      # Data Import Logic
+│   └── personality/    # Style & Profiling Engines
+├── infrastructure/     # Infrastructure Layer (External Systems)
+│   ├── context/        # Low-level Context Handlers
+│   ├── dom/            # DOM Manipulation & Simulation
+│   ├── network/        # API Clients
+│   ├── persistence/    # Database Implementation
+│   └── security/       # Privacy & Risk Mitigation
+├── shared/             # Shared Utilities
+│   ├── config/         # Environment & Constants
+│   └── utils/          # Common Helper Functions
+└── ui/                 # UI Layer (User Interface)
+    ├── content/        # Content Scripts (Observers & Features)
+    ├── popup/          # Extension Popup (HTML/JS/CSS)
+    └── shared/         # Shared UI Components
+```
+
 ### Core Components
 
-#### **1. Content Scripts** (`src/features/chat/platforms/`)
+#### **1. Application & Service Worker** (`src/app/`)
 
-Platform-specific DOM selectors and message extraction:
+Orchestrates the lifecycle of the extension and manages communication:
 
-- `WhatsApp.js` - WhatsApp Web integration
-- `Discord.js` - Discord web client support
-- `GoogleChat.js` - Google Chat integration
-- `Instagram.js` - Instagram DM support
+- `src/app/background/serviceWorker.js` - Central message hub and service coordinator.
+- `src/app/services/ReplyService.js` - High-level reply generation and approval manager.
 
-#### **2. Personality Engine** (`src/core/personality/`)
+#### **2. Domain Logic** (`src/domain/`)
 
-Linguistic analysis and style learning:
+Contains the "brain" of PersonaSync:
 
-- **PersonalityEngine.js**: Main analysis engine
-- **Humanizer.js**: Post-processing and humanization
-- **TypingSimulator.js**: Realistic typing simulation
+- `src/domain/personality/PersonalityEngine.js` - Extraction of linguistic patterns.
+- `src/domain/humanization/SmartDelayEngine.js` - Contact-specific timing logic.
+- `src/domain/ai/LiteEngine.js` - Offline/Local AI fallback mechanisms.
 
-#### **3. AI Client** (`src/core/ai/`)
+#### **3. Infrastructure & Persistence** (`src/infrastructure/`)
 
-Multi-provider AI integration with fallback:
+Low-level implementations and storage:
 
-- **AIClient.js**: Provider management and API calls
-- **PromptManager.js**: Prompt template generation
-- **ReplyService.js**: Reply generation orchestration
+- `src/infrastructure/persistence/ChatDatabase.js` - Encrypted IndexedDB storage.
+- `src/infrastructure/network/AIClient.js` - Multi-provider (Groq, Gemini, etc.) integration.
+- `src/infrastructure/security/PrivacyManager.js` - Data collection and consent enforcement.
 
-#### **4. Storage Layer** (`src/infrastructure/storage/`)
+#### **4. User Interface** (`src/ui/`)
 
-IndexedDB-based local storage:
+Content script overlays and the extension popup:
 
-- **PersonaSyncDB.js**: Database operations
-- **ProfileManager.js**: Personality profile CRUD
-
-#### **5. Background Service** (`src/background/`)
-
-Service worker for background processing:
-
-- **serviceWorker.js**: Message routing and coordination
+- `src/ui/content/features/platforms/` - Platform-specific adapters.
+- `src/ui/popup/popup.js` - Main controls and analytics dashboard.
+- `src/ui/content/observers/EnhancedMessageObserverFixed.js` - High-performance DOM monitoring.
 
 ### Data Flow
 

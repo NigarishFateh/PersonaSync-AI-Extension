@@ -10,7 +10,8 @@
         GROQ: 'groq',
         GEMINI: 'gemini',
         OPENROUTER: 'openrouter',
-        HUGGINGFACE: 'huggingface'
+        HUGGINGFACE: 'huggingface',
+        LOCAL: 'local'
     };
 
     const PROVIDER_CONFIGS = {
@@ -49,6 +50,15 @@
             requiresKey: true,
             free: true,
             speed: 'slow'
+        },
+        local: {
+            name: 'Lite AI (Offline)',
+            endpoint: 'local',
+            models: ['lite-v1'],
+            defaultModel: 'lite-v1',
+            requiresKey: false,
+            free: true,
+            speed: 'instant'
         }
     };
 
@@ -57,7 +67,15 @@
             this.providers = [];
             this.apiKeys = {};
             this.initialized = false;
+            this._liteEngine = null;
             this.initPromise = this.loadSettings();
+        }
+
+        get liteEngine() {
+            if (!this._liteEngine && typeof PersonaSyncLiteEngine !== 'undefined') {
+                this._liteEngine = new PersonaSyncLiteEngine();
+            }
+            return this._liteEngine;
         }
 
         async loadSettings() {
@@ -191,7 +209,11 @@
             try {
                 console.log(`PersonaSync AI: Invoking [${provider}] with model [${modelName}]...`);
                 const result = await this._callProvider(provider, modelName, prompt, options);
-                return result.trim();
+                return {
+                    text: result.trim(),
+                    source: provider,
+                    isLite: provider === 'local'
+                };
             } catch (error) {
                 console.error(`PersonaSync AI: Provider [${provider}] error:`, error.message);
 
@@ -204,18 +226,34 @@
                         const fallbackModel = PROVIDER_CONFIGS[fallbackProvider]?.defaultModel;
                         console.log(`PersonaSync AI: Falling back to [${fallbackProvider}]...`);
                         const result = await this._callProvider(fallbackProvider, fallbackModel, prompt, options);
-                        return result.trim();
+                        return {
+                            text: result.trim(),
+                            source: fallbackProvider,
+                            isLite: fallbackProvider === 'local'
+                        };
                     } catch (fallbackError) {
                         console.error(`PersonaSync AI: Fallback [${fallbackProvider}] failed:`, fallbackError.message);
                         continue;
                     }
                 }
 
-                // All providers failed
-                if (fallback) {
-                    return fallback;
+                // Final Fallback: Offline Lite AI
+                console.log("PersonaSync AI: All remote providers failed. Switching to Lite AI (Offline Mode)...");
+                try {
+                    const result = await this._callLocal("lite-v1", prompt, options);
+                    return {
+                        text: result,
+                        source: 'local',
+                        isLite: true
+                    };
+                } catch (localError) {
+                    console.error("PersonaSync AI: Local fallback failed:", localError);
+                    return {
+                        text: fallback || "Got it!",
+                        source: 'fallback',
+                        isLite: true
+                    };
                 }
-                throw new Error('All configured AI providers failed to respond.');
             }
         }
 
@@ -287,6 +325,8 @@
                     return await this._callOpenRouter(model, prompt, options, apiKey);
                 case 'huggingface':
                     return await this._callHuggingFace(model, prompt, options, apiKey);
+                case 'local':
+                    return await this._callLocal(model, prompt, options);
                 default:
                     throw new Error(`Unsupported provider: ${provider}`);
             }
@@ -409,6 +449,13 @@
 
             const data = await response.json();
             return data[0]?.generated_text || '';
+        }
+
+        async _callLocal(model, prompt, options) {
+            if (this.liteEngine) {
+                return await this.liteEngine.generateLiteReply(prompt, options.context || {});
+            }
+            return "Got it!"; // Minimal fallback
         }
 
         getProviderInfo() {

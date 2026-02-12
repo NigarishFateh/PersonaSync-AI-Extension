@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome to PersonaSync AI</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="popup.css">
+    <link rel="stylesheet" href="onboarding.css">
+</head>
+
+<body>
+    <div class="bg-blobs">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+
+    <div class="extension-container onboarding-container">
+        <!-- Progress Bar -->
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <!-- Step 1: Welcome -->
+        <div class="step-content active" id="step1">
+            <div class="hero-icon">👋</div>
+            <h1>Hi, I'm PersonaSync.</h1>
+            <p class="subtitle">I learn your style so I can write replies that actually sound like <b>you</b>.</p>
+
+            <div class="feature-list">
+                <div class="feature-item">
+                    <span class="icon">🔒</span>
+                    <div class="text">
+                        <strong>Privacy First</strong>
+                        <span>Your chats never leave this device.</span>
+                    </div>
+                </div>
+                <div class="feature-item">
+                    <span class="icon">⚡</span>
+                    <div class="text">
+                        <strong>Instant Drafts</strong>
+                        <span>I suggest replies, you approve them.</span>
+                    </div>
+                </div>
+            </div>
+
+            <button class="action-btn primary full-width" id="btnStart">Let's Get Started</button>
+        </div>
+
+        <!-- Step 2: Tone Selection -->
+        <div class="step-content" id="step2">
+            <h2>How do you usually sound?</h2>
+            <p class="subtitle">Pick the vibe that fits you best.</p>
+
+            <div class="selection-grid">
+                <div class="selection-card" data-tone="casual">
+                    <div class="card-emoji">😌</div>
+                    <h3>Casual</h3>
+                    <p>Relaxed, lowercase, maybe some slang.</p>
+                </div>
+                <div class="selection-card" data-tone="professional">
+                    <div class="card-emoji">💼</div>
+                    <h3>Professional</h3>
+                    <p>Proper grammar, clear and polite.</p>
+                </div>
+                <div class="selection-card" data-tone="funny">
+                    <div class="card-emoji">😂</div>
+                    <h3>Friendly</h3>
+                    <p>Detailed, enthusiastic, warm.</p>
+                </div>
+            </div>
+
+            <button class="action-btn primary full-width" id="btnStep2">Next</button>
+        </div>
+
+        <!-- Step 3: Emoji & Length -->
+        <div class="step-content" id="step3">
+            <h2>Fine-tune your voice</h2>
+
+            <div class="slider-group">
+                <label>Emoji Usage <span id="emojiVal">Some</span></label>
+                <div class="slider-container">
+                    <span>🚫</span>
+                    <input type="range" id="emojiRange" min="0" max="100" value="50">
+                    <span>🎉</span>
+                </div>
+            </div>
+
+            <div class="slider-group">
+                <label>Reply Length <span id="lengthVal">Balanced</span></label>
+                <div class="slider-container">
+                    <span>Short</span>
+                    <input type="range" id="lengthRange" min="0" max="100" value="50">
+                    <span>Long</span>
+                </div>
+            </div>
+
+            <div class="preview-box">
+                <div class="preview-label">PREVIEW: "Got the files?"</div>
+                <div class="preview-reply" id="livePreview">Thanks, I received them! Will check shortly. 👍</div>
+            </div>
+
+            <button class="action-btn primary full-width" id="btnStep3">Looks Good</button>
+        </div>
+
+        <!-- Step 4: Permissions & Ready -->
+        <div class="step-content" id="step4">
+            <div class="hero-icon">🚀</div>
+            <h1> You're All Set!</h1>
+            <p class="subtitle">I'll start learning from your new messages automatically.</p>
+
+            <div class="permission-box">
+                <label class="switch-row">
+                    <div class="text">
+                        <strong>Enable Learning</strong>
+                        <span>Allow analysis of your typing patterns</span>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="checkLearning" checked>
+                        <span class="slider"></span>
+                    </label>
+                </label>
+            </div>
+
+            <button class="action-btn primary full-width" id="btnFinish">Start Using PersonaSync</button>
+        </div>
+
+    </div>
+
+    <script src="onboarding.js"></script>
+</body>
+
+</html>
