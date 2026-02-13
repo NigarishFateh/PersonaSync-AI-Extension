@@ -1,5 +1,6 @@
 importScripts('../../shared/utils/StorageSchema.js');
 importScripts('../../shared/config/EnvLoader.js');
+importScripts('../../shared/utils/ScrubbingUtils.js');
 importScripts('../../infrastructure/network/AIClient.js');
 importScripts('../../domain/ai/LiteEngine.js');
 importScripts('../../infrastructure/persistence/ChatDatabase.js');
@@ -9,6 +10,7 @@ importScripts('../../domain/personality/Humanizer.js');
 importScripts('../../domain/personality/ContactProfileManager.js');
 importScripts('../../domain/ai/ContextValidator.js');
 importScripts('../../domain/ai/MoodAnalyzer.js');
+importScripts('../../domain/ai/PromptManager.js'); // Moved up as dependency
 importScripts('../../infrastructure/context/BulkViewContextManager.js');
 importScripts('../../ui/shared/components/ReplyStylePresets.js');
 importScripts('../../domain/humanization/SmartDelayEngine.js');
@@ -21,7 +23,6 @@ importScripts('../../infrastructure/security/PrivacyManager.js');
 importScripts('../../infrastructure/security/RiskMitigation.js');
 importScripts('../../domain/analytics/SocialMetricsEngine.js');
 importScripts('../../shared/utils/RecoveryHandler.js');
-importScripts('../../shared/utils/ScrubbingUtils.js');
 
 // Initialize services
 const replyGenerator = new ReplyService();
