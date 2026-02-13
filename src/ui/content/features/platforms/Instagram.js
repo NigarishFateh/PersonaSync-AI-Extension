@@ -135,6 +135,11 @@
                 .catch(error => sendResponse({ success: false, error: error.message }));
             return true;
         }
+        if (message.type === 'GET_VISIBLE_CONTACTS' && window.location.hostname.includes('instagram.com')) {
+            const active = getActiveContact();
+            sendResponse({ success: true, contacts: active ? [active] : [], active });
+            return true;
+        }
     });
 
     if (window.location.hostname.includes('instagram.com') && window.location.pathname.includes('/direct/')) {
@@ -165,6 +170,14 @@
         };
 
         setInterval(findAndAttach, 2000);
+
+        // Initial detection
+        setTimeout(() => {
+            const active = getActiveContact();
+            if (active) {
+                chrome.runtime.sendMessage({ type: 'CONTACT_DETECTED', data: { platform: 'instagram', contactName: active } });
+            }
+        }, 1500);
         // ------------------------------------
     }
 })();

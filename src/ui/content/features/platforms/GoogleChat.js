@@ -31,6 +31,25 @@
         }
     };
 
+    const getActiveContact = () => {
+        // Google Chat often has the name in the header area or aria-label of main
+        const header = document.querySelector('div[role="main"] header') ||
+            document.querySelector('div[jsname="j90A0b"] header');
+
+        if (header) {
+            const titleEl = header.querySelector('h1') || header.querySelector('[role="heading"]');
+            if (titleEl) return titleEl.textContent.trim();
+        }
+
+        // Fallback: look for [role="main"] aria-label
+        const main = document.querySelector('[role="main"]');
+        if (main && main.getAttribute('aria-label')) {
+            return main.getAttribute('aria-label').replace('Chat with ', '').trim();
+        }
+
+        return null;
+    };
+
     const observer = new window.PersonaSyncMessageObserver({
         ...GCHAT_CONFIG,
         onMessage: async (data) => {
@@ -41,6 +60,8 @@
                 return;
             }
 
+            const activeContact = getActiveContact() || data.sender || 'Unknown';
+
             console.log(`PersonaSync AI: [GoogleChat] Message detected: "${data.text.substring(0, 30)}"`);
 
             // 2. Persist message (Awaited for thread integrity)
@@ -49,7 +70,8 @@
                     type: 'MESSAGE_DETECTED',
                     data: {
                         platform: 'google_chat',
-                        chat: data.sender || 'Unknown',
+                        contact: activeContact,
+                        chat: activeContact,
                         message: data.text,
                         sender: data.sender,
                         direction: data.isOutgoing ? 'outgoing' : 'incoming',
@@ -59,7 +81,10 @@
                 }, () => resolve());
             });
 
-            window.PersonaSyncSuggestionManager?.requestSuggestion(data);
+            chrome.runtime.sendMessage({ type: 'CONTACT_DETECTED', data: { platform: 'google_chat', contactName: activeContact } });
+
+            const fullData = { ...data, contact: activeContact, conversationId: activeContact, incomingMessage: data.text };
+            window.PersonaSyncSuggestionManager?.requestSuggestion(fullData);
         }
     });
 
@@ -112,6 +137,11 @@
                 .catch(error => sendResponse({ success: false, error: error.message }));
             return true;
         }
+        if (message.type === 'GET_VISIBLE_CONTACTS' && window.location.hostname.includes('google.com')) {
+            const active = getActiveContact();
+            sendResponse({ success: true, contacts: active ? [active] : [], active });
+            return true;
+        }
     });
 
     if (window.location.hostname.includes('google.com') && (window.location.pathname.includes('chat') || window.location.hash.includes('chat'))) {
@@ -136,6 +166,14 @@
         };
 
         setInterval(findAndAttach, 2000);
+
+        // Initial detection
+        setTimeout(() => {
+            const active = getActiveContact();
+            if (active) {
+                chrome.runtime.sendMessage({ type: 'CONTACT_DETECTED', data: { platform: 'google_chat', contactName: active } });
+            }
+        }, 1500);
         // ------------------------------------
     }
 })();

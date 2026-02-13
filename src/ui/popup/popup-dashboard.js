@@ -64,13 +64,15 @@
                 if (!tabs[0]) return;
                 const tabId = tabs[0].id;
                 const url = tabs[0].url || '';
-                const title = tabs[0].title || '';
 
-                const stored = await new Promise(resolve => {
-                    chrome.storage.local.get([`activeContact_${tabId}`], res => resolve(res[`activeContact_${tabId}`]));
+                // Try to get context from consolidated storage first
+                const res = await new Promise(resolve => {
+                    chrome.storage.local.get(['activeContexts'], res => resolve(res.activeContexts || {}));
                 });
 
+                let context = res[tabId];
                 let platform = null;
+
                 if (url.includes('whatsapp.com')) platform = 'whatsapp';
                 else if (url.includes('discord.com')) platform = 'discord';
                 else if (url.includes('chat.google.com')) platform = 'google_chat';
@@ -80,17 +82,21 @@
                     this.els.activeContextSection.style.display = 'flex';
                     if (this.els.activePlatformName) this.els.activePlatformName.textContent = platform.charAt(0).toUpperCase() + platform.slice(1);
 
-                    let contactName = stored ? stored.contactName : title.split('|')[0].split('(')[0].trim();
-                    if (contactName === 'WhatsApp' || contactName === 'Active Session') {
-                        chrome.tabs.sendMessage(tabId, { type: 'GET_VISIBLE_CONTACTS' }, (res) => {
+                    // If context exists and is recent (last 30 mins)
+                    if (context && context.platform === platform && (Date.now() - context.timestamp < 1800000)) {
+                        if (this.els.activeContactName) this.els.activeContactName.textContent = context.contactName;
+                    } else {
+                        // Request immediate update from the tab
+                        if (this.els.activeContactName) this.els.activeContactName.textContent = 'Identifying Chat...';
+                        chrome.tabs.sendMessage(tabId, { type: 'GET_VISIBLE_CONTACTS' }, (innerRes) => {
                             if (chrome.runtime.lastError) return;
-                            if (res?.success && res.active) {
-                                if (this.els.activeContactName) this.els.activeContactName.textContent = res.active;
-                                chrome.storage.local.set({ [`activeContact_${tabId}`]: { platform: 'whatsapp', contactName: res.active, timestamp: Date.now() } });
+                            if (innerRes?.success && innerRes.active) {
+                                if (this.els.activeContactName) this.els.activeContactName.textContent = innerRes.active;
+                                // SW will handle storage update via message if tab sends it, 
+                                // but we can do a quick local update here to be fast
                             }
                         });
                     }
-                    if (this.els.activeContactName) this.els.activeContactName.textContent = contactName || 'Detecting Chat...';
                 } else if (this.els.activeContextSection) {
                     this.els.activeContextSection.style.display = 'none';
                 }

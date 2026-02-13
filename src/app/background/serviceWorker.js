@@ -21,6 +21,7 @@ importScripts('../../infrastructure/security/PrivacyManager.js');
 importScripts('../../infrastructure/security/RiskMitigation.js');
 importScripts('../../domain/analytics/SocialMetricsEngine.js');
 importScripts('../../shared/utils/RecoveryHandler.js');
+importScripts('../../shared/utils/ScrubbingUtils.js');
 
 // Initialize services
 const replyGenerator = new ReplyService();
@@ -28,6 +29,7 @@ const privacyManager = new PersonaSyncPrivacyManager();
 const riskMitigation = new RiskMitigation();
 const recoveryHandler = self.PersonaSyncRecoveryHandler;
 const socialMetrics = new PersonaSyncSocialMetrics(personaSyncDB);
+const scrubbingUtils = self.PersonaSyncScrubbingUtils;
 
 // Thread-safe lock for conversation updates
 const conversationLocks = new Map();
@@ -48,13 +50,23 @@ function startConversationOp(platform, conversationId) {
 }
 
 function resolveConversationId(platform, data) {
+  // Priority 1: Explicit ID
   if (data.conversationId) return data.conversationId;
+  // Priority 2: Standardized Contact Name (used by detectors)
+  if (data.contact) return data.contact;
+
+  // Priority 3: Platform specific fallbacks
   switch (platform) {
-    case 'whatsapp': return data.contact || data.sender || 'Unknown';
-    case 'discord': return data.channel || data.sender || 'Unknown';
-    case 'instagram': return data.threadId || data.contact || data.sender || 'Them';
-    case 'google_chat': return data.chat || data.sender || 'Unknown';
-    default: return 'default';
+    case 'whatsapp':
+      return (data.sender && data.sender !== 'Me') ? data.sender : 'Unknown';
+    case 'discord':
+      return data.channel || (data.sender && data.sender !== 'Me' ? data.sender : 'Unknown');
+    case 'instagram':
+      return data.threadId || (data.sender && data.sender !== 'Me' ? data.sender : 'Them');
+    case 'google_chat':
+      return data.chat || (data.sender && data.sender !== 'Me' ? data.sender : 'Unknown');
+    default:
+      return 'default';
   }
 }
 
@@ -99,7 +111,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     sendResponse({ success: false, error: 'Unauthorized origin' });
     return;
   }
-  console.log('PersonaSync AI: Message received', message.type);
 
   switch (message.type) {
     case 'PLATFORM_DETECTED':
@@ -112,11 +123,25 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         try {
           const { platform, contactName } = message.data;
           const tabId = sender.tab?.id;
-          if (tabId) {
-            // Store active contact for this tab for later use by popup
-            const key = `activeContact_${tabId}`;
-            await chrome.storage.local.set({ [key]: { platform, contactName, timestamp: Date.now() } });
-            console.log(`PersonaSync AI: [ServiceWorker] Tracked active contact [${contactName}] for tab ${tabId}`);
+          if (tabId && contactName && contactName !== 'Unknown') {
+            // Consolidated storage for active contexts
+            const res = await chrome.storage.local.get(['activeContexts']);
+            const contexts = res.activeContexts || {};
+            contexts[tabId] = {
+              platform,
+              contactName,
+              url: sender.tab.url,
+              timestamp: Date.now()
+            };
+
+            // Cleanup: remove old contexts (older than 1 hour or for non-existent tabs)
+            const now = Date.now();
+            Object.keys(contexts).forEach(id => {
+              if (now - contexts[id].timestamp > 3600000) delete contexts[id];
+            });
+
+            await chrome.storage.local.set({ activeContexts: contexts });
+            console.log(`PersonaSync AI: [ServiceWorker] Context updated for tab ${tabId}: ${contactName}`);
           }
           sendResponse({ success: true });
         } catch (e) {
@@ -930,7 +955,7 @@ async function handleMessageDetected(data) {
   }
 
   // Normalize conversation ID and sender based on platform
-  const conversation_id = resolveConversationId(data);
+  const conversation_id = resolveConversationId(data.platform, data);
   const sender = data.sender || data.username || data.contact || 'Unknown';
 
   // Enhanced thread-safe locking with timeout
@@ -950,11 +975,14 @@ async function handleMessageDetected(data) {
   }, lockTimeout);
 
   try {
+    // Apply data minimization/scrubbing
+    const scrubbedMessage = self.PersonaSyncScrubbingUtils?.scrubText(data.message) || data.message;
+
     const messageRecord = {
       platform: data.platform,
       conversation_id: conversation_id,
       sender: sender,
-      message: data.message,
+      message: scrubbedMessage,
       timestamp: data.timestamp || Date.now(),
       isOutgoing: data.direction === 'outgoing' || data.isOutgoing === true
     };

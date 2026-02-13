@@ -150,30 +150,28 @@
                 .catch(error => sendResponse({ success: false, error: error.message }));
             return true;
         }
+        if (message.type === 'GET_VISIBLE_CONTACTS' && window.location.hostname.includes('discord.com')) {
+            const active = getActiveChannel();
+            sendResponse({ success: true, contacts: active ? [active] : [], active });
+            return true;
+        }
     });
 
     // Detect active contact/channel
     function detectActiveContact() {
         // Discord channel/contact name is in the top header
-        const channelHeader = document.querySelector('[class*="title_"]') ||
-            document.querySelector('[class*="headerBar_"]');
+        const contactName = getActiveChannel();
 
-        if (channelHeader) {
-            const nameEl = channelHeader.querySelector('h1') ||
-                channelHeader.querySelector('[class*="name_"]');
-
-            if (nameEl) {
-                const contactName = nameEl.textContent.trim();
-                if (contactName !== window.PERSONASYNC_CURRENT_CONTACT) {
-                    window.PERSONASYNC_CURRENT_CONTACT = contactName;
-                    console.log(`PersonaSync AI: Active Discord context changed to [${contactName}]`);
-                    chrome.runtime.sendMessage({
-                        type: 'CONTACT_DETECTED',
-                        data: { platform: 'discord', contactName }
-                    });
-                }
-                return contactName;
+        if (contactName) {
+            if (contactName !== window.PERSONASYNC_CURRENT_CONTACT) {
+                window.PERSONASYNC_CURRENT_CONTACT = contactName;
+                console.log(`PersonaSync AI: Active Discord context changed to [${contactName}]`);
+                chrome.runtime.sendMessage({
+                    type: 'CONTACT_DETECTED',
+                    data: { platform: 'discord', contactName }
+                });
             }
+            return contactName;
         }
         return null;
     }
@@ -184,21 +182,20 @@
     });
 
     function startContactMonitoring() {
-        const mainContent = document.querySelector('[class*="chat_"]') || document.body;
-        if (mainContent && mainContent instanceof Node) {
-            contactObserver.observe(mainContent, { childList: true, subtree: true });
+        // Discord usually has a title/name in the header area that changes
+        const titleArea = document.querySelector('[class*="title_"]') || document.body;
+        if (titleArea) {
+            contactObserver.observe(titleArea, { childList: true, subtree: true, characterData: true });
             detectActiveContact();
-        } else if (document.readyState === 'loading') {
-            document.addEventListener('DOMContentLoaded', startContactMonitoring);
         } else {
-            setTimeout(startContactMonitoring, 500);
+            setTimeout(startContactMonitoring, 1000);
         }
     }
 
     if (window.location.hostname.includes('discord.com')) {
         console.log('PersonaSync AI: Initializing Discord platform');
         observer.startObserving();
-        startContactMonitoring();
+        setTimeout(startContactMonitoring, 1000);
 
         // --- Attachment UI Integration ---
         const findAndAttach = () => {
@@ -232,7 +229,10 @@
 
         // Instant reaction on DOM changes (like channel switching)
         if (window.PersonaSyncObserver?.on) {
-            window.PersonaSyncObserver.on('mutation', () => findAndAttach());
+            window.PersonaSyncObserver.on('mutation', () => {
+                findAndAttach();
+                detectActiveContact(); // Also check contact
+            });
         }
         // ------------------------------------
 

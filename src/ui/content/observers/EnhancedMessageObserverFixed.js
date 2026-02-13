@@ -28,26 +28,46 @@
         /**
          * Enhanced polling with bulk view support and context awareness
          */
+        /**
+         * Enhanced polling with bulk view support and context awareness
+         */
         async scanForNewMessages() {
             if (this.isScanning || this.contextLock) return;
-            this.isScanning = true;
 
-            const root = document.body || document.documentElement;
-            if (!root) {
-                this.isScanning = false;
-                return;
+            // Adaptive throttling: if no new messages for many polls, slow down
+            if (this._pollCount > 10 && !this._lastMessagesFound && !this.bulkModeActive) {
+                this._pollThrottle = (this._pollThrottle || 0) + 1;
+                if (this._pollThrottle % 3 !== 0) return; // Skip 2/3 of polls
             }
 
-            let nodes = [];
+            this.isScanning = true;
+
             try {
+                // Determine a narrower root if possible to avoid full body scan
+                this.chatContainer = this.chatContainer ||
+                    document.querySelector('[role="main"]') ||
+                    document.querySelector('[class*="chat"]') ||
+                    document.querySelector('[class*="message"]') ||
+                    document.body;
+
+                const root = (this.chatContainer && this.chatContainer.isConnected) ? this.chatContainer : document.body;
+
+                let nodes = [];
                 if (this.config?.scanFn) {
                     nodes = this.config.scanFn(root);
                 } else if (this.config?.selectors?.messageItem && window.PersonaSyncObserver) {
                     const selector = this.config.selectors.messageItem;
-                    nodes = window.PersonaSyncObserver.querySelectorAllDeep(selector, root);
+                    // Optimization: avoid deep scan if we have a stable chat container
+                    nodes = Array.from(root.querySelectorAll(selector));
+
+                    // Only fallback to deep scan if few nodes found or specialized platform
+                    if (nodes.length < 5 && window.PersonaSyncObserver.querySelectorAllDeep) {
+                        nodes = window.PersonaSyncObserver.querySelectorAllDeep(selector, root);
+                    }
                 }
 
                 this._pollCount = (this._pollCount || 0) + 1;
+                this._lastMessagesFound = nodes.length > 0;
 
                 // Enhanced bulk detection
                 this.detectBulkMode(nodes);
@@ -56,12 +76,16 @@
                 const newNodes = nodes.filter(node => node && node.isConnected && !this.processedNodes.has(node));
 
                 if (newNodes.length > 0) {
+                    this._pollThrottle = 0; // Reset throttle on discovery
                     console.log(`PersonaSync AI: [Enhanced Poll] Detected ${newNodes.length} new message nodes for ${this.config.platform} (Bulk: ${this.bulkModeActive})`);
 
-                    // Process in order to maintain context
-                    for (const node of newNodes) {
-                        await this.handleNewNode(node);
-                    }
+                    // Use microtask for processing to keep UI responsive
+                    queueMicrotask(async () => {
+                        for (const node of newNodes) {
+                            if (this.processedNodes.has(node)) continue;
+                            await this.handleNewNode(node);
+                        }
+                    });
                 }
 
                 // Process message queue if in bulk mode
@@ -82,13 +106,14 @@
         detectBulkMode(nodes) {
             const previousBulkMode = this.bulkModeActive;
 
-            // Consider bulk mode if we have many messages (>10) in a short time window
-            const recentMessages = nodes.filter(node => {
+            // Consider bulk mode if we have many messages (>15) in a short time window
+            const now = Date.now();
+            const recentMessages = nodes.slice(-30).filter(node => {
                 const timestamp = this.extractTimestamp(node);
-                return timestamp && (Date.now() - timestamp) < 30000; // Last 30 seconds
+                return timestamp && (now - timestamp) < 60000; // Last 1 minute
             });
 
-            this.bulkModeActive = recentMessages.length > 10;
+            this.bulkModeActive = recentMessages.length > 15;
 
             if (this.bulkModeActive !== previousBulkMode) {
                 console.log(`PersonaSync AI: [Enhanced Poll] Bulk mode ${this.bulkModeActive ? 'ACTIVATED' : 'DEACTIVATED'} for ${this.config.platform}`);
@@ -99,8 +124,8 @@
                     this.pollIntervalId = null;
                 }
 
-                // Faster polling in bulk mode, slower in normal mode
-                const pollInterval = this.bulkModeActive ? 500 : 2000;
+                // Faster polling in bulk mode, much slower in normal mode (normal polling is secondary to MutationObserver)
+                const pollInterval = this.bulkModeActive ? 800 : 5000;
                 this.startPolling(pollInterval);
             }
         }
@@ -163,23 +188,36 @@
         }
 
         /**
-         * Generate enhanced message key with ID and timestamp
+         * Generate enhanced message key with ID, content fingerprint and timing
          */
         generateMessageKey(data) {
             const { sender, text, timestamp, messageId } = data;
 
             // Primary key: Use platform-provided message ID if available
-            if (messageId) {
+            if (messageId && !messageId.startsWith('synthetic')) {
                 return `${this.config.platform}|ID|${messageId}`;
             }
 
-            // Fallback: Content-based hashing with time bucket and context
-            const timeBucket = Math.floor((timestamp || Date.now()) / 10000);
-            const normalizedText = (text || '').trim().toLowerCase().substring(0, 500);
-            const contextHash = this.lastProcessedMessage ?
-                `prev_${this.lastProcessedMessage.sender?.substring(0, 10)}` : 'new';
+            // Fallback: Lexical Fingerprint
+            // 1. Normalize text (remove noise, whitespace, lower case)
+            const normalizedText = (text || '')
+                .toLowerCase()
+                .replace(/<.*omitted.*>/gi, '') // Remove media placeholders
+                .replace(/\s+/g, ' ')
+                .trim()
+                .substring(0, 1000);
 
-            return `${this.config.platform}|CONTENT|${sender.toLowerCase()}|${normalizedText}|${timeBucket}|${contextHash}`;
+            // 2. Hash slightly fuzzy timestamp (5s window to account for polling/mutation slight diffs)
+            const timeBucket = Math.floor((timestamp || Date.now()) / 5000);
+
+            // 3. Simple hash of normalized text
+            let hash = 0;
+            for (let i = 0; i < normalizedText.length; i++) {
+                hash = ((hash << 5) - hash) + normalizedText.charCodeAt(i);
+                hash |= 0;
+            }
+
+            return `${this.config.platform}|FINGERPRINT|${sender.toLowerCase()}|${hash}|${timeBucket}`;
         }
 
         /**
