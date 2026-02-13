@@ -43,28 +43,40 @@ document.addEventListener('DOMContentLoaded', async () => {
 			return;
 		}
 
-		// 2. Optimized Module Initialization (Lazy Loading)
+		// 2. Optimized Module Initialization (Lazy Loading & Hardened Bootstrap)
 		const initializedModules = new Set();
 		if (window.PersonaSyncTabs) window.PersonaSyncTabs.init();
 
-		document.addEventListener('ps-tab-changed', (e) => {
-			const { tabId } = e.detail;
+		function bootstrapModule(tabId) {
+			if (initializedModules.has(tabId)) return;
 
-			// Always init dashboard first or if selected
-			if (tabId === 'dashboard' && !initializedModules.has('dashboard')) {
-				if (window.PersonaSyncDashboard) window.PersonaSyncDashboard.init(els);
-				initializedModules.add('dashboard');
-			} else if (tabId === 'identity' && !initializedModules.has('identity')) {
-				if (window.PersonaSyncIdentity) window.PersonaSyncIdentity.init(els);
-				initializedModules.add('identity');
-			} else if (tabId === 'advanced' && !initializedModules.has('advanced')) {
-				if (window.PersonaSyncAdvanced) window.PersonaSyncAdvanced.init(els);
-				initializedModules.add('advanced');
-			} else if (tabId === 'importer' && !initializedModules.has('importer')) {
-				if (window.PersonaSyncImporter) window.PersonaSyncImporter.init(els);
-				initializedModules.add('importer');
+			const moduleMap = {
+				'dashboard': window.PersonaSyncDashboard,
+				'identity': window.PersonaSyncIdentity,
+				'advanced': window.PersonaSyncAdvanced,
+				'importer': window.PersonaSyncImporter
+			};
+
+			const mod = moduleMap[tabId];
+			if (mod && typeof mod.init === 'function') {
+				console.log(`PersonaSync AI: Bootstrapping ${tabId} module`);
+				mod.init(els);
+				initializedModules.add(tabId);
+			} else {
+				console.warn(`PersonaSync AI: Module ${tabId} not found or not ready yet`);
 			}
+		}
+
+		document.addEventListener('ps-tab-changed', (e) => {
+			bootstrapModule(e.detail.tabId);
 		});
+
+		// Immediate check for current active tab (handles race condition with tabs.js)
+		const activeTabBtn = document.querySelector('.tab-btn.active');
+		if (activeTabBtn) {
+			const activeTab = activeTabBtn.dataset.tab;
+			setTimeout(() => bootstrapModule(activeTab), 50);
+		}
 
 		// 3. Debounced Settings Persistence
 		let saveTimeout = null;
@@ -77,18 +89,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 		}
 
 		function loadSettings() {
-			chrome.storage.sync.get(['uiPrefs', 'approvalMode'], (res) => {
-				const prefs = res.uiPrefs || {
-					styleOverride: 'auto',
-					emojiIntensity: 50,
-					responseSpeed: 50,
-					platforms: { whatsapp: true, discord: true },
-					safetyPolicy: 'standard'
-				};
+			chrome.storage.sync.get(['uiPrefs', 'approvalMode', 'safetyPolicy'], (res) => {
+				const schema = window.PersonaSyncStorage?.SYNC_DEFAULTS?.uiPrefs || {};
+				const prefs = res.uiPrefs || schema;
 
 				if (els.toggleAutoReply) els.toggleAutoReply.checked = res.approvalMode === 'auto-send';
 				if (els.styleOverrideSelect) els.styleOverrideSelect.value = prefs.styleOverride || 'auto';
 				if (els.safetyPolicySelect) els.safetyPolicySelect.value = res.safetyPolicy || 'standard';
+
+				// Apply numeric preferences
 				if (els.emojiIntensity) {
 					els.emojiIntensity.value = prefs.emojiIntensity || 50;
 					utils.updateSliderGradient(els.emojiIntensity, els.emojiIntensity.value);
@@ -97,6 +106,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 					els.responseSpeed.value = prefs.responseSpeed || 50;
 					utils.updateSliderGradient(els.responseSpeed, els.responseSpeed.value);
 				}
+
+				// Reflect specific style training results if elements exist (e.g. in Identity)
+				if (els.toneVal) els.toneVal.textContent = prefs.userTonePreference || 'Auto';
 
 				// Platforms
 				document.querySelectorAll('.platform-tile').forEach(tile => {
@@ -116,19 +128,25 @@ document.addEventListener('DOMContentLoaded', async () => {
 			});
 		}
 
-		function saveSettings() {
-			const prefs = {
+		async function saveSettings() {
+			// Fetch current prefs first to avoid wiping training data
+			const current = await new Promise(resolve => chrome.storage.sync.get(['uiPrefs'], resolve));
+			const oldPrefs = current.uiPrefs || {};
+
+			const newPrefs = {
+				...oldPrefs, // Keep training keys (userTonePreference, etc.)
 				styleOverride: els.styleOverrideSelect ? els.styleOverrideSelect.value : 'auto',
 				emojiIntensity: els.emojiIntensity ? parseInt(els.emojiIntensity.value) : 50,
 				responseSpeed: els.responseSpeed ? parseInt(els.responseSpeed.value) : 50,
 				platforms: {}
 			};
+
 			document.querySelectorAll('.platform-tile').forEach(tile => {
-				if (tile.dataset.platform) prefs.platforms[tile.dataset.platform] = tile.classList.contains('active');
+				if (tile.dataset.platform) newPrefs.platforms[tile.dataset.platform] = tile.classList.contains('active');
 			});
 
 			chrome.storage.sync.set({
-				uiPrefs: prefs,
+				uiPrefs: newPrefs,
 				approvalMode: els.toggleAutoReply?.checked ? 'auto-send' : 'manual',
 				safetyPolicy: els.safetyPolicySelect ? els.safetyPolicySelect.value : 'standard'
 			});

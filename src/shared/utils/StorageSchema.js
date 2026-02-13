@@ -13,7 +13,10 @@
                 styleOverride: 'auto',
                 emojiIntensity: 50,
                 responseSpeed: 50,
+                userTonePreference: 'casual',
+                replyLengthPreference: 50,
                 activeVoice: 'personal',
+                crossPlatformContext: true,
                 platforms: {
                     whatsapp: true,
                     discord: true,
