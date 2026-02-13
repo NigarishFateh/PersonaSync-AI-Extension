@@ -229,44 +229,50 @@ document.addEventListener('DOMContentLoaded', async () => {
 			}
 		}
 
-		function loadSettings() {
-			chrome.storage.sync.get(['uiPrefs', 'approvalMode', 'safetyPolicy'], (res) => {
-				const schema = window.PersonaSyncStorage?.SYNC_DEFAULTS?.uiPrefs || {};
-				const prefs = res.uiPrefs || schema;
+		async function loadSettings() {
+			// Fetch both sync and local data to handle potential mismatches/migration gaps
+			const [syncRes, localRes] = await Promise.all([
+				new Promise(r => chrome.storage.sync.get(['uiPrefs', 'approvalMode', 'safetyPolicy'], r)),
+				new Promise(r => chrome.storage.local.get(['approvalMode', 'privacyEnabled', 'dataCollectionEnabled', 'personalityLocked', 'memorySettings'], r))
+			]);
 
-				if (els.toggleAutoReply) els.toggleAutoReply.checked = res.approvalMode === 'auto-send';
-				if (els.styleOverrideSelect) els.styleOverrideSelect.value = prefs.styleOverride || 'auto';
-				if (els.safetyPolicySelect) els.safetyPolicySelect.value = res.safetyPolicy || 'standard';
+			const schema = window.PersonaSyncStorage?.SYNC_DEFAULTS?.uiPrefs || {};
+			const prefs = syncRes.uiPrefs || schema;
 
-				// Apply numeric preferences
-				if (els.emojiIntensity) {
-					els.emojiIntensity.value = prefs.emojiIntensity || 50;
-					utils.updateSliderGradient(els.emojiIntensity, els.emojiIntensity.value);
-				}
-				if (els.responseSpeed) {
-					els.responseSpeed.value = prefs.responseSpeed || 50;
-					utils.updateSliderGradient(els.responseSpeed, els.responseSpeed.value);
-				}
+			// Prefer sync for approvalMode, fallback to local
+			const currentMode = syncRes.approvalMode || localRes.approvalMode || 'manual';
+			if (els.toggleAutoReply) els.toggleAutoReply.checked = currentMode === 'auto-send';
 
-				// Reflect specific style training results if elements exist (e.g. in Identity)
-				if (els.toneVal) els.toneVal.textContent = prefs.userTonePreference || 'Auto';
+			if (els.styleOverrideSelect) els.styleOverrideSelect.value = prefs.styleOverride || 'auto';
+			if (els.safetyPolicySelect) els.safetyPolicySelect.value = syncRes.safetyPolicy || 'standard';
 
-				// Platforms
-				document.querySelectorAll('.platform-tile').forEach(tile => {
-					const p = tile.dataset.platform;
-					if (prefs.platforms && prefs.platforms[p]) tile.classList.add('active');
-				});
+			// Apply numeric preferences
+			if (els.emojiIntensity) {
+				els.emojiIntensity.value = prefs.emojiIntensity || 50;
+				utils.updateSliderGradient(els.emojiIntensity, els.emojiIntensity.value);
+			}
+			if (els.responseSpeed) {
+				els.responseSpeed.value = prefs.responseSpeed || 50;
+				utils.updateSliderGradient(els.responseSpeed, els.responseSpeed.value);
+			}
+
+			// Reflect specific style training results if elements exist (e.g. in Identity)
+			if (els.toneVal) els.toneVal.textContent = prefs.userTonePreference || 'Auto';
+
+			// Platforms
+			document.querySelectorAll('.platform-tile').forEach(tile => {
+				const p = tile.dataset.platform;
+				if (prefs.platforms && prefs.platforms[p]) tile.classList.add('active');
 			});
 
-			chrome.storage.local.get(['privacyEnabled', 'dataCollectionEnabled', 'personalityLocked', 'memorySettings'], (res) => {
-				if (els.toggleMasterSwitch) els.toggleMasterSwitch.checked = res.privacyEnabled !== false;
-				if (els.toggleDataCollection) els.toggleDataCollection.checked = res.dataCollectionEnabled !== false;
-				if (els.togglePersonalityLock) els.togglePersonalityLock.checked = !!res.personalityLocked;
+			// Local Settings
+			if (els.toggleMasterSwitch) els.toggleMasterSwitch.checked = localRes.privacyEnabled !== false;
+			if (els.toggleDataCollection) els.toggleDataCollection.checked = localRes.dataCollectionEnabled !== false;
+			if (els.togglePersonalityLock) els.togglePersonalityLock.checked = !!localRes.personalityLocked;
 
-				const mem = res.memorySettings || { retentionDays: 30, maxCount: 2000 };
-				if (els.retentionDaysSelect) els.retentionDaysSelect.value = mem.retentionDays;
-				if (els.memoryCapacitySelect) els.memoryCapacitySelect.value = mem.maxCount;
-			});
+			const mem = localRes.memorySettings || { retentionDays: 30, maxCount: 2000 };
+			if (els.retentionDaysSelect) els.retentionDaysSelect.value = mem.retentionDays;
+			if (els.memoryCapacitySelect) els.memoryCapacitySelect.value = mem.maxCount;
 		}
 
 		async function saveSettings() {
@@ -350,6 +356,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 		console.error('PersonaSync AI: Critical popup failure', err);
 		if (window.PersonaSyncErrorBoundary) {
 			window.PersonaSyncErrorBoundary.handleError(err, 'Popup-Init', 0);
+		} else {
+			// Fallback UI if ErrorBoundary not loaded
+			const msg = err && err.message ? err.message : 'Unknown error';
+			document.body.innerHTML = `
+				<div style="padding:20px; text-align:center; color:#e53e3e; font-family:sans-serif;">
+					<h3>Extension Error</h3>
+					<p>Failed to initialize popup.</p>
+					<p style="font-size:11px; margin-top:10px; background:#fff1f0; padding:8px; border-radius:4px;">${msg}</p>
+					<button onclick="location.reload()" style="margin-top:15px; padding:8px 16px; background:#e53e3e; color:white; border:none; border-radius:4px; cursor:pointer;">Retry</button>
+				</div>
+			`;
 		}
 	}
 });
