@@ -76,10 +76,6 @@ class WhatsAppTxtParser {
 
     /**
      * Parse WhatsApp .txt export
-     * @param {string} fileContent - Raw .txt file content
-     * @param {string} userName - User's display name in chat
-     * @param {Object} options - { includeTimestamps: true, filterSystemMessages: true, filterMedia: false }
-     * @returns {Array<Object>} Parsed messages
      */
     parse(fileContent, userName, options = {}) {
         const {
@@ -92,36 +88,34 @@ class WhatsAppTxtParser {
             throw new Error('File content must be a non-empty string');
         }
 
-        if (!userName || typeof userName !== 'string') {
-            throw new Error('userName must be a non-empty string');
-        }
-
         const startTime = performance.now();
-
-        const lines = fileContent.split('\n');
+        const lines = fileContent.split(/\r?\n/);
         const messages = [];
         let currentMessage = null;
+        const senders = new Set();
+        const senderCounts = {};
 
         // Parse all messages
         for (let i = 0; i < lines.length; i++) {
             const line = lines[i].trim();
             if (!line) continue;
 
-            // Try to match message pattern
             let matched = false;
             for (const pattern of this.patterns) {
                 const match = line.match(pattern);
                 if (match) {
-                    // Save previous multi-line message
                     if (currentMessage) {
                         messages.push(currentMessage);
                     }
 
                     const [, date, time, sender, content] = match;
+                    const trimmedSender = sender.trim();
+                    senders.add(trimmedSender);
+                    senderCounts[trimmedSender] = (senderCounts[trimmedSender] || 0) + 1;
 
                     currentMessage = {
                         timestamp: includeTimestamps ? this.parseTimestamp(date, time) : Date.now(),
-                        sender: sender.trim(),
+                        sender: trimmedSender,
                         content: content.trim(),
                         rawTimestamp: `${date}, ${time}`
                     };
@@ -131,53 +125,34 @@ class WhatsAppTxtParser {
                 }
             }
 
-            // If no match, check if it's a system message or continuation
-            if (!matched) {
-                if (currentMessage) {
-                    // Check if this line looks like a system message
-                    const isSystemMessage = this.systemMessagePatterns.some(pattern => pattern.test(line));
-                    if (isSystemMessage) {
-                        // Save previous message and treat system message as separate
-                        messages.push(currentMessage);
-                        currentMessage = null;
-                    } else {
-                        // It's a continuation of previous message (multi-line)
-                        currentMessage.content += '\n' + line;
-                    }
+            if (!matched && currentMessage) {
+                const isSystemMessage = this.systemMessagePatterns.some(pattern => pattern.test(line));
+                if (isSystemMessage) {
+                    messages.push(currentMessage);
+                    currentMessage = null;
+                } else {
+                    currentMessage.content += '\n' + line;
                 }
-                // If no currentMessage, ignore this line (likely orphaned system message)
             }
         }
 
-        // Push last message
-        if (currentMessage) {
-            messages.push(currentMessage);
-        }
-
-        console.log(`WhatsApp Parser: Parsed ${messages.length} total messages in ${(performance.now() - startTime).toFixed(2)}ms`);
+        if (currentMessage) messages.push(currentMessage);
 
         // Filter system messages
         let filtered = messages;
         if (filterSystemMessages) {
             filtered = messages.filter(msg => {
-                return !this.systemMessagePatterns.some(pattern =>
-                    pattern.test(msg.content)
-                );
+                return !this.systemMessagePatterns.some(pattern => pattern.test(msg.content));
             });
-            console.log(`WhatsApp Parser: Filtered out ${messages.length - filtered.length} system messages`);
         }
 
-        // Filter media placeholders (optional)
         if (filterMedia) {
             filtered = filtered.filter(msg => {
-                return !this.mediaPatterns.some(pattern =>
-                    pattern.test(msg.content)
-                );
+                return !this.mediaPatterns.some(pattern => pattern.test(msg.content));
             });
         }
 
-        // Filter by userName (case-insensitive, flexible matching)
-        // Identify outgoing vs incoming while keeping ALL filtered messages for context
+        // Identify outgoing vs incoming
         const output = filtered.map(msg => {
             const isUser = this.matchesSender(msg.sender, userName);
             return {
@@ -193,10 +168,22 @@ class WhatsAppTxtParser {
         });
 
         const totalTime = performance.now() - startTime;
-        console.log(`WhatsApp Parser: Total processing time: ${totalTime.toFixed(2)}ms (${(output.length / (totalTime / 1000)).toFixed(0)} msgs/sec)`);
-        console.log(`WhatsApp Parser: Import contains ${output.filter(m => m.isOutgoing).length} outgoing and ${output.filter(m => !m.isOutgoing).length} incoming messages.`);
 
-        return output;
+        return {
+            messages: output,
+            metadata: {
+                participants: Array.from(senders),
+                senderCounts,
+                suggestedContact: Object.keys(senderCounts)
+                    .filter(s => !this.matchesSender(s, userName))
+                    .sort((a, b) => senderCounts[b] - senderCounts[a])[0] || 'Unknown',
+                stats: {
+                    total: messages.length,
+                    filtered: output.length,
+                    durationMs: totalTime
+                }
+            }
+        };
     }
 
     /**

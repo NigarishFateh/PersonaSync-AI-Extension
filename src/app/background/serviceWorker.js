@@ -276,52 +276,44 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'IMPORT_MESSAGES':
       (async () => {
         try {
-          const { messages, platform } = message.data;
+          // Destructure conversationId from message data (provided by the user in popup)
+          const { messages, platform, conversationId: providedId } = message.data;
 
           if (!messages || !Array.isArray(messages) || messages.length === 0) {
             sendResponse({ success: false, error: 'No valid messages to import' });
             return;
           }
 
-          // Determine conversation_id (Contact Name)
-          // Find the most frequent sender that is NOT 'Me' or the user (incoming messages)
-          const senderCounts = {};
-          messages.forEach(m => {
-            if (!m.isOutgoing) {
-              senderCounts[m.sender] = (senderCounts[m.sender] || 0) + 1;
-            }
-          });
-
-          // Get the sender with the most messages (likely the contact in 1-on-1 chat)
-          let conversationId = Object.keys(senderCounts).reduce((a, b) => senderCounts[a] > senderCounts[b] ? a : b, 'Unknown Contact');
-
-          // Fallback if no incoming messages found
-          if (conversationId === 'Unknown Contact') {
-            conversationId = `Imported Chat ${new Date().toLocaleDateString()}`;
+          // Use providedId or fallback to name inference ONLY if not provided
+          let conversationId = providedId;
+          if (!conversationId) {
+            const senderCounts = {};
+            messages.forEach(m => {
+              if (!m.isOutgoing) senderCounts[m.sender] = (senderCounts[m.sender] || 0) + 1;
+            });
+            conversationId = Object.keys(senderCounts).reduce((a, b) => senderCounts[a] > senderCounts[b] ? a : b, 'Unknown Contact');
           }
 
           console.log(`PersonaSync AI: [ServiceWorker] Importing ${messages.length} messages for ${platform} / ${conversationId}`);
 
           let added = 0;
-          // Process in chunks to avoid blocking the event loop too long
           const chunkSize = 100;
           for (let i = 0; i < messages.length; i += chunkSize) {
             const chunk = messages.slice(i, i + chunkSize);
-            await Promise.all(chunk.map(msg =>
-              personaSyncDB.saveMessage({
-                platform: platform,
-                conversation_id: conversationId,
-                sender: msg.sender,
-                message: msg.message,
-                timestamp: msg.timestamp,
-                isOutgoing: msg.isOutgoing,
-                metadata: { source: 'imported', originalTimestamp: msg.rawTimestamp }
-              })
-            ));
-            added += chunk.length;
+
+            // Map consistent convoId to all messages in the batch
+            const mappedChunk = chunk.map(msg => ({
+              ...msg,
+              platform: platform,
+              conversation_id: conversationId,
+              metadata: { ...msg.metadata, source: 'imported' }
+            }));
+
+            const result = await personaSyncDB.importMessages(mappedChunk);
+            added += result.added;
           }
 
-          // Trigger calibration after import to immediately update personality
+          // Trigger calibration after import
           console.log('PersonaSync AI: [ServiceWorker] Triggering personality calibration after import...');
           await handlePersonalityExtraction(platform, conversationId);
 

@@ -38,39 +38,102 @@
             const { els } = this;
             const utils = window.PersonaSyncUtils;
             const file = els.chatImportFile?.files[0];
-            const userName = els.importUserName?.value?.trim() || 'Me';
 
             if (!file) return;
 
-            const reader = new FileReader();
-            reader.onload = async (e) => {
-                try {
-                    const text = e.target.result;
-                    const Parser = window.WhatsAppTxtParser;
-                    if (!Parser) throw new Error("WhatsApp Parser not loaded");
+            // 1. Initial Parsing & Preview
+            if (!this.parsedData) {
+                utils.showNotification("Analyzing file...", "info");
+                const text = await file.text();
 
-                    const parser = new Parser();
-                    const messages = parser.parse(text, userName);
+                const Parser = window.WhatsAppTxtParser;
+                if (!Parser) throw new Error("WhatsApp Parser not loaded");
 
-                    if (messages.length === 0) {
-                        utils.showNotification("No messages found for " + userName, "error");
-                        return;
-                    }
+                const parser = new Parser();
+                // Pass a placeholder userName first to get all participants
+                this.parsedData = parser.parse(text, "___TEMP_USER___");
 
-                    utils.showNotification(`Parsing ${messages.length} messages...`, "info");
-
-                    chrome.runtime.sendMessage({
-                        type: 'IMPORT_MESSAGES',
-                        data: { messages, platform: 'whatsapp' }
-                    }, (res) => {
-                        if (res?.success) utils.showNotification("Import Successful!", "success");
-                        else utils.showNotification("Import failed: " + res?.error, "error");
-                    });
-                } catch (err) {
-                    utils.showNotification("Import failed: " + err.message, "error");
+                if (this.parsedData.messages.length === 0) {
+                    utils.showNotification("No messages found in file.", "error");
+                    this.parsedData = null;
+                    return;
                 }
-            };
-            reader.readAsText(file);
+
+                // Show Participant Mapping UI
+                this.showMappingUI(this.parsedData.metadata);
+                els.importChatBtn.textContent = "Confirm & Import";
+                return;
+            }
+
+            // 2. Finalize & Send
+            const userName = els.importSenderSelect.value;
+            const contactName = els.importContactSelect.value;
+
+            if (!userName || !contactName) {
+                utils.showNotification("Please select both participants", "warning");
+                return;
+            }
+
+            // Re-parse or re-map based on selected userName
+            const messages = this.parsedData.messages.map(m => {
+                const isUser = m.sender === userName;
+                return {
+                    ...m,
+                    isOutgoing: isUser,
+                    direction: isUser ? 'outgoing' : 'incoming'
+                };
+            });
+
+            els.importChatBtn.disabled = true;
+            els.importProgress?.classList.remove('hidden');
+
+            chrome.runtime.sendMessage({
+                type: 'IMPORT_MESSAGES',
+                data: {
+                    messages,
+                    platform: 'whatsapp',
+                    conversationId: contactName // Use the selected contact name
+                }
+            }, (res) => {
+                if (res?.success) {
+                    utils.showNotification(`Imported ${res.added} messages!`, "success");
+                    this.resetImporter();
+                } else {
+                    utils.showNotification("Import failed: " + res?.error, "error");
+                    els.importChatBtn.disabled = false;
+                }
+            });
+        },
+
+        showMappingUI(metadata) {
+            const { els } = this;
+            const { participants, suggestedContact } = metadata;
+
+            els.participantMapping?.classList.remove('hidden');
+
+            // Populate Dropdowns
+            els.importSenderSelect.innerHTML = participants.map(p =>
+                `<option value="${p}">${p}</option>`
+            ).join('');
+
+            els.importContactSelect.innerHTML = participants.map(p =>
+                `<option value="${p}" ${p === suggestedContact ? 'selected' : ''}>${p}</option>`
+            ).join('');
+
+            // Try to guess "Me"
+            const meIndex = participants.findIndex(p => p.toLowerCase().includes('me') || p.toLowerCase().includes('you'));
+            if (meIndex !== -1) els.importSenderSelect.selectedIndex = meIndex;
+        },
+
+        resetImporter() {
+            const { els } = this;
+            this.parsedData = null;
+            if (els.chatImportFile) els.chatImportFile.value = '';
+            if (els.fileName) els.fileName.textContent = '';
+            els.participantMapping?.classList.add('hidden');
+            els.importProgress?.classList.add('hidden');
+            els.importChatBtn.disabled = true;
+            els.importChatBtn.textContent = "Import";
         }
     };
 

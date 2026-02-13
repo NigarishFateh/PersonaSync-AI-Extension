@@ -458,13 +458,28 @@
               <button class="action-btn secondary" id="fileUploadTrigger" style="flex: 1;">Choose File</button>
               <button class="action-btn primary" id="importChatBtn" style="flex: 1;" disabled>Import</button>
             </div>
-            <div id="importIdentityLabel"
-              style="font-size: 11px; font-weight: 700; color: var(--primary-600); text-align: center; margin-top: 4px; display: none;">
-              Mapped to: <span id="selectedUserName">None</span>
+
+            <!-- Participant Mapping (Hidden until file selected) -->
+            <div id="participantMapping" class="hidden"
+              style="margin-top: 12px; padding: 10px; background: var(--neutral-50); border-radius: var(--radius-md); border: 1px solid var(--neutral-200);">
+              <div style="font-size: 11px; font-weight: 700; margin-bottom: 8px; color: var(--neutral-700);">Participant
+                Mapping</div>
+
+              <div class="form-group" style="margin-bottom: 10px;">
+                <label style="font-size: 10px; color: var(--neutral-500); display: block; margin-bottom: 4px;">Who are
+                  YOU in this chat?</label>
+                <select id="importSenderSelect" class="form-select" style="font-size: 11px; padding: 4px;"></select>
+              </div>
+
+              <div class="form-group">
+                <label style="font-size: 10px; color: var(--neutral-500); display: block; margin-bottom: 4px;">Who is
+                  the CONTACT (AI Target)?</label>
+                <select id="importContactSelect" class="form-select" style="font-size: 11px; padding: 4px;"></select>
+              </div>
             </div>
+
             <div id="fileName" style="font-size: 10px; margin-top: 4px; color: var(--neutral-500); text-align: center;">
             </div>
-            <input type="hidden" id="importUserName">
           </div>
 
           <!-- Progress -->
