@@ -500,7 +500,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             const [tab] = await chrome.tabs.query({ url: '*://web.whatsapp.com/*', active: true });
             if (tab) tabId = tab.id;
           }
+
           const result = await replyGenerator.handleApprovedMessage(message.data, tabId);
+
+          if (result && result.success) {
+            // RECORD the approved reply in Risk Mitigation and Stats
+            await riskMitigation.recordReply(message.data.platform, message.data.conversationId);
+
+            // Record productivity stat
+            await recordProductivityStat(message.data.message?.length || 0, Date.now());
+          }
+
           sendResponse({ success: true, data: result });
         } catch (error) {
           console.error('Message approval error:', error);
@@ -525,6 +535,40 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ success: true });
         } catch (error) {
           sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'FORCE_CALIBRATION':
+      (async () => {
+        try {
+          const lock = await new Promise(resolve => chrome.storage.local.get(['personalityLocked'], resolve));
+          if (lock.personalityLocked) {
+            return sendResponse({ success: false, error: 'Identity is currently LOCKED. Unlock to recalibrate.' });
+          }
+
+          const { platform, conversationId } = message.data || {};
+
+          if (platform && conversationId) {
+            console.log(`PersonaSync AI: [ServiceWorker] Targeted recalibration for [${platform}:${conversationId}]`);
+            await handlePersonalityExtraction(platform, conversationId);
+          } else {
+            console.log('PersonaSync AI: [ServiceWorker] Global recalibration started');
+            const profiles = await personaSyncDB.getAllProfiles();
+
+            // Batch parallel extraction to avoid blocking but finish quickly
+            const batchSize = 5;
+            for (let i = 0; i < profiles.length; i += batchSize) {
+              const batch = profiles.slice(i, i + batchSize);
+              await Promise.all(batch.map(p => handlePersonalityExtraction(p.platform, p.conversation_id)));
+              // Tiny breathe for the event loop
+              await new Promise(r => setTimeout(r, 10));
+            }
+          }
+          sendResponse({ success: true });
+        } catch (err) {
+          console.error('PersonaSync AI: Calibration failed', err);
+          sendResponse({ success: false, error: err.message });
         }
       })();
       return true;
@@ -856,28 +900,7 @@ Output only the rewritten text. nothing else.
       })();
       return true;
 
-    case 'FORCE_CALIBRATION':
-      (async () => {
-        try {
-          const { platform, conversationId } = message.data || {};
 
-          if (platform && conversationId) {
-            console.log(`PersonaSync AI: [ServiceWorker] Targeted recalibration for [${platform}:${conversationId}]`);
-            await handlePersonalityExtraction(platform, conversationId);
-          } else {
-            // Get baseline profiles and clear/reset them for extraction
-            console.log('PersonaSync AI: [ServiceWorker] Global recalibration for all profiles');
-            const profiles = await personaSyncDB.getAllProfiles();
-            for (const p of profiles) {
-              await handlePersonalityExtraction(p.platform, p.conversation_id);
-            }
-          }
-          sendResponse({ success: true });
-        } catch (err) {
-          sendResponse({ success: false, error: err.message });
-        }
-      })();
-      return true;
 
     case 'UPDATE_CONTACT_CATEGORY':
       (async () => {
@@ -920,37 +943,7 @@ Output only the rewritten text. nothing else.
       (async () => {
         try {
           const { messageLength, timestamp } = message.data;
-
-          chrome.storage.local.get(['PersonaSyncStats'], (result) => {
-            const stats = result.PersonaSyncStats || { history: [] };
-
-            // Normalize Date
-            const date = new Date(timestamp || Date.now()).toISOString().split('T')[0];
-
-            // Find or create daily bucket
-            let daily = stats.history.find(d => d.date === date);
-            if (!daily) {
-              daily = { date, handled: 0, savedMinutes: 0 };
-              stats.history.push(daily);
-            }
-
-            daily.handled += 1;
-            // Est. time saved computation: 
-            // Average typing speed is ~200 CPM (40 WPM).
-            // Time = (chars / 200) minutes + "Thinking Time" (approx 0.5 min / 30s)
-            const estimatedTypingTime = (messageLength / 200);
-            const thinkingTime = 0.5;
-            daily.savedMinutes += (estimatedTypingTime + thinkingTime);
-
-            // Keep only last 30 days
-            if (stats.history.length > 30) {
-              stats.history = stats.history.slice(-30);
-            }
-
-            chrome.storage.local.set({ PersonaSyncStats: stats });
-            console.log(`PersonaSync AI: [Stats] Recorded productivity. Handled: ${daily.handled}, Saved: ${daily.savedMinutes.toFixed(2)}m`);
-          });
-
+          await recordProductivityStat(messageLength, timestamp);
           sendResponse({ success: true });
         } catch (error) {
           console.error('PersonaSync AI: Error recording stats:', error);
@@ -1097,6 +1090,36 @@ async function handlePersonalityExtraction(platform, conversationId) {
     console.error('PersonaSync AI: Style extraction failed', error);
     throw error;
   }
+}
+
+/**
+ * Unified recording for productivity metrics
+ */
+async function recordProductivityStat(messageLength, timestamp) {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(['PersonaSyncStats'], (result) => {
+      const stats = result.PersonaSyncStats || { history: [] };
+      const date = new Date(timestamp || Date.now()).toISOString().split('T')[0];
+
+      let daily = stats.history.find(d => d.date === date);
+      if (!daily) {
+        daily = { date, handled: 0, savedMinutes: 0 };
+        stats.history.push(daily);
+      }
+
+      daily.handled += 1;
+      const estimatedTypingTime = (messageLength / 200);
+      const thinkingTime = 0.5;
+      daily.savedMinutes += (estimatedTypingTime + thinkingTime);
+
+      if (stats.history.length > 30) {
+        stats.history = stats.history.slice(-30);
+      }
+
+      chrome.storage.local.set({ PersonaSyncStats: stats }, resolve);
+      console.log(`PersonaSync AI: [Stats] Recorded productivity. Handled: ${daily.handled}, Saved: ${daily.savedMinutes.toFixed(2)}m`);
+    });
+  });
 }
 
 // Handle platform detection from content scripts

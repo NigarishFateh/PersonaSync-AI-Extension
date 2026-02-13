@@ -27,21 +27,15 @@ class RiskMitigation {
     async loadConfig() {
         return new Promise((resolve) => {
             chrome.storage.local.get([this.configKey], (data) => {
-                // Merge with saved config, but ENFORCE relaxed limits for reliability
+                // Merge with saved config
                 if (data[this.configKey]) {
                     this.config = { ...this.config, ...data[this.configKey] };
                 }
 
-                // Overrides to ensure reliability (prevent accidental strictness)
-                this.config.maxRepliesPerHour = 1000;
-                this.config.nonReplyChance = 0.00; // Disable organic skipping
-                this.config.perConversationLimit = 200;
-                this.config.burstLimit = 50;
-                this.config.burstWindowMs = 60 * 1000; // 1 minute window
-                this.config.maxConsecutiveReplies = 100;
+                // Only apply safety minimums, don't overwrite user-defined strictness
+                this.config.maxRepliesPerHour = Math.min(this.config.maxRepliesPerHour || 500, 1000);
+                this.config.burstLimit = Math.min(this.config.burstLimit || 25, 50);
 
-                // Save enforced config back to storage
-                this.saveConfig();
                 resolve();
             });
         });
