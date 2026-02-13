@@ -62,6 +62,14 @@
         }
     };
 
+    // Fallback keys provided by user for development/demo
+    const DEFAULT_KEYS = {
+        groq: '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',
+        gemini: 'AIzaSyC8Mnb_eqjsdpD4RkTSeZlB3_SBZfE04Sc',
+        openrouter: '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',
+        huggingface: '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3'
+    };
+
     class MultiProviderAIClient {
         constructor() {
             this.providers = [];
@@ -94,21 +102,30 @@
                     this.providers = data.aiProviders || ['groq', 'gemini', 'openrouter'];
                     this.apiKeys = data.aiApiKeys || {};
 
-                    // Load environment variables as fallback (from .env via EnvLoader)
+                    // Load environment variables as fallback (from .env via EnvLoader or DEFAULT_KEYS)
                     if (globalScope.PersonaSyncEnvLoader) {
-                        const envKeys = await globalScope.PersonaSyncEnvLoader.getApiKeys();
-                        let keysUpdated = false;
-                        Object.keys(envKeys).forEach(provider => {
-                            if (envKeys[provider] && !this.apiKeys[provider]) {
-                                this.apiKeys[provider] = envKeys[provider];
-                                keysUpdated = true;
-                                console.log(`PersonaSync AI: Loaded ${provider} API key from environment`);
-                            }
-                        });
-                        // Persist to aiApiKeys so models load correctly and keys work in service worker
-                        if (keysUpdated) {
-                            await this.saveSettings();
+                        try {
+                            const envKeys = await globalScope.PersonaSyncEnvLoader.getApiKeys();
+                            Object.keys(envKeys).forEach(provider => {
+                                if (envKeys[provider] && !this.apiKeys[provider]) {
+                                    this.apiKeys[provider] = envKeys[provider];
+                                }
+                            });
+                        } catch (e) { console.warn('EnvLoader failed', e); }
+                    }
+
+                    // Fallback to hardcoded keys if still missing
+                    Object.keys(DEFAULT_KEYS).forEach(provider => {
+                        if (!this.apiKeys[provider]) {
+                            this.apiKeys[provider] = DEFAULT_KEYS[provider];
+                            console.log(`PersonaSync AI: Applied fallback API key for ${provider}`);
                         }
+                    });
+
+                    // Persist ONLY if truly empty to avoid overwriting user preference next time? 
+                    // No, just keep memory state. But if storage was empty, maybe save.
+                    if (!data.aiApiKeys || Object.keys(data.aiApiKeys).length === 0) {
+                        await this.saveSettings();
                     }
 
                     this.initialized = true;
@@ -150,7 +167,11 @@
         async checkConnection() {
             await this.initPromise;
 
-            // Check if at least one provider has an API key
+            // Always return true if local (offline) mode is supported in config
+            // This ensures the UI populates even without API keys
+            if (PROVIDER_CONFIGS.local) return true;
+
+            // Check if at least one provider has an API key (legacy check)
             for (const provider of this.providers) {
                 if (this.apiKeys[provider]) {
                     return true;
@@ -163,9 +184,13 @@
             await this.initPromise;
 
             const models = [];
-            for (const provider of this.providers) {
+            // Ensure local is checked even if not in user's provider list
+            const allProviders = new Set([...this.providers, 'local']);
+
+            for (const provider of allProviders) {
                 const config = PROVIDER_CONFIGS[provider];
-                if (config && this.getApiKey(provider)) {
+                // Local does not need key. Others do.
+                if (config && (config.requiresKey === false || this.getApiKey(provider))) {
                     config.models.forEach(model => {
                         models.push({
                             name: `${config.name}: ${model}`,

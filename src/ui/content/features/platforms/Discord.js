@@ -14,10 +14,15 @@
         },
         parser: (node) => {
             const content = node.querySelector('[class*="messageContent_"]') ||
+                node.querySelector('[id^="message-content-"]') ||
+                node.querySelector('[class*="markup_"]') ||
                 node.querySelector('[class*="content_"]') ||
                 node.querySelector('[data-slate-object="true"]');
 
-            if (!content) return null;
+            if (!content) {
+                // console.log('PersonaSync AI: [Discord] Parser failed - no content', node);
+                return null;
+            }
 
             // v1.1: Clean text from system noise or media placeholders
             const cleanText = (raw) => {
@@ -37,11 +42,14 @@
                 node.classList.contains('isSending') ||
                 node.getAttribute('aria-disabled') === 'true';
 
+            // Also assume outgoing if sender matches "Me" (if we could detect it, but usually relies on aria-label or specific classes)
+            // For now rely on isSending or if we can find a specific outgoing class
             const isOutgoing = isSending;
 
             const senderNode = node.querySelector('[class*="username_"]') ||
+                node.querySelector('[class*="headerText_"] span') ||
                 node.querySelector('[data-username]') ||
-                node.querySelector('[class*="headerText_"]');
+                node.querySelector('.username');
 
             const sender = senderNode?.textContent || 'Unknown';
 
@@ -53,12 +61,18 @@
     };
 
     function getActiveChannel() {
-        const channelHeader = document.querySelector('[class*="title_"]') || document.querySelector('[class*="headerBar_"]');
+        const channelHeader = document.querySelector('[class*="title_"]') ||
+            document.querySelector('[class*="headerBar_"]') ||
+            document.querySelector('section[aria-label="Channel header"]') ||
+            document.querySelector('[data-testid="channel-header"]');
+
         if (channelHeader) {
-            const nameEl = channelHeader.querySelector('h1') || channelHeader.querySelector('[class*="name_"]');
+            const nameEl = channelHeader.querySelector('h1') ||
+                channelHeader.querySelector('[class*="name_"]') ||
+                channelHeader.querySelector('[data-text-variant="heading-md/semibold"]'); // Current Discord
             return nameEl ? nameEl.textContent.trim() : null;
         }
-        return null;
+        return null; // Fallback? Maybe return window.location.pathname.split('/').pop()?
     }
 
     const observer = new window.PersonaSyncMessageObserver({
@@ -67,7 +81,13 @@
             const node = data.element;
 
             // 1. Bulk View Protection: Ensure node is in the chat list, not the member list or channel list
-            if (node && !node.closest('[class*="chat_"]')) {
+            const inChat = node.closest('[class*="chat_"]') ||
+                node.closest('[class*="chatContent_"]') ||
+                node.closest('main') ||
+                node.closest('[role="main"]');
+
+            if (!inChat) {
+                // console.log('PersonaSync AI: [Discord] Filtered non-chat node', node); // Too noisy
                 return;
             }
 
@@ -106,14 +126,24 @@
             try {
                 // Find the input box - Discord uses a complex Slate editor
                 const root = document.body;
-                const inputSelectors = [DISCORD_CONFIG.selectors.input, '[role="textbox"]', '[contenteditable="true"]'];
+                const inputSelectors = [
+                    DISCORD_CONFIG.selectors.input,
+                    '[role="textbox"]',
+                    '[contenteditable="true"]',
+                    '[class*="channelTextArea_"] textarea',
+                    '[class*="slateTextArea_"]'
+                ];
                 let input = null;
 
                 for (const sel of inputSelectors) {
                     const found = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
                     if (found.length > 0) {
-                        input = found[0];
-                        break;
+                        // Filter out search bars here too
+                        input = Array.from(found).find(el =>
+                            !el.getAttribute('aria-label')?.toLowerCase().includes('search') &&
+                            !el.closest('[class*="searchBar_"]')
+                        );
+                        if (input) break;
                     }
                 }
 
@@ -210,11 +240,19 @@
                 DISCORD_CONFIG.selectors.input,
                 '[role="textbox"]',
                 '[contenteditable="true"]',
-                '[class*="channelTextArea_"]'
+                '[class*="channelTextArea_"] textarea',
+                '[class*="slateTextArea_"]'
             ];
 
             const el = window.PersonaSyncAttachmentUI.findComposeBox(inputSelectors, root);
             if (el) {
+                // EXCLUSION: Do not attach to Search Bar
+                const isSearch = el.getAttribute('aria-label')?.toLowerCase().includes('search') ||
+                    el.closest('[class*="searchBar_"]') ||
+                    el.closest('[class*="search_"]');
+
+                if (isSearch) return;
+
                 // Discord rounded bar is usually a few levels up
                 const capsule = el.closest('[class*="scrollableContainer_"]') ||
                     el.closest('[class*="channelTextArea_"]') ||

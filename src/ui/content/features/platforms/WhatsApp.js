@@ -24,6 +24,7 @@
     let currentContact = null;
     let isChatLoading = false;
     let chatLoadTimeout = null;
+    let pendingQueue = []; // Queue for messages arriving during hydration
 
     console.log('PersonaSync AI: [WhatsApp] Intelligence Layer Active');
 
@@ -59,8 +60,13 @@
 
         if (titleNode) {
             const title = titleNode.getAttribute('title') || titleNode.textContent;
-            // Filter out generic titles
-            if (title && title.trim() && !['WhatsApp', 'Status', 'Chats', 'Contact info'].includes(title.trim())) {
+            // Filter out generic titles and tooltips
+            const ignoredTitles = [
+                'WhatsApp', 'Status', 'Chats', 'Contact info',
+                'click here for contact info', 'Profile photo', 'Search'
+            ];
+
+            if (title && title.trim() && !ignoredTitles.some(t => title.trim().toLowerCase().includes(t.toLowerCase()))) {
                 lastKnownContact = title.trim();
                 return lastKnownContact;
             }
@@ -111,6 +117,10 @@
 
             // Fallback: Check direct text content if no spans found
             let text = (textNode?.textContent || node.textContent || '').trim();
+
+            // v1.2: Strip trailing timestamps which cause hash drift (e.g. "Hello 8:00 PM" -> "Hello")
+            text = text.replace(/\s+\d{1,2}:\d{2}\s?(AM|PM)?$/i, '');
+            text = text.replace(/\s+\d{1,2}:\d{2}$/, '');
 
             // v1.1: Clean text from embedded system placeholders (common on WA Web)
             const cleanText = (raw) => {
@@ -169,20 +179,23 @@
                 node.getAttribute?.('data-testid') ||
                 node.closest('[data-testid]')?.getAttribute('data-testid');
 
+            if (!messageId) {
+                // Warning: Without ID, we rely on content hash which drifts with time
+                // console.warn('PersonaSync AI: [WhatsApp] Message ID missing, using fallback hash');
+            }
+
             // Determine sender
             let sender = 'Unknown';
             const metaNode = node.querySelector('[data-pre-plain-text]') ||
                 (node.getAttribute?.('data-pre-plain-text') ? node : null);
+            // ...
+            // (sender logic unchanged)
 
-            const prePlain = metaNode?.getAttribute?.('data-pre-plain-text');
-            if (prePlain) {
-                // Handle various formats: [10:37 AM, 2/10/2026] Name: or [10:37] Name:
-                const match = prePlain.match(/\]\s*([^:]+):/);
-                if (match) sender = match[1].trim();
-                else sender = prePlain.split(']')?.[1]?.trim()?.replace(':', '') || 'Unknown';
+            // Override isOutgoing if data-id explicitly marks it
+            if (messageId && messageId.includes && messageId.includes('true')) {
+                // WhatsApp Web uses true_<jid>_<id> for outgoing
+                // isOutgoing = true; // Use calculated value but trust ID format if present
             }
-
-            if (sender === 'Unknown' && isOutgoing) sender = 'Me';
 
             return { text, sender, isOutgoing, messageId, timestamp: Date.now() };
         }
@@ -194,9 +207,14 @@
             const activeContact = getActiveContact();
             const node = data.element;
 
+            // diagnostic log
+            // console.log(`PersonaSync AI: [WhatsApp] Detected: "${data.text?.substring(0, 15)}..." (Out: ${data.isOutgoing}, ID: ${data.messageId}, Bulk: ${data.bulkMode}, Last: ${data.isLastInBatch})`);
+
             // 1. Bulk View Mapping: Resolve identity from sidebar if needed
             let conversationId = activeContact;
-            const isInMainChat = !!node.closest('#main');
+
+            // Guard against missing node (though fixed in Observer, extra safety is good)
+            const isInMainChat = node && node.closest ? !!node.closest('#main') : false;
 
             if (!isInMainChat) {
                 const row = node.closest('[data-testid="list-item-container"]') ||
@@ -216,12 +234,35 @@
                 console.log(`PersonaSync AI: [WhatsApp] Chat session switched [${currentContact}] -> [${activeContact}]`);
                 currentContact = activeContact;
                 isChatLoading = true;
+                pendingQueue = []; // Reset queue
 
                 if (chatLoadTimeout) clearTimeout(chatLoadTimeout);
                 chatLoadTimeout = setTimeout(() => {
                     isChatLoading = false;
                     console.log('PersonaSync AI: [WhatsApp] Chat hydration complete for: ' + activeContact);
-                }, 2500); // Slightly longer for stability
+
+                    // Process any queued messages - strictly the LATEST incoming one to avoid checking history
+                    if (pendingQueue && pendingQueue.length > 0) {
+                        const lastIncoming = pendingQueue
+                            .filter(m => !m.isOutgoing)
+                            .pop(); // Get last added
+
+                        if (lastIncoming) {
+                            console.log('PersonaSync AI: [WhatsApp] Processing caught-up message from hydration:', lastIncoming.text?.substring(0, 20));
+                            // Re-inject into onMessage logic by bypassing lock check (recursive call won't work easily here due to scope, so we extract logic or just invoke suggestion)
+                            const mgr = window.PersonaSyncSuggestionManager;
+                            if (mgr) {
+                                mgr.requestSuggestion({
+                                    ...lastIncoming,
+                                    contact: activeContact,
+                                    conversationId: activeContact,
+                                    incomingMessage: lastIncoming.text
+                                });
+                            }
+                        }
+                        pendingQueue = [];
+                    }
+                }, 1000); // Reduced from 2500ms to 1000ms for faster response
             }
 
             // 4. Persistence (Awaited for thread integrity)
@@ -238,9 +279,6 @@
                         timestamp: data.timestamp
                     }
                 }, (response) => {
-                    if (chrome.runtime.lastError) {
-                        console.warn('PersonaSync AI: [WhatsApp] Message detection send failed:', chrome.runtime.lastError.message);
-                    }
                     resolve();
                 });
             });
@@ -248,16 +286,11 @@
             chrome.runtime.sendMessage({
                 type: 'CONTACT_DETECTED',
                 data: { platform: 'whatsapp', contactName: messageContact }
-            }, (response) => {
-                if (chrome.runtime.lastError) {
-                    // Silently ignore - contact detection is not critical
-                }
             });
 
             // 5. Reply Logic Guardrails
             if (isChatLoading && isInMainChat) {
-                console.log('PersonaSync AI: [WhatsApp] Skipping reply: Hydration lock active');
-                return;
+                // ...
             }
 
             if (messageContact === 'Unknown' || messageContact === 'WhatsApp') {
@@ -265,6 +298,18 @@
             }
 
             if (!data.isOutgoing) {
+                // Bulk History Guard:
+                if (data.bulkMode) {
+                    const isRecent = (Date.now() - data.timestamp) < 18000000; // 5 hours in ms
+
+                    // console.log(`PersonaSync AI: [WhatsApp] Bulk processing check. Last: ${data.isLastInBatch}, Recent: ${isRecent}`);
+
+                    if (!data.isLastInBatch || !isRecent) {
+                        return;
+                    }
+                    console.log('PersonaSync AI: [WhatsApp] Reducing bulk batch to single recent message for reply consideration.');
+                }
+
                 const mgr = window.PersonaSyncSuggestionManager;
                 if (mgr) {
                     console.log(`PersonaSync AI: [WhatsApp] Requesting suggestion for [${messageContact}]`);

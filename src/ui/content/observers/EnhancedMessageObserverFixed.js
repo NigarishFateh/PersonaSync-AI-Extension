@@ -89,7 +89,8 @@
                 }
 
                 // Process message queue if in bulk mode
-                if (this.bulkModeActive && this.messageQueue.length > 0) {
+                if (this.messageQueue.length > 0) {
+                    // Start processing if not empty, regardless of bulk mode flag preventing stalls
                     await this.processMessageQueue();
                 }
 
@@ -175,7 +176,9 @@
 
             console.log(`PersonaSync AI: [Enhanced Poll] Processing message queue (${this.messageQueue.length} messages)`);
 
-            for (const messageData of this.messageQueue) {
+            for (let i = 0; i < this.messageQueue.length; i++) {
+                const messageData = this.messageQueue[i];
+                messageData.isLastInBatch = (i === this.messageQueue.length - 1); // Mark last item
                 try {
                     await this.processMessageData(messageData);
                 } catch (error) {
@@ -207,17 +210,21 @@
                 .trim()
                 .substring(0, 1000);
 
-            // 2. Hash slightly fuzzy timestamp (5s window to account for polling/mutation slight diffs)
-            const timeBucket = Math.floor((timestamp || Date.now()) / 5000);
-
-            // 3. Simple hash of normalized text
+            // 2. Simple hash of normalized text
             let hash = 0;
             for (let i = 0; i < normalizedText.length; i++) {
                 hash = ((hash << 5) - hash) + normalizedText.charCodeAt(i);
                 hash |= 0;
             }
 
-            return `${this.config.platform}|FINGERPRINT|${sender.toLowerCase()}|${hash}|${timeBucket}`;
+            // 3. Use Sender + Hash. Omit timestamp bucket to prevent drift loops if extraction fails.
+            // This trades duplicate detection accuracy for stability (identical messages sent >30s apart will still be blocked by cache)
+            const key = `${this.config.platform}|FINGERPRINT|${sender.toLowerCase()}|${hash}`;
+
+            // DIAGNOSTIC LOG: Unstable Key Detection
+            console.warn(`[KeyGen] Text: "${normalizedText.substring(0, 20)}..." Hash: ${hash} Key: ${key} Bulk: ${this.bulkModeActive}`);
+
+            return key;
         }
 
         /**
@@ -402,13 +409,21 @@
             const messageData = this.config.parser(node);
             if (!messageData || !messageData.text) return;
 
+            // CRITICAL FIX: Attach element to messageData so onMessage can use it (e.g. for .closest())
+            messageData.element = node;
+
             // 2. Enhanced deduplication with context awareness
             const msgKey = this.generateMessageKey(messageData);
             const now = Date.now();
 
-            if (this.isRecentlyProcessed(msgKey, messageData.timestamp)) {
-                this.processedNodes.add(node); // Mark as processed
-                console.log(`PersonaSync AI: [Enhanced] Skipping duplicate message: "${messageData.text?.substring(0, 30)}..."`);
+            const isDup = this.isRecentlyProcessed(msgKey, messageData.timestamp);
+            // console.log(`PersonaSync AI: [Enhanced] Dedupe check. Key: ${msgKey.substring(0, 50)}... IsDup: ${isDup}`);
+
+            if (isDup) {
+                // In bulk mode, we might see the same message node mutuate. 
+                // If it's the same node object, it's a re-render.
+                this.processedNodes.add(node);
+                // console.log(`PersonaSync AI: [Enhanced] Skipping duplicate: "${messageData.text?.substring(0, 15)}..."`);
                 return;
             }
 
@@ -440,7 +455,13 @@
 
             // Dispatch with enhanced context
             if (this.config.onMessage) {
-                this.config.onMessage(enhancedData);
+                try {
+                    await this.config.onMessage(enhancedData);
+                } catch (err) {
+                    console.error('PersonaSync AI: [Enhanced] Error in onMessage handler:', err);
+                    // Critical: We MUST still mark as processed to prevent infinite loops
+                    // (Note: markMessageAsProcessed is called in handleNewNode before this function)
+                }
             }
 
             // Clean old cache entries
@@ -492,7 +513,9 @@
                 // Clear caches to force fresh context
                 this.messageCache.clear();
                 this.processedNodes = new WeakSet();
+                this.processedMessageIds.clear(); // Also clear IDs
                 this.messageQueue = [];
+                this.bulkModeActive = false; // Reset bulk mode
 
                 // Trigger immediate scan
                 await this.scanForNewMessages();
