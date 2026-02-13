@@ -193,7 +193,7 @@ class SuggestionManager {
         const convId = conversationId || data.contact || data.sender;
 
         // Reload mode to ensure we respect user settings
-        const storage = await new Promise(resolve => chrome.storage.local.get(['approvalMode'], resolve));
+        const storage = await new Promise(resolve => chrome.storage.sync.get(['approvalMode'], resolve));
         this.approvalMode = storage.approvalMode || 'auto-send';
 
         // Check if we can auto-send
@@ -210,17 +210,6 @@ class SuggestionManager {
             });
             return { approved: true, message: suggestion };
         }
-
-        // If not auto-sending (Manual mode OR Requires Approval), insert the draft automatically
-        // This handles the "first message written but not sent" requirement
-        console.log('PersonaSync AI: Auto-inserting draft message (Manual Approval Required)');
-        chrome.runtime.sendMessage({
-            type: 'INSERT_MESSAGE',
-            data: {
-                platform: platform,
-                message: suggestion
-            }
-        });
 
         // --- Manual Approval UI ---
         const existing = document.getElementById('persona-sync-suggestion');
@@ -359,9 +348,9 @@ class SuggestionManager {
                     • ${(data.explanation || data.detailedExplanation || "I followed your general communication style.").replace(/\. /g, '.<br>• ')}
                 </div>
             </div>
-            <div style="display: flex; gap: 12px;">
+            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <button id="ps-accept" style="
-                    flex: 1;
+                    flex: 2 1 0%;
                     background: linear-gradient(135deg, #7c5cff 0%, #5a4fcf 100%); 
                     color: white; 
                     border: none; 
@@ -372,12 +361,26 @@ class SuggestionManager {
                     cursor: pointer;
                     transition: all 0.2s;
                     box-shadow: 0 4px 12px rgba(124, 92, 255, 0.3);
+                    white-space: nowrap;
                 ">Send Reply</button>
+                <button id="ps-draft" style="
+                    flex: 1 1 0%;
+                    background: rgba(124, 92, 255, 0.15); 
+                    color: #bfaaff; 
+                    border: 1px solid rgba(124, 92, 255, 0.3); 
+                    padding: 10px 12px; 
+                    border-radius: 12px; 
+                    font-size: 13px; 
+                    font-weight: 600; 
+                    cursor: pointer;
+                    transition: all 0.2s;
+                ">Draft</button>
                 <button id="ps-reject" style="
+                    flex: 1 1 0%;
                     background: rgba(255, 255, 255, 0.05); 
                     color: #ccc; 
                     border: 1px solid rgba(255, 255, 255, 0.1); 
-                    padding: 10px 16px; 
+                    padding: 10px 12px; 
                     border-radius: 12px; 
                     font-size: 13px; 
                     font-weight: 600; 
@@ -389,110 +392,110 @@ class SuggestionManager {
 
         document.body.appendChild(suggestionBox);
 
-        // --- Edit Logic ---
-        const editBtns = suggestionBox.querySelectorAll('.ps-edit-btn');
-        const suggestionText = suggestionBox.querySelector('#ps-suggestion-text');
+        // --- Logic Handlers (Promise-based for awaiting completion) ---
+        return new Promise(resolve => {
+            const editBtns = suggestionBox.querySelectorAll('.ps-edit-btn');
+            const suggestionText = suggestionBox.querySelector('#ps-suggestion-text');
+            const acceptBtn = document.getElementById('ps-accept');
+            const draftBtn = document.getElementById('ps-draft');
+            const rejectBtn = document.getElementById('ps-reject');
+            const explainBtn = document.getElementById('ps-explain');
+            const explainBox = document.getElementById('ps-explanation-box');
 
-        let currentDraft = suggestion; // Track local state of draft
+            let currentDraft = suggestion;
 
-        editBtns.forEach(btn => {
-            btn.onclick = async () => {
-                const type = btn.dataset.type;
+            const closeUI = (delay = 400) => {
+                suggestionBox.style.opacity = '0';
+                suggestionBox.style.transform = 'translateY(10px) scale(0.98)';
+                setTimeout(() => suggestionBox.remove(), delay);
+            };
 
-                // UI Feedback: Loading state
-                suggestionText.style.opacity = '0.5';
-                btn.textContent = '...';
+            acceptBtn.onclick = () => {
+                closeUI();
+                this.sendApprovedMessage({
+                    platform,
+                    conversationId: convId,
+                    message: currentDraft,
+                    sender: sender || 'Unknown',
+                    originalSuggestion: suggestion
+                });
+                resolve({ approved: true, message: currentDraft });
+            };
 
+            draftBtn.onclick = () => {
+                closeUI();
                 chrome.runtime.sendMessage({
-                    type: 'ONE_CLICK_EDIT',
+                    type: 'INSERT_MESSAGE',
                     data: {
-                        draft: currentDraft,
-                        editType: type,
                         platform: platform,
-                        conversationId: convId
-                    }
-                }, (response) => {
-                    // UI Feedback: Reset
-                    suggestionText.style.opacity = '1';
-
-                    if (type === 'polite') btn.textContent = '✨ Polite';
-                    if (type === 'shorter') btn.textContent = '✂️ Short';
-                    if (type === 'warmer') btn.textContent = '🔥 Warm';
-                    if (type === 'grammar') btn.textContent = '📝 Fix';
-
-                    if (response && response.success && response.suggestion) {
-                        currentDraft = response.suggestion;
-                        suggestionText.textContent = `"${currentDraft}"`;
-
-                        // Also update the hidden logic so that "Send Reply" sends the NEW draft
-                        // We need to update the onclick handler for Accept button to use the new draft
-                        const accept = document.getElementById('ps-accept');
-                        accept.onclick = () => {
-                            suggestionBox.style.opacity = '0';
-                            suggestionBox.style.transform = 'scale(0.95)';
-                            setTimeout(() => suggestionBox.remove(), 200);
-                            console.log(`PersonaSync AI: Sending edited draft: ${currentDraft}`);
-                            this.sendApprovedMessage({
-                                platform,
-                                conversationId: convId,
-                                message: currentDraft,
-                                sender: sender || 'Unknown',
-                                originalSuggestion: suggestion // Keep tracking original for feedback loop diffs
-                            });
-                            // Don't resolve here because we are inside the edit button handler, but the outer promise is waiting
-                        };
+                        message: currentDraft
                     }
                 });
-            };
-        });
-
-        // Explainer Logic
-        const explainBtn = document.getElementById('ps-explain');
-        const explainBox = document.getElementById('ps-explanation-box');
-        if (explainBtn && explainBox) {
-            explainBtn.innerHTML = '🔍'; // Initial icon
-            explainBtn.onclick = (e) => {
-                e.stopPropagation();
-                const isVisible = explainBox.style.display === 'block';
-                explainBox.style.display = isVisible ? 'none' : 'block';
-                explainBtn.innerHTML = isVisible ? '🔍' : '✖';
-                explainBtn.style.background = isVisible ? 'none' : 'rgba(161, 138, 255, 0.2)';
-            };
-        }
-
-        // Hover effects
-        const acceptBtn = document.getElementById('ps-accept');
-        const rejectBtn = document.getElementById('ps-reject');
-
-        acceptBtn.onmouseover = () => { acceptBtn.style.transform = 'translateY(-2px)'; acceptBtn.style.boxShadow = '0 6px 16px rgba(124, 92, 255, 0.4)'; };
-        acceptBtn.onmouseout = () => { acceptBtn.style.transform = 'translateY(0)'; acceptBtn.style.boxShadow = '0 4px 12px rgba(124, 92, 255, 0.3)'; };
-
-        rejectBtn.onmouseover = () => { rejectBtn.style.background = 'rgba(255, 255, 255, 0.1)'; rejectBtn.style.color = '#fff'; };
-        rejectBtn.onmouseout = () => { rejectBtn.style.background = 'rgba(255, 255, 255, 0.05)'; rejectBtn.style.color = '#ccc'; };
-
-        return new Promise(resolve => {
-            acceptBtn.onclick = () => {
-                suggestionBox.style.opacity = '0';
-                suggestionBox.style.transform = 'scale(0.95)';
-                setTimeout(() => suggestionBox.remove(), 200);
-                this.sendApprovedMessage({ platform, conversationId: convId, message: suggestion, sender: sender || 'Unknown', originalSuggestion: suggestion });
-                resolve({ approved: true, message: suggestion });
+                resolve({ approved: true, type: 'drafted', message: currentDraft });
             };
 
             rejectBtn.onclick = () => {
-                suggestionBox.style.opacity = '0';
-                setTimeout(() => suggestionBox.remove(), 200);
+                closeUI();
                 resolve({ approved: false });
             };
 
-            // Auto-dismiss
+            editBtns.forEach(btn => {
+                btn.onclick = async () => {
+                    const type = btn.dataset.type;
+                    suggestionText.style.opacity = '0.5';
+                    btn.textContent = '...';
+
+                    chrome.runtime.sendMessage({
+                        type: 'ONE_CLICK_EDIT',
+                        data: { draft: currentDraft, editType: type, platform: platform, conversationId: convId }
+                    }, (response) => {
+                        suggestionText.style.opacity = '1';
+                        if (type === 'polite') btn.textContent = '✨ Polite';
+                        if (type === 'shorter') btn.textContent = '✂️ Short';
+                        if (type === 'warmer') btn.textContent = '🔥 Warm';
+                        if (type === 'grammar') btn.textContent = '📝 Fix';
+
+                        if (response && response.success && response.suggestion) {
+                            currentDraft = response.suggestion;
+                            suggestionText.textContent = `"${currentDraft}"`;
+                        }
+                    });
+                };
+            });
+
+            if (explainBtn && explainBox) {
+                explainBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    const isVisible = explainBox.style.display === 'block';
+                    explainBox.style.display = isVisible ? 'none' : 'block';
+                    explainBtn.innerHTML = isVisible ? '🔍' : '✖';
+                    explainBtn.style.background = isVisible ? 'none' : 'rgba(161, 138, 255, 0.2)';
+                };
+            }
+
+            // Visual Polish & Hover Status
+            acceptBtn.onmouseover = () => { acceptBtn.style.transform = 'translateY(-2px)'; acceptBtn.style.boxShadow = '0 6px 16px rgba(124, 92, 255, 0.4)'; };
+            acceptBtn.onmouseout = () => { acceptBtn.style.transform = 'translateY(0)'; acceptBtn.style.boxShadow = '0 4px 12px rgba(124, 92, 255, 0.3)'; };
+
+            [draftBtn, rejectBtn].forEach(btn => {
+                if (!btn) return;
+                btn.onmouseover = () => {
+                    btn.style.background = 'rgba(255, 255, 255, 0.1)';
+                    if (btn === rejectBtn) btn.style.color = '#fff';
+                };
+                btn.onmouseout = () => {
+                    btn.style.background = btn === draftBtn ? 'rgba(124, 92, 255, 0.15)' : 'rgba(255, 255, 255, 0.05)';
+                    if (btn === rejectBtn) btn.style.color = '#ccc';
+                };
+            });
+
+            // Auto-dismiss after 45 seconds of inactivity
             setTimeout(() => {
                 if (document.getElementById('persona-sync-suggestion')) {
-                    suggestionBox.style.opacity = '0';
-                    setTimeout(() => suggestionBox.remove(), 500);
-                    resolve({ approved: false });
+                    closeUI(600);
+                    resolve({ approved: false, reason: 'timeout' });
                 }
-            }, 15000);
+            }, 45000);
         });
     }
 

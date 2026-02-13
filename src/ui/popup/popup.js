@@ -129,11 +129,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 			chrome.storage.sync.set({
 				uiPrefs: prefs,
+				approvalMode: els.toggleAutoReply?.checked ? 'auto-send' : 'manual',
 				safetyPolicy: els.safetyPolicySelect ? els.safetyPolicySelect.value : 'standard'
 			});
 		}
 
 		// 4. Global Event Listeners (Delegated)
+		if (els.toggleAutoReply) {
+			els.toggleAutoReply.addEventListener('change', () => {
+				saveSettings();
+				// Also notify SW to update live instance
+				chrome.runtime.sendMessage({
+					type: 'SET_APPROVAL_MODE',
+					data: { mode: els.toggleAutoReply.checked ? 'auto-send' : 'manual' }
+				});
+			});
+		}
+
 		if (els.emojiIntensity) {
 			els.emojiIntensity.addEventListener('input', (e) => {
 				utils.updateSliderGradient(els.emojiIntensity, e.target.value);

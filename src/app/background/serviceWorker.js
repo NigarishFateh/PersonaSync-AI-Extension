@@ -478,13 +478,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       (async () => {
         try {
           let tabId = sender?.tab?.id;
+
+          // If no tabId (e.g., from popup), find the best candidate for the platform
+          if (!tabId && message.data?.platform) {
+            const platform = message.data.platform;
+            const res = await new Promise(resolve => chrome.storage.local.get(['activeTabs'], resolve));
+            const activeTabs = res.activeTabs || {};
+
+            // Priority 1: Find tab with correct platform and most recent activity
+            const candidates = Object.entries(activeTabs)
+              .filter(([id, data]) => data.platform === platform)
+              .sort((a, b) => (b[1].timestamp || 0) - (a[1].timestamp || 0));
+
+            if (candidates.length > 0) {
+              tabId = parseInt(candidates[0][0]);
+            }
+          }
+
+          // Final fallback: platform-specific URL query
           if (!tabId && message.data?.platform === 'whatsapp') {
             const [tab] = await chrome.tabs.query({ url: '*://web.whatsapp.com/*', active: true });
             if (tab) tabId = tab.id;
-            if (!tabId) {
-              const [anyTab] = await chrome.tabs.query({ url: '*://web.whatsapp.com/*' });
-              if (anyTab) tabId = anyTab.id;
-            }
           }
           const result = await replyGenerator.handleApprovedMessage(message.data, tabId);
           sendResponse({ success: true, data: result });
@@ -497,7 +511,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case 'SET_APPROVAL_MODE':
       replyGenerator.setApprovalMode(message.data.mode);
-      chrome.storage.local.set({ approvalMode: message.data.mode }, () => {
+      chrome.storage.sync.set({ approvalMode: message.data.mode }, () => {
         sendResponse({ success: true });
       });
       return true;
