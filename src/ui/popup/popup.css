@@ -92,6 +92,8 @@ body {
   height: 600px !important;
   min-width: 420px !important;
   min-height: 600px !important;
+  max-width: 420px !important;
+  max-height: 600px !important;
   margin: 0 !important;
   padding: 0 !important;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;

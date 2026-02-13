@@ -23,51 +23,44 @@ if (!window.WhatsAppTxtParser) {
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
-	// 0. Onboarding Check
-	const onboardingStatus = await new Promise(resolve => {
-		chrome.storage.local.get(['onboardingComplete'], (result) => {
-			resolve(result.onboardingComplete);
+	try {
+		// 0. Onboarding Check
+		const onboardingStatus = await new Promise(resolve => {
+			chrome.storage.local.get(['onboardingComplete'], (result) => {
+				resolve(result.onboardingComplete);
+			});
 		});
-	});
 
-	if (!onboardingStatus) {
-		window.location.href = 'onboarding.html';
-		return;
-	}
+		if (!onboardingStatus) {
+			window.location.href = 'onboarding.html';
+			return;
+		}
 
-	// 1. Element Mapping
-	const ids = [
-		'toggleAutoSync', 'togglePrivacyShield', 'toggleAutoReply', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
-		'clearDataBtn', 'testGenerateBtn', 'testInput', 'testOutput', 'aiStatus',
-		'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn',
-		'styleOverrideSelect', 'emojiIntensity', 'responseSpeed', 'calibratePersonalityBtn', 'disabledChatsList',
-		'openStyleTrainingBtn',
-		'activeContextSection', 'activeContactName', 'activePlatformName', 'tuneContactBtn', 'modelSelect',
-		'maxRepliesPerHour', 'randomDelayMin', 'randomDelayMax', 'nonReplyChance', 'perConversationLimit', 'contactCategorySelect',
-		'frequentPhrasesList', 'commonEmojisList', 'addPhraseBtn', 'addEmojiBtn',
-		'statsMessages', 'statsReplies', 'statsAccuracy',
-		'importUserName', 'chatImportFile', 'importChatBtn', 'fileUploadTrigger', 'fileName',
-		'shareProfileBtn', 'importProfileBtn', 'viewWeeklyReportBtn',
-		'modePersonalBtn', 'modeTeamBtn', 'teamRoleSelect', 'teamRoleSection', 'importTeamRoleBtn',
-		'toggleNoAIZone', 'lockBadge', 'togglePersonalityLock', 'resetPersonalityBtn',
-		'forgetContactBtn', 'retentionDaysSelect', 'memoryCapacitySelect',
-		'consistencyScoreVal', 'consistencyBar', 'badgeContainer', 'voiceConceptInfo',
-		'importIdentityLabel', 'selectedUserName'
-	];
+		// 1. Element Mapping
+		const ids = [
+			'toggleAutoSync', 'togglePrivacyShield', 'toggleAutoReply', 'approvalModeSelect', 'toggleMasterSwitch', 'toggleDataCollection',
+			'clearDataBtn', 'testGenerateBtn', 'testInput', 'testOutput', 'aiStatus',
+			'syncNowBtn', 'exportBtnAlt', 'viewRiskStatsBtn', 'resetRiskMetricsBtn',
+			'styleOverrideSelect', 'emojiIntensity', 'responseSpeed', 'calibratePersonalityBtn', 'disabledChatsList',
+			'openStyleTrainingBtn',
+			'activeContextSection', 'activeContactName', 'activePlatformName', 'tuneContactBtn', 'modelSelect',
+			'maxRepliesPerHour', 'randomDelayMin', 'randomDelayMax', 'nonReplyChance', 'perConversationLimit', 'contactCategorySelect',
+			'frequentPhrasesList', 'commonEmojisList', 'addPhraseBtn', 'addEmojiBtn',
+			'statsMessages', 'statsReplies', 'statsAccuracy',
+			'importUserName', 'chatImportFile', 'importChatBtn', 'fileUploadTrigger', 'fileName',
+			'shareProfileBtn', 'importProfileBtn', 'viewWeeklyReportBtn',
+			'modePersonalBtn', 'modeTeamBtn', 'teamRoleSelect', 'teamRoleSection', 'importTeamRoleBtn',
+			'toggleNoAIZone', 'lockBadge', 'togglePersonalityLock', 'resetPersonalityBtn',
+			'forgetContactBtn', 'retentionDaysSelect', 'memoryCapacitySelect',
+			'consistencyScoreVal', 'consistencyBar', 'badgeContainer', 'voiceConceptInfo',
+			'importIdentityLabel', 'selectedUserName'
+		];
 
-	const els = {};
-	ids.forEach(id => {
-		const el = document.getElementById(id);
-		if (el) els[id] = el;
-	});
-
-	// ... (rest of code) ...
-
-	if (els.openStyleTrainingBtn) {
-		els.openStyleTrainingBtn.addEventListener('click', () => {
-			window.location.href = 'onboarding.html?mode=training';
+		const els = {};
+		ids.forEach(id => {
+			const el = document.getElementById(id);
+			if (el) els[id] = el;
 		});
-	}
 
 	// Duplicate code removed.
 	// Original definitions are located further down in the file.
@@ -1774,6 +1767,38 @@ document.addEventListener('DOMContentLoaded', async () => {
 	loadSettings();
 	initMemoryEditors();
 	initAI();
+	} catch (e) {
+		console.error('PersonaSync AI: Popup crashed during initialization', e);
+		try {
+			document.body.innerHTML = `
+				<div style="width:420px;height:600px;display:flex;align-items:center;justify-content:center;padding:16px;font-family:Inter,system-ui,-apple-system,sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);box-sizing:border-box;">
+					<div style="width:100%;background:rgba(255,255,255,0.85);border-radius:16px;padding:16px;box-shadow:0 12px 40px rgba(0,0,0,0.2);border:1px solid rgba(255,255,255,0.35);">
+						<div style="font-weight:800;font-size:16px;color:#0f172a;margin-bottom:8px;">Popup failed to load</div>
+						<div style="font-size:12px;color:#475569;line-height:1.4;margin-bottom:12px;">PersonaSync UI crashed during startup. Copy the error below and send it to the developer.</div>
+						<pre style="white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.3;background:#0b1220;color:#e5e7eb;padding:12px;border-radius:12px;max-height:320px;overflow:auto;">${(e && (e.stack || e.message)) ? String(e.stack || e.message).replace(/</g,'&lt;').replace(/>/g,'&gt;') : 'Unknown error'}</pre>
+						<div style="display:flex;gap:8px;margin-top:12px;">
+							<button id="psReloadBtn" style="flex:1;border:none;border-radius:12px;padding:10px 12px;font-weight:800;background:linear-gradient(135deg,#4F46E5,#8B5CF6);color:white;cursor:pointer;">Reload Popup</button>
+							<button id="psResetOnboardBtn" style="flex:1;border:1px solid rgba(0,0,0,0.12);border-radius:12px;padding:10px 12px;font-weight:800;background:rgba(255,255,255,0.9);color:#0f172a;cursor:pointer;">Reset Onboarding</button>
+						</div>
+					</div>
+				</div>
+			`;
+
+			const reloadBtn = document.getElementById('psReloadBtn');
+			if (reloadBtn) reloadBtn.onclick = () => window.location.reload();
+
+			const resetBtn = document.getElementById('psResetOnboardBtn');
+			if (resetBtn) {
+				resetBtn.onclick = () => {
+					chrome.storage.local.set({ onboardingComplete: false }, () => {
+						window.location.href = 'onboarding.html';
+					});
+				};
+			}
+		} catch (_) {
+			// ignore
+		}
+	}
 });
 
 const notificationStyles = `
