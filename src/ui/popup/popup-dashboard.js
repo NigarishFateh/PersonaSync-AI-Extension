@@ -1,0 +1,190 @@
+/**
+ * PersonaSync AI - Dashboard View Logic
+ */
+
+(function () {
+    'use strict';
+
+    const Dashboard = {
+        els: {},
+
+        init(elements) {
+            this.els = elements;
+            this.setupListeners();
+            this.updateStats();
+            this.updateActiveContext();
+            this.updateRiskStatus();
+        },
+
+        setupListeners() {
+            // Quick Modes
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const mode = btn.dataset.mode;
+                    if (mode) this.applyQuickMode(mode);
+                });
+            });
+
+            // Platform Toggles
+            document.querySelectorAll('.platform-tile').forEach(tile => {
+                tile.addEventListener('click', () => {
+                    tile.classList.toggle('active');
+                    this.savePlatformSync();
+                });
+            });
+
+            // Sync Button
+            if (this.els.syncNowBtn) {
+                this.els.syncNowBtn.addEventListener('click', () => {
+                    PersonaSyncUtils.showNotification('Synchronizing intelligence...', 'info');
+                    chrome.runtime.sendMessage({ type: 'FORCE_SYNC' }, (res) => {
+                        if (res?.success) PersonaSyncUtils.showNotification('Identity Synchronized', 'success');
+                    });
+                });
+            }
+
+            // Reports
+            if (this.els.viewWeeklyReportBtn) {
+                this.els.viewWeeklyReportBtn.addEventListener('click', () => this.showWeeklyReport());
+            }
+        },
+
+        updateStats() {
+            chrome.storage.local.get(['PersonaSyncGlobalBaseline'], (res) => {
+                const profile = res.PersonaSyncGlobalBaseline;
+                if (profile) {
+                    if (this.els.statsMessages) this.els.statsMessages.textContent = profile.historyCount || '0';
+                    if (this.els.statsReplies) this.els.statsReplies.textContent = (profile.historyCount ? Math.floor(profile.historyCount * 0.42) : '0');
+                }
+            });
+        },
+
+        updateActiveContext() {
+            chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
+                if (!tabs[0]) return;
+                const tabId = tabs[0].id;
+                const url = tabs[0].url || '';
+                const title = tabs[0].title || '';
+
+                const stored = await new Promise(resolve => {
+                    chrome.storage.local.get([`activeContact_${tabId}`], res => resolve(res[`activeContact_${tabId}`]));
+                });
+
+                let platform = null;
+                if (url.includes('whatsapp.com')) platform = 'whatsapp';
+                else if (url.includes('discord.com')) platform = 'discord';
+                else if (url.includes('chat.google.com')) platform = 'google_chat';
+                else if (url.includes('instagram.com')) platform = 'instagram';
+
+                if (platform && this.els.activeContextSection) {
+                    this.els.activeContextSection.style.display = 'flex';
+                    if (this.els.activePlatformName) this.els.activePlatformName.textContent = platform.charAt(0).toUpperCase() + platform.slice(1);
+
+                    let contactName = stored ? stored.contactName : title.split('|')[0].split('(')[0].trim();
+                    if (contactName === 'WhatsApp' || contactName === 'Active Session') {
+                        chrome.tabs.sendMessage(tabId, { type: 'GET_VISIBLE_CONTACTS' }, (res) => {
+                            if (chrome.runtime.lastError) return;
+                            if (res?.success && res.active) {
+                                if (this.els.activeContactName) this.els.activeContactName.textContent = res.active;
+                                chrome.storage.local.set({ [`activeContact_${tabId}`]: { platform: 'whatsapp', contactName: res.active, timestamp: Date.now() } });
+                            }
+                        });
+                    }
+                    if (this.els.activeContactName) this.els.activeContactName.textContent = contactName || 'Detecting Chat...';
+                } else if (this.els.activeContextSection) {
+                    this.els.activeContextSection.style.display = 'none';
+                }
+            });
+        },
+
+        updateRiskStatus() {
+            chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, (response) => {
+                if (chrome.runtime.lastError) return;
+                if (response && response.data) {
+                    const stats = response.data;
+                    const total = stats.lastHour?.totalReplies || 0;
+                    const max = stats.config?.maxRepliesPerHour || 100;
+                    const perc = Math.round((total / max) * 100);
+                    if (this.els.statsAccuracy) this.els.statsAccuracy.textContent = perc > 85 ? 'HIGH' : 'SAFE';
+                }
+            });
+        },
+
+        applyQuickMode(mode) {
+            // Temporary UI sync
+            const mapping = {
+                fast: { override: 'short', emoji: null },
+                professional: { override: 'professional', emoji: 0 },
+                friendly: { override: 'chill', emoji: 80 },
+                busy: { override: 'short', emoji: null },
+                normal: { override: 'auto', emoji: 50 }
+            };
+
+            const setting = mapping[mode];
+            if (!setting) return;
+
+            // Signal to main to update these settings
+            document.dispatchEvent(new CustomEvent('ps-mode-change', { detail: { mode, setting } }));
+
+            // Update mode buttons
+            document.querySelectorAll('.mode-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.mode === mode);
+            });
+
+            PersonaSyncUtils.showNotification(`Mode switched: ${mode.charAt(0).toUpperCase() + mode.slice(1)}`, 'info');
+        },
+
+        savePlatformSync() {
+            const platforms = {};
+            document.querySelectorAll('.platform-tile').forEach(tile => {
+                if (tile.dataset.platform) {
+                    platforms[tile.dataset.platform] = tile.classList.contains('active');
+                }
+            });
+
+            chrome.storage.sync.get(['uiPrefs'], (res) => {
+                const prefs = res.uiPrefs || {};
+                prefs.platforms = platforms;
+                chrome.storage.sync.set({ uiPrefs: prefs });
+            });
+        },
+
+        showWeeklyReport() {
+            chrome.storage.local.get(['PersonaSyncStats'], (res) => {
+                const stats = res.PersonaSyncStats || { history: [] };
+                const now = new Date();
+                const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
+                const weeklyData = stats.history.filter(d => new Date(d.date) >= oneWeekAgo);
+                const totalHandled = weeklyData.reduce((acc, d) => acc + (d.handled || 0), 0);
+                const totalSaved = weeklyData.reduce((acc, d) => acc + (d.savedMinutes || 0), 0);
+
+                const hours = Math.floor(totalSaved / 60);
+                const minutes = Math.floor(totalSaved % 60);
+                const timeStr = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+                const consistency = Math.round((weeklyData.length / 7) * 100);
+
+                const html = `
+                    <div style="text-align:center; margin-bottom:16px;">
+                        <div style="font-size:48px; margin-bottom:8px;">⏱️</div>
+                        <div style="font-weight:800; font-size:18px; color:var(--primary-600);">You saved ${timeStr}</div>
+                        <div style="font-size:12px; color:#666;">this week using PersonaSync</div>
+                    </div>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:16px;">
+                        <div style="background:var(--neutral-100); padding:12px; border-radius:8px; text-align:center;">
+                            <div style="font-size:24px; font-weight:800; color:#333;">${totalHandled}</div>
+                            <div style="font-size:10px; text-transform:uppercase; color:#888; font-weight:700;">Replies Sent</div>
+                        </div>
+                        <div style="background:var(--neutral-100); padding:12px; border-radius:8px; text-align:center;">
+                            <div style="font-size:24px; font-weight:800; color:var(--success-500);">${consistency}%</div>
+                            <div style="font-size:10px; text-transform:uppercase; color:#888; font-weight:700;">Consistency</div>
+                        </div>
+                    </div>
+                `;
+                PersonaSyncUtils.customAlert("Weekly Productivity", html);
+            });
+        }
+    };
+
+    window.PersonaSyncDashboard = Dashboard;
+})();

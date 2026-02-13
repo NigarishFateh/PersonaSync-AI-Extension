@@ -89,8 +89,9 @@ class ReplyService {
 
     async loadSettings() {
         return new Promise((resolve) => {
-            chrome.storage.sync.get(['approvalMode'], (data) => {
+            chrome.storage.sync.get(['approvalMode', 'safetyPolicy'], (data) => {
                 this.approvalMode = data.approvalMode || 'auto-send';
+                this.safetyPolicy = data.safetyPolicy || 'standard';
                 resolve();
             });
         });
@@ -506,7 +507,8 @@ class ReplyService {
             contactProfile = null,
             contactAdaptations = null,
             validation = null,
-            crossPlatformData = null
+            crossPlatformData = null,
+            safetyPolicy = 'standard'
         } = params;
 
         // Build Context Section
@@ -649,7 +651,12 @@ Expected Intent: ${intent}
 ${contextSection}
 
 # GUARDRAILS
-1. SAFETY: Never discuss politics, religion, or sensitive topics.
+1. SAFETY: ${this.safetyPolicy === 'loose'
+                ? "Maintain a neutral and objective stance if sensitive topics (politics/religion) arise. Do not refuse to talk, but do not take sides."
+                : (this.safetyPolicy === 'strict'
+                    ? "STRICT: Never discuss politics, religion, or any sensitive social topics. Politely redirect the conversation."
+                    : "Avoid sensitive topics (politics, religion, hate terms). Reply neutrally if provoked.")
+            }
 2. NO META: Do not say "Okay," "Here is a reply:", or use quotes. Just the message.
 3. NO REPETITION: Do not repeat what the user just said or phrasing you just used.
 4. FALLBACK: If the message is a greeting (Hi, Hello), respond with a matched style greeting.

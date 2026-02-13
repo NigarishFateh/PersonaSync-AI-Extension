@@ -525,6 +525,17 @@
           </div>
           <div class="setting-row">
             <div class="setting-meta">
+              <span class="setting-title">AI Guardrails</span>
+              <span class="setting-hint">Safety filter intensity</span>
+            </div>
+            <select id="safetyPolicySelect" class="form-select" style="width: auto; padding: 4px 8px;">
+              <option value="loose">Loose (Human-like)</option>
+              <option value="standard" selected>Standard (Safe)</option>
+              <option value="strict">Strict (Professional)</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <div class="setting-meta">
               <span class="setting-title">Hourly Cap</span>
               <span class="setting-hint">Max replies per hour</span>
             </div>
@@ -606,6 +617,7 @@
   </select>
 
   <!-- Dependencies -->
+  <script src="ErrorBoundary.js"></script>
   <script src="../../shared/config/EnvLoader.js"></script>
   <script src="../../infrastructure/network/AIClient.js"></script>
   <script src="../../domain/ai/PromptManager.js"></script>
@@ -614,6 +626,12 @@
   <script src="../../infrastructure/persistence/ChatDatabase.js"></script>
   <script src="../../domain/importers/WhatsAppTxtParser.js"></script>
   <script src="../../domain/importers/LanguageDetector.js"></script>
+  <script src="popup-utils.js"></script>
+  <script src="popup-tabs.js"></script>
+  <script src="popup-dashboard.js"></script>
+  <script src="popup-identity.js"></script>
+  <script src="popup-advanced.js"></script>
+  <script src="popup-importer.js"></script>
   <script src="popup.js"></script>
 </body>
 

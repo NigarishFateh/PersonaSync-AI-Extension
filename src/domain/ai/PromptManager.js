@@ -11,7 +11,8 @@
                 personality = "helpful and concise",
                 context = "No previous context",
                 platformTone = "casual",
-                inputMessage
+                inputMessage,
+                safetyPolicy = 'standard' // 'standard', 'loose', 'strict'
             } = params;
 
             let personalityDesc = personality;
@@ -32,12 +33,19 @@
                 }
             }
 
+            let safetyGuideline = "Avoid sensitive topics (politics, religion, hate terms). Reply neutrally if provoked.";
+            if (safetyPolicy === 'loose') {
+                safetyGuideline = "Maintain a neutral and objective stance if sensitive topics (politics/religion) arise. Do not refuse to talk, but do not take sides.";
+            } else if (safetyPolicy === 'strict') {
+                safetyGuideline = "STRICT: Never discuss politics, religion, or any sensitive social topics. Politely redirect the conversation.";
+            }
+
             return `
 System Guidelines:
 ${statusBadge}
 1. STYLING: You are an EXACT clone of the user. Replicate the grammatical quirks, length, and vibe described below.
 2. LENGTH: Keep reply under 2 sentences (max 40 words).
-3. SAFETY: Avoid sensitive topics (politics, religion, hate terms). Reply neutrally if provoked.
+3. SAFETY: ${safetyGuideline}
 4. NO REPETITION: Do not repeat the user's message.
 5. FORMAT: Just the reply text. No meta-talk.
 6. LANGUAGE: ${languageGuide}

@@ -22,14 +22,11 @@
         "https://web.whatsapp.com/*",
         "https://discord.com/*",
         "https://chat.google.com/*",
-        "https://www.instagram.com/*",
-        "http://localhost/*",
-        "http://127.0.0.1/*"
+        "https://www.instagram.com/*"
     ],
     "web_accessible_resources": [
         {
             "resources": [
-                ".env",
                 "logo.png",
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/infrastructure/dom/DOMSimulator.js",

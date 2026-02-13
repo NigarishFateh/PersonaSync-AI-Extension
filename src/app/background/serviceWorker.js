@@ -1,3 +1,4 @@
+importScripts('../../shared/utils/StorageSchema.js');
 importScripts('../../shared/config/EnvLoader.js');
 importScripts('../../infrastructure/network/AIClient.js');
 importScripts('../../domain/ai/LiteEngine.js');
@@ -22,19 +23,15 @@ importScripts('../../domain/analytics/SocialMetricsEngine.js');
 importScripts('../../shared/utils/RecoveryHandler.js');
 
 // Initialize services
-// personaSyncEngine is initialized in personalityEngine.js
 const replyGenerator = new ReplyService();
-const privacyManager = new PrivacyManager();
+const privacyManager = new PersonaSyncPrivacyManager();
 const riskMitigation = new RiskMitigation();
 const recoveryHandler = self.PersonaSyncRecoveryHandler;
 const socialMetrics = new PersonaSyncSocialMetrics(personaSyncDB);
 
-// Thread-safe lock for conversation updates to prevent race conditions in Bulk View
+// Thread-safe lock for conversation updates
 const conversationLocks = new Map();
 
-/**
- * Await any pending operations for a specific conversation
- */
 async function acquireConversationLock(platform, conversationId) {
   const lockKey = `${platform}:${conversationId}`;
   while (conversationLocks.has(lockKey)) {
@@ -42,9 +39,6 @@ async function acquireConversationLock(platform, conversationId) {
   }
 }
 
-/**
- * Register a pending operation for a specific conversation
- */
 function startConversationOp(platform, conversationId) {
   const lockKey = `${platform}:${conversationId}`;
   let resolve;
@@ -53,64 +47,58 @@ function startConversationOp(platform, conversationId) {
   return resolve;
 }
 
-/**
- * Unify conversation ID resolution across the entire service worker
- */
 function resolveConversationId(platform, data) {
   if (data.conversationId) return data.conversationId;
-
   switch (platform) {
-    case 'whatsapp':
-      return data.contact || data.sender || 'Unknown';
-    case 'discord':
-      return data.channel || data.sender || 'Unknown';
-    case 'instagram':
-      return data.threadId || data.contact || data.sender || 'Them';
-    case 'google_chat':
-      return data.chat || data.sender || 'Unknown';
-    default:
-      return 'default';
+    case 'whatsapp': return data.contact || data.sender || 'Unknown';
+    case 'discord': return data.channel || data.sender || 'Unknown';
+    case 'instagram': return data.threadId || data.contact || data.sender || 'Them';
+    case 'google_chat': return data.chat || data.sender || 'Unknown';
+    default: return 'default';
   }
 }
 
-// Check on startup if user has consented
-chrome.runtime.onStartup.addListener(() => {
-  privacyManager.loadSettings().then(() => {
-    if (!privacyManager.consentGiven) {
-      console.log('PersonaSync AI: User consent not yet given - will show disclosure on popup open');
-    }
-  });
-});// Installation event
-chrome.runtime.onInstalled.addListener((details) => {
-  console.log('PersonaSync AI: Extension installed/updated', details.reason);
+// 1. Sender Validation Utility
+const ALLOWED_ORIGINS = [
+  'https://web.whatsapp.com',
+  'https://discord.com',
+  'https://chat.google.com',
+  'https://www.instagram.com'
+];
 
-  // Initialize database
-  personaSyncDB.init()
-    .then(() => console.log('PersonaSync AI: Database initialized during installation'))
-    .catch(err => console.error('PersonaSync AI: Database initialization failed', err));
+function isSenderAuthorized(sender) {
+  if (!sender.tab) return true; // Internal or popup
+  const url = sender.tab.url;
+  return ALLOWED_ORIGINS.some(origin => url.startsWith(origin));
+}
 
-  // Initialize default storage
-  chrome.storage.local.set({
-    isEnabled: true,
-    activeTabs: {},
-    platforms: {
-      whatsapp: { enabled: true, personas: [] },
-      discord: { enabled: true, personas: [] },
-      google_chat: { enabled: true, personas: [] },
-      instagram: { enabled: true, personas: [] }
-    },
-    settings: {
-      autoSync: true,
-      notifications: true,
-      approvalMode: 'auto-send'
-    }
-  }, () => {
-    console.log('PersonaSync AI: Default settings initialized in local storage');
-  });
+// 2. Startup Initialization
+chrome.runtime.onStartup.addListener(async () => {
+  try {
+    await PersonaSyncStorage.initialize();
+    await PersonaSyncStorage.migrate();
+    await privacyManager.loadSettings();
+  } catch (e) {
+    console.error('PersonaSync AI: Startup initialization failed', e);
+  }
 });
 
-// Message listener for communication between content scripts and popup
+chrome.runtime.onInstalled.addListener(async (details) => {
+  console.log('PersonaSync AI: Extension installed/updated', details.reason);
+  await PersonaSyncStorage.initialize();
+  await PersonaSyncStorage.migrate();
+  await personaSyncDB.init()
+    .then(() => console.log('PersonaSync AI: Database initialized'))
+    .catch(err => console.error('PersonaSync AI: Database init failed', err));
+});
+
+// Message listener
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (!isSenderAuthorized(sender)) {
+    console.warn('PersonaSync AI: Unauthorized message from', sender.tab?.url);
+    sendResponse({ success: false, error: 'Unauthorized origin' });
+    return;
+  }
   console.log('PersonaSync AI: Message received', message.type);
 
   switch (message.type) {

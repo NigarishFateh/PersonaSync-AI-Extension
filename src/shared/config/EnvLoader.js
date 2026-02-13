@@ -8,6 +8,13 @@
     'use strict';
 
     const EnvLoader = {
+        DEBUG: false,
+
+        // Helper for logging
+        log(...args) {
+            if (this.DEBUG) console.log('PersonaSync AI: [EnvLoader]', ...args);
+        },
+
         // Load environment variable from chrome.storage.local
         async getEnvVar(key, defaultValue = null) {
             // Try process.env (Node.js environment)
@@ -55,7 +62,7 @@
             if (typeof chrome !== 'undefined' && chrome.storage) {
                 const storageKey = `PERSONASYNC_${provider.toUpperCase()}_API_KEY`;
                 chrome.storage.local.set({ [storageKey]: key }, () => {
-                    console.log(`PersonaSync AI: Saved ${provider} API key to storage`);
+                    this.log(`Saved ${provider} API key to storage`);
                 });
             }
         },
@@ -68,100 +75,21 @@
             }
         },
 
-        // Load from .env file content (for development)
-        // Load from .env file content (for development)
-        async loadFromEnvContent(envContent) {
-            if (!envContent) {
-                console.warn('PersonaSync AI: No .env content to load');
-                return;
-            }
-
-            console.log('PersonaSync AI: Raw .env content snippet:', envContent.substring(0, 100).replace(/\n/g, '\\n') + '...');
-
-            const envData = {};
-            const lines = envContent.split(/\r?\n/);
-            console.log(`PersonaSync AI: Splitting .env into ${lines.length} lines`);
-
-            lines.forEach((line, index) => {
-                const trimmedLine = line.trim();
-                // Skip comments and empty lines
-                if (trimmedLine.startsWith('#') || !trimmedLine) return;
-
-                // Parse KEY=VALUE format
-                const match = trimmedLine.match(/^([^=]+)=(.*)$/);
-                if (match) {
-                    const key = match[1].trim();
-                    const value = match[2].trim().replace(/^["']|["']$/g, '');
-
-                    console.log(`PersonaSync AI: Line ${index + 1} - Found candidate key: "${key}"`);
-
-                    // Extract provider name from key (e.g., "GROQ_API_KEY" -> "GROQ")
-                    const providerMatch = key.match(/^(\w+)_API_KEY$/);
-                    if (providerMatch) {
-                        const provider = providerMatch[1].toLowerCase();
-                        const storageKey = `PERSONASYNC_${provider.toUpperCase()}_API_KEY`;
-                        envData[storageKey] = value;
-                        console.log(`PersonaSync AI: Successfully parsed [${provider}] key. Storage key will be: ${storageKey}`);
-                    } else {
-                        console.log(`PersonaSync AI: Line ${index + 1} - Key "${key}" does not match PROVIDER_API_KEY pattern`);
-                    }
-                } else {
-                    console.log(`PersonaSync AI: Line ${index + 1} - Line "${trimmedLine}" does not match KEY=VALUE format`);
-                }
-            });
-
-            const keyCount = Object.keys(envData).length;
-            if (keyCount > 0) {
-                console.log(`PersonaSync AI: Preparing to save ${keyCount} keys to chrome.storage.local:`, Object.keys(envData));
-                return new Promise((resolve) => {
-                    chrome.storage.local.set(envData, () => {
-                        if (chrome.runtime.lastError) {
-                            console.error('PersonaSync AI: Error saving keys to storage:', chrome.runtime.lastError.message);
-                        } else {
-                            console.log('PersonaSync AI: Successfully saved keys to chrome.storage.local');
-                        }
-                        resolve();
-                    });
-                });
-            } else {
-                console.warn('PersonaSync AI: No valid API keys found in the provided .env content');
-            }
-        },
-
-        // Initialize by loading from .env file
+        // Initialize - verify existing keys
         async initialize() {
-            if (this._initializing) {
-                console.log('PersonaSync AI: EnvLoader is already initializing, waiting for existing promise...');
-                return this._initializing;
-            }
+            if (this._initializing) return this._initializing;
 
             this._initializing = (async () => {
                 try {
-                    console.log('PersonaSync AI: [Initialize] Starting sequence...');
-                    const envUrl = chrome.runtime.getURL('.env');
-                    console.log('PersonaSync AI: [Initialize] Fetching from:', envUrl);
-
-                    const response = await fetch(envUrl);
-                    console.log('PersonaSync AI: [Initialize] Fetch result status:', response.status, response.statusText);
-
-                    if (response.ok) {
-                        const envContent = await response.text();
-                        console.log(`PersonaSync AI: [Initialize] Fetched content length: ${envContent.length} bytes`);
-                        await this.loadFromEnvContent(envContent);
+                    const keys = await this.getApiKeys();
+                    const providersFound = Object.keys(keys).filter(p => !!keys[p]);
+                    if (providersFound.length > 0) {
+                        this.log('Active providers found:', providersFound);
                     } else {
-                        console.warn(`PersonaSync AI: [Initialize] Failed to fetch .env (status: ${response.status})`);
+                        this.log('No API keys found in storage.');
                     }
                 } catch (error) {
-                    console.error('PersonaSync AI: [Initialize] Fatal error during initialization:', error);
-                }
-
-                // Final verification
-                const keys = await this.getApiKeys();
-                const providersFound = Object.keys(keys).filter(p => !!keys[p]);
-                console.log('PersonaSync AI: [Initialize] Final verification - found keys for:', providersFound);
-
-                if (providersFound.length === 0) {
-                    console.error('PersonaSync AI: [Initialize] CRITICAL - No API keys were loaded even after initialization sequence!');
+                    if (this.DEBUG) console.error('PersonaSync AI: [EnvLoader] Init failed', error);
                 }
             })();
             return this._initializing;
@@ -175,11 +103,7 @@
 
     if (globalScope) {
         globalScope.PersonaSyncEnvLoader = EnvLoader;
-        console.log('PersonaSync AI: Environment Loader defined');
-
-        // Auto-initialize
-        EnvLoader.initialize().catch(err => {
-            console.error('PersonaSync AI: Failed to auto-initialize EnvLoader:', err);
-        });
+        // Auto-initialize silently
+        EnvLoader.initialize();
     }
 })();

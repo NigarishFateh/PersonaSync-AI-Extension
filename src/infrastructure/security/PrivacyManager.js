@@ -105,8 +105,6 @@ class PrivacyManager {
             const url = args[0] instanceof Request ? args[0].url : args[0];
 
             const isSafeUrl =
-                url.includes('localhost') ||
-                url.includes('127.0.0.1') ||
                 url.includes('chrome-extension://') ||
                 url.includes('api.groq.com') ||
                 url.includes('generativelanguage.googleapis.com') ||
