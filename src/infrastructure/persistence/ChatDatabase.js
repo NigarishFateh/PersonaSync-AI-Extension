@@ -7,8 +7,9 @@ const DB_NAME = 'PersonaSyncHistory';
 const STORE_NAME = 'messages';
 const PROFILE_STORE = 'profiles';
 const METADATA_STORE = 'behavioral_metadata';
+const IDENTITY_STORE = 'identity_links';
 const MAX_MESSAGES_PER_PLATFORM = 2000;
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 class ChatDatabase {
     constructor() {
@@ -59,6 +60,11 @@ class ChatDatabase {
 
                 if (!db.objectStoreNames.contains(METADATA_STORE)) {
                     db.createObjectStore(METADATA_STORE, { keyPath: 'key' });
+                }
+
+                if (!db.objectStoreNames.contains(IDENTITY_STORE)) {
+                    const store = db.createObjectStore(IDENTITY_STORE, { keyPath: 'linkId' });
+                    store.createIndex('identityId', 'identityId', { unique: false });
                 }
             };
         });
@@ -457,6 +463,76 @@ class ChatDatabase {
         }
 
         return { added, skipped };
+    }
+
+    /**
+     * Link two profiles together as the same identity
+     */
+    async linkIdentity(platform, conversationId, identityId) {
+        if (!this.db) await this.init();
+        const linkId = `${platform}:${conversationId}`;
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([IDENTITY_STORE], 'readwrite');
+            const store = transaction.objectStore(IDENTITY_STORE);
+            const request = store.put({
+                linkId,
+                platform,
+                conversationId,
+                identityId,
+                updatedAt: Date.now()
+            });
+            request.onsuccess = () => resolve(true);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    /**
+     * Remove a link
+     */
+    async unlinkIdentity(platform, conversationId) {
+        if (!this.db) await this.init();
+        const linkId = `${platform}:${conversationId}`;
+        return new Promise((resolve, reject) => {
+            const transaction = this.db.transaction([IDENTITY_STORE], 'readwrite');
+            const store = transaction.objectStore(IDENTITY_STORE);
+            const request = store.delete(linkId);
+            request.onsuccess = () => resolve(true);
+            request.onerror = () => reject(request.error);
+        });
+    }
+
+    /**
+     * Get all profiles linked to the same identity as the current one
+     */
+    async getLinkedProfiles(platform, conversationId) {
+        if (!this.db) await this.init();
+        const linkId = `${platform}:${conversationId}`;
+
+        // 1. Get identityId for current profile
+        const identityRecord = await new Promise((resolve) => {
+            const transaction = this.db.transaction([IDENTITY_STORE], 'readonly');
+            const store = transaction.objectStore(IDENTITY_STORE);
+            const request = store.get(linkId);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => resolve(null);
+        });
+
+        if (!identityRecord) return [];
+
+        // 2. Get all other links for this identityId
+        return new Promise((resolve) => {
+            const transaction = this.db.transaction([IDENTITY_STORE], 'readonly');
+            const store = transaction.objectStore(IDENTITY_STORE);
+            const index = store.index('identityId');
+            const request = index.getAll(identityRecord.identityId);
+
+            request.onsuccess = () => {
+                // Filter out the current one
+                const matches = (request.result || []).filter(m => m.linkId !== linkId);
+                resolve(matches);
+            };
+            request.onerror = () => resolve([]);
+        });
     }
 
     /**

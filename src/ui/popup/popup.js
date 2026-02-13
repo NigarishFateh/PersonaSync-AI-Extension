@@ -88,6 +88,147 @@ document.addEventListener('DOMContentLoaded', async () => {
 			}, 1000);
 		}
 
+		// Identity Linking and Tuning UI (moved from a module or intended for main scope)
+		if (els.linkIdentityBtn) {
+			els.linkIdentityBtn.onclick = () => openLinkModal();
+		}
+
+		if (els.tuneContactBtn) {
+			els.tuneContactBtn.onclick = () => {
+				// TODO: Open advanced tuning modal (future)
+				utils.showNotification('Advanced tuning coming soon!', 'info');
+			};
+		}
+
+		async function openLinkModal() {
+			const utils = window.PersonaSyncUtils;
+
+			// Get active tab and context dynamically
+			const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+			if (!tab) return;
+
+			const res = await chrome.storage.local.get(['activeContexts']);
+			const context = res.activeContexts?.[tab.id];
+
+			if (!context || !context.contactName) {
+				utils.showNotification("No active chat detected.", "warning");
+				return;
+			}
+
+			const platform = context.platform;
+			const contactName = context.contactName;
+
+			// reuse the custom modal
+			const modal = document.getElementById('customModal');
+			const content = modal.querySelector('.modal-content');
+			const title = modal.querySelector('h3');
+			const actions = modal.querySelector('.modal-actions');
+
+			modal.classList.add('visible');
+			title.textContent = `Link Identity for ${contactName}`;
+			content.innerHTML = '<div style="padding:20px; text-align:center;">Loading profiles...</div>';
+			actions.innerHTML = '<button onclick="document.getElementById(\'customModal\').classList.remove(\'visible\')" class="action-btn secondary">Close</button>';
+
+			try {
+				// Fetch current links
+				const linksProm = new Promise(resolve =>
+					chrome.runtime.sendMessage({
+						type: 'GET_LINKED_IDENTITIES',
+						data: { platform, conversationId: contactName }
+					}, resolve)
+				);
+
+				// Fetch all profiles (candidates)
+				const allProm = new Promise(resolve =>
+					chrome.runtime.sendMessage({ type: 'GET_ALL_PROFILES' }, resolve)
+				);
+
+				const [linksRes, allRes] = await Promise.all([linksProm, allProm]);
+
+				const linked = linksRes?.links || [];
+				const candidates = allRes?.profiles || [];
+
+				// Build UI
+				let html = `<div style="text-align:left; font-size:12px;">`;
+
+				// Active Links Section
+				if (linked.length > 0) {
+					html += `<div style="margin-bottom:12px;">
+            <div style="font-weight:700; margin-bottom:4px;">Connected Profiles:</div>
+            ${linked.map(l => `
+              <div style="display:flex; justify-content:space-between; align-items:center; background:var(--primary-50); padding:6px; border-radius:6px; margin-bottom:4px;">
+                <span>${l.platform} / ${l.conversationId}</span>
+                <button class="unlink-btn" data-platform="${l.platform}" data-id="${l.conversationId}" style="border:none; background:none; cursor:pointer; color:red;">❌</button>
+              </div>
+            `).join('')}
+          </div>`;
+				} else {
+					html += `<div style="margin-bottom:12px; color:var(--neutral-500);">No other profiles linked yet.</div>`;
+				}
+
+				// Link New Section
+				html += `<div style="border-top:1px solid var(--neutral-200); paddingTop:12px; margin-top:12px;">
+          <div style="font-weight:700; margin-bottom:4px;">Link Another Profile:</div>
+          <select id="linkCandidateSelect" style="width:100%; padding:6px; margin-bottom:8px; border-radius:6px; border:1px solid var(--neutral-300);">
+            <option value="">Select a profile...</option>
+            ${candidates
+						.filter(c => !(c.platform === platform && (c.contactName || c.conversationId) === contactName)) // Exclude self
+						.filter(c => !linked.some(l => l.platform === c.platform && l.conversationId === (c.contactName || c.conversationId))) // Exclude already linked
+						.map(c => `<option value="${c.platform}|${c.contactName || c.conversationId}">[${c.platform}] ${c.contactName || c.conversationId}</option>`)
+						.join('')}
+          </select>
+          <button id="confirmLinkBtn" class="action-btn primary" style="width:100%;">Link Selected Profile</button>
+        </div>
+        </div>`;
+
+				content.innerHTML = html;
+
+				// event listeners for the dynamic content
+				content.querySelectorAll('.unlink-btn').forEach(btn => {
+					btn.onclick = async () => {
+						const p = btn.dataset.platform;
+						const id = btn.dataset.id;
+						await new Promise(r => chrome.runtime.sendMessage({
+							type: 'UNLINK_IDENTITY',
+							data: { targetPlatform: p, targetId: id }
+						}, r));
+						openLinkModal(); // Refresh
+					};
+				});
+
+				const confirmBtn = content.querySelector('#confirmLinkBtn');
+				if (confirmBtn) {
+					confirmBtn.onclick = async () => {
+						const val = content.querySelector('#linkCandidateSelect').value;
+						if (!val) return;
+						const [targetPlatform, targetId] = val.split('|');
+
+						let myIdentityId = linked.length > 0 ? linked[0].identityId : null;
+
+						if (!myIdentityId) {
+							// Create one for ME
+							const res = await new Promise(r => chrome.runtime.sendMessage({
+								type: 'LINK_IDENTITY',
+								data: { targetPlatform: platform, targetId: contactName } // Create new ID
+							}, r));
+							myIdentityId = res.identityId;
+						}
+
+						// Now link target
+						await new Promise(r => chrome.runtime.sendMessage({
+							type: 'LINK_IDENTITY',
+							data: { targetPlatform, targetId, identityId: myIdentityId }
+						}, r));
+
+						openLinkModal(); // Refresh
+					};
+				}
+
+			} catch (err) {
+				content.innerHTML = `<div style="color:red;">Error: ${err.message}</div>`;
+			}
+		}
+
 		function loadSettings() {
 			chrome.storage.sync.get(['uiPrefs', 'approvalMode', 'safetyPolicy'], (res) => {
 				const schema = window.PersonaSyncStorage?.SYNC_DEFAULTS?.uiPrefs || {};

@@ -15,12 +15,12 @@ class CrossPlatformContextManager {
     /**
      * Get relevant cross-platform context for a conversation
      * @param {string} currentPlatform - e.g. 'whatsapp'
-     * @param {string} contactName - e.g. 'Alice Wonderland'
+     * @param {string} conversationId - e.g. 'Alice Wonderland' (the primary ID used in DB)
      */
-    async getCrossPlatformContext(currentPlatform, contactName) {
-        if (!contactName || contactName.length < 3) return null;
+    async getCrossPlatformContext(currentPlatform, conversationId) {
+        if (!conversationId) return null;
 
-        const cacheKey = `${currentPlatform}:${contactName}`;
+        const cacheKey = `${currentPlatform}:${conversationId}`;
         if (this.cache.has(cacheKey)) {
             const cached = this.cache.get(cacheKey);
             if (Date.now() - cached.timestamp < this.CACHE_TTL) {
@@ -29,45 +29,70 @@ class CrossPlatformContextManager {
         }
 
         try {
-            console.log(`PersonaSync AI: [CrossPlatform] Searching for matches for '${contactName}' on other platforms...`);
+            console.log(`PersonaSync AI: [CrossPlatform] Searching context for '${conversationId}' on other platforms...`);
 
-            // 1. Find matching profiles
-            // We use the new database method to find profiles with similar normalized names
-            const profiles = await personaSyncDB.findCrossPlatformProfiles(contactName, currentPlatform);
+            // 1. Strong Link (Explicit Identity)
+            const linkedProfiles = await personaSyncDB.getLinkedProfiles(currentPlatform, conversationId);
+            let match = null;
 
-            if (!profiles || profiles.length === 0) {
+            if (linkedProfiles && linkedProfiles.length > 0) {
+                // Use the first linked profile (or the one with most recent activity if we had that metadata)
+                // Linked profiles structure check: the DB returns { linkId, platform, conversationId, identityId }
+                // We need to fetch the actual profile or metadata to know which one is best? 
+                // Any linked profile is valid. Let's pick the first one from a *different* platform.
+
+                const other = linkedProfiles.find(p => p.platform !== currentPlatform);
+                if (other) {
+                    console.log(`PersonaSync AI: [CrossPlatform] Found explicit link: ${other.platform}/${other.conversationId}`);
+                    match = {
+                        platform: other.platform,
+                        name: other.conversationId,
+                        source: 'linked'
+                    };
+                }
+            }
+
+            // 2. Weak Link (Fuzzy Search Fallback)
+            // Only if no strong link is found
+            if (!match) {
+                const profiles = await personaSyncDB.findCrossPlatformProfiles(conversationId, currentPlatform);
+                if (profiles && profiles.length > 0) {
+                    // Sort by last activity if available
+                    const best = profiles.sort((a, b) => {
+                        const timeA = a.metadata?.lastActivity || 0;
+                        const timeB = b.metadata?.lastActivity || 0;
+                        return timeB - timeA;
+                    })[0];
+
+                    if (best) {
+                        console.log(`PersonaSync AI: [CrossPlatform] Found fuzzy match: ${best.platform}/${best.conversationId}`);
+                        match = {
+                            platform: best.platform,
+                            name: best.contactName || best.conversationId,
+                            source: 'inferred' // Flag as inferred so we can treat it with caution
+                        };
+                    }
+                }
+            }
+
+            if (!match) {
                 this.cache.set(cacheKey, { data: null, timestamp: Date.now() });
                 return null;
             }
 
-            // 2. Aggregate Context
-            // Limit to the most recent active platform to avoid context overload
-            // Sort by last activity if available (metadata.lastFeedback.timestamp) or just pick the first match
-            const bestMatch = profiles.sort((a, b) => {
-                const timeA = a.metadata?.lastActivity || 0;
-                const timeB = b.metadata?.lastActivity || 0;
-                return timeB - timeA;
-            })[0];
-
-            if (!bestMatch) return null;
-
-            const otherPlatform = bestMatch.platform;
-            const otherName = bestMatch.contactName || bestMatch.conversationId;
-
-            console.log(`PersonaSync AI: [CrossPlatform] Found match on ${otherPlatform} (${otherName})`);
-
-            // 3. Fetch recent messages from that match
-            const messages = await personaSyncDB.getMessages(otherPlatform, otherName, 5);
+            // 3. Fetch recent messages from the match
+            const messages = await personaSyncDB.getMessages(match.platform, match.name, 10); // Fetch a few more for better context
             if (!messages || messages.length === 0) return null;
 
             // 4. Summarize
-            const summary = this.summarizeContext(messages, otherPlatform);
+            const summary = this.summarizeContext(messages, match.platform);
 
             const result = {
-                sourcePlatform: otherPlatform,
-                matchName: otherName,
+                sourcePlatform: match.platform,
+                matchName: match.name,
                 summary: summary,
-                msgCount: messages.length
+                msgCount: messages.length,
+                matchType: match.source
             };
 
             this.cache.set(cacheKey, { data: result, timestamp: Date.now() });

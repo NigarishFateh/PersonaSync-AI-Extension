@@ -518,6 +518,69 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       });
       return true;
 
+    case 'RECORD_PRODUCTIVITY_STAT':
+      (async () => {
+        try {
+          // Defer to avoid blocking
+          setTimeout(() => {
+            recordProductivityStat(message.data.messageLength, message.data.timestamp);
+          }, 0);
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'LINK_IDENTITY':
+      (async () => {
+        try {
+          const { targetPlatform, targetId, identityName } = message.data;
+          // We use the identityName (or a UUID) as the shared 'identityId'
+          // If we are linking A to B, we need to know if B already has an identityId.
+          // For simplicity in this version, we'll use a user-provided or generated identityId.
+
+          const identityId = message.data.identityId || crypto.randomUUID();
+
+          await personaSyncDB.linkIdentity(targetPlatform, targetId, identityId);
+          console.log(`PersonaSync AI: Linked ${targetPlatform}/${targetId} to identity ${identityId}`);
+
+          sendResponse({ success: true, identityId });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'UNLINK_IDENTITY':
+      (async () => {
+        try {
+          const { targetPlatform, targetId } = message.data;
+          await personaSyncDB.unlinkIdentity(targetPlatform, targetId);
+          console.log(`PersonaSync AI: Unlinked ${targetPlatform}/${targetId}`);
+          sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'GET_LINKED_IDENTITIES':
+      (async () => {
+        try {
+          const { platform, conversationId } = message.data;
+          const links = await personaSyncDB.getLinkedProfiles(platform, conversationId);
+
+          // Also fetch suggestions if no links found? 
+          // For now, just return what we have.
+
+          sendResponse({ success: true, links });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
     case 'FORCE_SYNC':
       (async () => {
         try {
@@ -525,6 +588,17 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           // For now, just ensure db is init
           await personaSyncDB.init();
           sendResponse({ success: true });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'GET_ALL_PROFILES':
+      (async () => {
+        try {
+          const profiles = await personaSyncDB.getAllProfiles();
+          sendResponse({ success: true, profiles });
         } catch (error) {
           sendResponse({ success: false, error: error.message });
         }
