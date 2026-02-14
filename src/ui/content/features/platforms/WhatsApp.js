@@ -116,7 +116,8 @@
                 node.querySelector('span');
 
             // Fallback: Check direct text content if no spans found
-            let text = (textNode?.textContent || node.textContent || '').trim();
+            // FIXED: Do NOT use node.textContent blindly as it captures metadata (time, checks, etc.)
+            let text = (textNode?.textContent || '').trim();
 
             // v1.2: Strip trailing timestamps which cause hash drift (e.g. "Hello 8:00 PM" -> "Hello")
             text = text.replace(/\s+\d{1,2}:\d{2}\s?(AM|PM)?$/i, '');
@@ -174,10 +175,16 @@
                 node.getAttribute?.('data-id')?.includes?.('true');
 
             // Extraction of WhatsApp unique message ID
-            const messageId = node.getAttribute?.('data-id') ||
+            let messageId = node.getAttribute?.('data-id') ||
                 node.closest('[data-id]')?.getAttribute('data-id') ||
                 node.getAttribute?.('data-testid') ||
                 node.closest('[data-testid]')?.getAttribute('data-testid');
+
+            // FIX: Ignore unstable IDs containing @lid (Link Device ID?) which rotate and cause loops
+            if (messageId && messageId.includes('@lid')) {
+                // console.warn('PersonaSync AI: [WhatsApp] Ignoring unstable @lid message ID:', messageId);
+                messageId = null;
+            }
 
             if (!messageId) {
                 // Warning: Without ID, we rely on content hash which drifts with time
@@ -186,10 +193,29 @@
 
             // Determine sender
             let sender = 'Unknown';
+            // Look down, on self, AND UP (closest) for the metadata
             const metaNode = node.querySelector('[data-pre-plain-text]') ||
-                (node.getAttribute?.('data-pre-plain-text') ? node : null);
-            // ...
-            // (sender logic unchanged)
+                (node.getAttribute?.('data-pre-plain-text') ? node : null) ||
+                node.closest?.('[data-pre-plain-text]');
+
+            if (metaNode) {
+                const rawPre = metaNode.getAttribute('data-pre-plain-text') || '';
+                // Format: "[10:30, 1/1/2024] Sender Name: "
+                const closingBracket = rawPre.indexOf(']');
+                if (closingBracket !== -1) {
+                    let extracted = rawPre.substring(closingBracket + 1).trim();
+                    if (extracted.endsWith(':')) {
+                        extracted = extracted.slice(0, -1).trim();
+                    }
+                    if (extracted) sender = extracted;
+                }
+            }
+
+            // Fallback for outgoing messages if sender is still unknown
+            // (isOutgoing might be determined via class/data-id above)
+            if (sender === 'Unknown' && isOutgoing) {
+                sender = 'You';
+            }
 
             // Override isOutgoing if data-id explicitly marks it
             if (messageId && messageId.includes && messageId.includes('true')) {
@@ -331,7 +357,10 @@
                 const root = document.body || document.documentElement;
 
                 // 1. Find the compose box with multiple fallbacks
-                const inputSelectors = WHATSAPP_CONFIG.selectors.input.split(',').map(s => s.trim());
+                // 1. Find the compose box with multiple fallbacks
+                const inputSelectors = Array.isArray(WHATSAPP_CONFIG.selectors.input)
+                    ? WHATSAPP_CONFIG.selectors.input
+                    : WHATSAPP_CONFIG.selectors.input.split(',').map(s => s.trim());
                 let input = null;
                 for (const sel of inputSelectors) {
                     const els = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
@@ -605,7 +634,10 @@
                     const root = document.getElementById('main') || document.body;
 
                     // Use config selectors but also try broad contenteditable detection immediately if defined ones fail
-                    const inputSelectors = WHATSAPP_CONFIG.selectors.input.split(',').map(s => s.trim());
+                    // Use config selectors but also try broad contenteditable detection immediately if defined ones fail
+                    const inputSelectors = Array.isArray(WHATSAPP_CONFIG.selectors.input)
+                        ? WHATSAPP_CONFIG.selectors.input
+                        : WHATSAPP_CONFIG.selectors.input.split(',').map(s => s.trim());
 
                     // Attempt to find the input element using the attachment UI helper
                     let el = window.PersonaSyncAttachmentUI.findComposeBox(inputSelectors, root);

@@ -198,7 +198,10 @@
 
             // Primary key: Use platform-provided message ID if available
             if (messageId && !messageId.startsWith('synthetic')) {
-                return `${this.config.platform}|ID|${messageId}`;
+                const key = `${this.config.platform}|ID|${messageId}`;
+                // DIAGNOSTIC LOG: Stable ID Key
+                console.error(`[KeyGen] Uses ID: ${messageId} Key: ${key} Bulk: ${this.bulkModeActive}`);
+                return key;
             }
 
             // Fallback: Lexical Fingerprint
@@ -222,7 +225,7 @@
             const key = `${this.config.platform}|FINGERPRINT|${sender.toLowerCase()}|${hash}`;
 
             // DIAGNOSTIC LOG: Unstable Key Detection
-            console.warn(`[KeyGen] Text: "${normalizedText.substring(0, 20)}..." Hash: ${hash} Key: ${key} Bulk: ${this.bulkModeActive}`);
+            console.error(`[KeyGen] Uses FP: Text: "${normalizedText.substring(0, 20)}..." Sender: "${sender}" Hash: ${hash} Key: ${key} Bulk: ${this.bulkModeActive}`);
 
             return key;
         }

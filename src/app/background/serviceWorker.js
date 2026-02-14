@@ -32,6 +32,13 @@ const recoveryHandler = self.PersonaSyncRecoveryHandler;
 const socialMetrics = new PersonaSyncSocialMetrics(personaSyncDB);
 const scrubbingUtils = self.PersonaSyncScrubbingUtils;
 
+// Force Storage Migration & Initialization
+if (typeof PersonaSyncStorage !== 'undefined') {
+  PersonaSyncStorage.initialize().then(() => {
+    PersonaSyncStorage.migrate();
+  }).catch(err => console.error('PersonaSync: Storage init failed', err));
+}
+
 // Thread-safe lock for conversation updates
 // Async Lock Manager to prevent race conditions and deadlocks
 const ConversationLockManager = {

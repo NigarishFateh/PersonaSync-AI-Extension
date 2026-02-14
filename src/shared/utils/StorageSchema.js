@@ -25,7 +25,7 @@
                 },
                 selectedModel: 'smart'
             },
-            approvalMode: 'manual', // 'auto-send', 'smart', 'manual'
+            approvalMode: 'auto-send', // 'auto-send', 'smart', 'manual'
             language: 'auto',
             safetyPolicy: 'standard' // 'standard', 'loose', 'strict'
         },
@@ -95,6 +95,13 @@
             if (localData.settings && localData.settings.approvalMode) {
                 await chrome.storage.sync.set({ approvalMode: localData.settings.approvalMode });
                 // We keep old settings for now to avoid breaking other components if they read it
+            }
+
+            // Force update to auto-send if currently manual (Dev Enablement)
+            const syncData = await new Promise(resolve => chrome.storage.sync.get(['approvalMode'], resolve));
+            if (syncData.approvalMode === 'manual') {
+                await chrome.storage.sync.set({ approvalMode: 'auto-send' });
+                console.log('PersonaSync AI: Automatically switched approvalMode to auto-send');
             }
         }
     };

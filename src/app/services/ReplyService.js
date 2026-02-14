@@ -249,7 +249,15 @@ class ReplyService {
         }
     }
 
-    // ... (rest of helper methods minimized or kept for internal use) ...
+    /**
+     * Proxy for context integrity validation
+     */
+    validateContextIntegrity(contextData) {
+        if (this.contextValidator && this.contextValidator.validateContext) {
+            return this.contextValidator.validateContext(contextData);
+        }
+        return { isValid: true, type: 'basic' };
+    }
 
     /**
      * Enhanced mood detection using MoodAnalyzer

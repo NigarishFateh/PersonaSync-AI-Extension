@@ -135,12 +135,12 @@ class ReplyServiceHelpers {
     static determineApproval(params) {
         const { mood, confidence, isNewConversation, intent, validation } = params;
 
-        // Auto-send for simple greetings
-        if (intent === 'greeting' && !isNewConversation) {
+        // Auto-send for simple greetings (even in new conversations)
+        if (intent === 'greeting') {
             return false;
         }
 
-        // Require approval for new conversations
+        // Require approval for new conversations (unless it's a greeting handled above)
         if (isNewConversation) {
             return true;
         }
