@@ -5,7 +5,7 @@
 class SuggestionManager {
     constructor() {
         this.approvalService = null;
-        this.approvalMode = 'auto-send';
+        this.approvalMode = 'manual';
         this.init();
     }
 
@@ -17,8 +17,8 @@ class SuggestionManager {
         }
         if (window.PersonaSyncApprovalService) this.approvalService = window.PersonaSyncApprovalService;
 
-        chrome.storage.local.get(['approvalMode'], (data) => {
-            this.approvalMode = data.approvalMode || 'auto-send';
+        chrome.storage.sync.get(['approvalMode'], (data) => {
+            this.approvalMode = data.approvalMode || 'manual';
             console.log(`PersonaSync AI: Suggestion Manager mode set to [${this.approvalMode}]`);
         });
 
@@ -70,10 +70,11 @@ class SuggestionManager {
             ...data,
             incomingMessage: text,
             conversationId: data.conversationId || data.contact || data.sender,
-            selectedModel: null
+            selectedModel: null,
+            generationId: crypto.randomUUID()
         };
 
-        chrome.storage.local.get(['uiPrefs'], (prefs) => {
+        chrome.storage.sync.get(['uiPrefs'], (prefs) => {
             const uiPrefs = prefs.uiPrefs || {};
             payload.selectedModel = uiPrefs.selectedModel || null;
 
@@ -194,7 +195,7 @@ class SuggestionManager {
 
         // Reload mode to ensure we respect user settings
         const storage = await new Promise(resolve => chrome.storage.sync.get(['approvalMode'], resolve));
-        this.approvalMode = storage.approvalMode || 'auto-send';
+        this.approvalMode = storage.approvalMode || 'manual';
 
         // Check if we can auto-send
         // Auto-send if: Mode is auto-send AND message doesn't require explicit approval

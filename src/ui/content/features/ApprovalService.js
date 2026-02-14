@@ -5,7 +5,7 @@
 class ApprovalService {
     constructor() {
         this.modal = null;
-        this.approvalMode = 'auto-send';
+        this.approvalMode = 'manual';
         this.init();
     }
 

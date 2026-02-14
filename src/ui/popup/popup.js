@@ -239,8 +239,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 			const schema = window.PersonaSyncStorage?.SYNC_DEFAULTS?.uiPrefs || {};
 			const prefs = syncRes.uiPrefs || schema;
 
-			// Prefer sync for approvalMode, fallback to local
-			const currentMode = syncRes.approvalMode || localRes.approvalMode || 'manual';
+			// Strictly use sync for approvalMode (Content Scripts only use Sync)
+			const currentMode = syncRes.approvalMode || 'manual';
 			if (els.toggleAutoReply) els.toggleAutoReply.checked = currentMode === 'auto-send';
 
 			if (els.styleOverrideSelect) els.styleOverrideSelect.value = prefs.styleOverride || 'auto';

@@ -5,7 +5,7 @@
 
 class ReplyService {
     constructor() {
-        this.approvalMode = 'auto-send';
+        this.approvalMode = 'manual';
         this.contextCache = new Map(); // Cache context to reduce DB calls
         this.contextCacheExpiry = 5000; // 5 seconds cache
 
@@ -19,6 +19,9 @@ class ReplyService {
         this._explainableAI = null;
         this._crossPlatformManager = null;
         this._sentimentRiskDetector = null;
+
+        this.settingsCache = null;
+        this.settingsCacheExpiry = 0;
 
         this.loadSettings();
     }
@@ -95,6 +98,14 @@ class ReplyService {
     }
 
     async loadSettings() {
+        // Check memory cache first
+        if (this.settingsCache && Date.now() < this.settingsCacheExpiry) {
+            this.approvalMode = this.settingsCache.approvalMode;
+            this.safetyPolicy = this.settingsCache.safetyPolicy;
+            this.uiPrefs = this.settingsCache.uiPrefs;
+            return this.settingsCache;
+        }
+
         // Use StorageSchema for unified defaults
         const schema = typeof PersonaSyncStorage !== 'undefined' ? PersonaSyncStorage : { SYNC_DEFAULTS: {} };
         return new Promise((resolve) => {
@@ -102,6 +113,11 @@ class ReplyService {
                 this.approvalMode = data.approvalMode || schema.SYNC_DEFAULTS.approvalMode || 'manual';
                 this.safetyPolicy = data.safetyPolicy || schema.SYNC_DEFAULTS.safetyPolicy || 'standard';
                 this.uiPrefs = data.uiPrefs || schema.SYNC_DEFAULTS.uiPrefs || {};
+
+                // Update Cache (30 seconds TTL)
+                this.settingsCache = data;
+                this.settingsCacheExpiry = Date.now() + 30000;
+
                 resolve(data);
             });
         });
@@ -215,7 +231,8 @@ class ReplyService {
                 mood: moodAnalysis.mood,
                 confidence: moodAnalysis.confidence,
                 isNewConversation: !hasHistory,
-                validation: validationResult
+                validation: validationResult,
+                intent: PersonaSyncReplyServiceHelpers.detectIntent(incomingMessage)
             });
 
             return {

@@ -33,22 +33,42 @@ const socialMetrics = new PersonaSyncSocialMetrics(personaSyncDB);
 const scrubbingUtils = self.PersonaSyncScrubbingUtils;
 
 // Thread-safe lock for conversation updates
-const conversationLocks = new Map();
+// Async Lock Manager to prevent race conditions and deadlocks
+const ConversationLockManager = {
+  locks: new Map(),
 
-async function acquireConversationLock(platform, conversationId) {
-  const lockKey = `${platform}:${conversationId}`;
-  while (conversationLocks.has(lockKey)) {
-    await conversationLocks.get(lockKey);
+  /**
+   * Acquire a lock for a specific conversation.
+   * Returns a release function that MUST be called in a finally block.
+   */
+  async acquire(platform, conversationId) {
+    const key = `${platform}:${conversationId}`;
+
+    // If locked, wait for the previous promise to resolve
+    while (this.locks.has(key)) {
+      try {
+        await this.locks.get(key);
+      } catch (e) {
+        // If previous operation failed/crashed, we still proceed
+        this.locks.delete(key);
+      }
+    }
+
+    // Create a new lock
+    let release;
+    const lockPromise = new Promise(resolve => {
+      release = () => {
+        if (this.locks.get(key) === lockPromise) {
+          this.locks.delete(key);
+        }
+        resolve();
+      };
+    });
+
+    this.locks.set(key, lockPromise);
+    return release;
   }
-}
-
-function startConversationOp(platform, conversationId) {
-  const lockKey = `${platform}:${conversationId}`;
-  let resolve;
-  const promise = new Promise(r => resolve = r);
-  conversationLocks.set(lockKey, promise);
-  return resolve;
-}
+};
 
 function resolveConversationId(platform, data) {
   // Priority 1: Explicit ID
@@ -376,15 +396,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case 'GENERATE_REPLY':
       (async () => {
-        try {
-          const platform = message.data.platform;
-          const conversationId = resolveConversationId(platform, message.data);
+        let releaseLock = null;
+        const platform = message.data.platform;
+        // Resolve ID early for locking
+        const conversationId = resolveConversationId(platform, message.data);
 
+        try {
           console.log(`PersonaSync AI: [ServiceWorker] Received GENERATE_REPLY request for ${platform}/${conversationId}`);
 
-          // 0. Wait for any pending MESSAGE_DETECTED operations to finish for this conversation
-          // This ensures the DB has the latest context before we read it
-          await acquireConversationLock(platform, conversationId);
+          // 0. Acquire Lock to ensure sequential processing
+          releaseLock = await ConversationLockManager.acquire(platform, conversationId);
 
           // 1. Check if chat is blacklisted/disabled
           const blacklistData = await new Promise(resolve => {
@@ -438,7 +459,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }
 
           // Generate reply
-          console.log(`PersonaSync AI: [ServiceWorker] Handing off to ReplyService for generation (Thread lock released)...`);
+          console.log(`PersonaSync AI: [ServiceWorker] Handing off to ReplyService for generation...`);
           // Ensure we pass the resolved conversationId
           const generationData = { ...message.data, conversationId };
           const result = await replyGenerator.generateReply(generationData);
@@ -455,6 +476,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         } catch (error) {
           console.error('PersonaSync AI: [ServiceWorker] CRITICAL error in GENERATE_REPLY:', error);
           sendResponse({ success: false, error: error.message });
+        } finally {
+          if (releaseLock) releaseLock();
         }
       })();
       return true;
@@ -1032,23 +1055,12 @@ async function handleMessageDetected(data) {
   const conversation_id = resolveConversationId(data.platform, data);
   const sender = data.sender || data.username || data.contact || 'Unknown';
 
-  // Enhanced thread-safe locking with timeout
-  const lockKey = `${data.platform}:${conversation_id}`;
-  const lockTimeout = 5000; // 5 second timeout
-  let lockResolved = false;
-
-  const unlock = startConversationOp(data.platform, conversation_id);
-
-  // Add timeout to prevent deadlocks
-  const timeoutId = setTimeout(() => {
-    if (!lockResolved) {
-      console.warn(`PersonaSync AI: Lock timeout for ${lockKey} - forcing unlock`);
-      unlock();
-      conversationLocks.delete(lockKey);
-    }
-  }, lockTimeout);
+  // Enhanced thread-safe locking with release
+  let releaseLock = null;
 
   try {
+    releaseLock = await ConversationLockManager.acquire(data.platform, conversation_id);
+
     // Apply data minimization/scrubbing
     const scrubbedMessage = self.PersonaSyncScrubbingUtils?.scrubText(data.message) || data.message;
 
@@ -1104,10 +1116,7 @@ async function handleMessageDetected(data) {
     }
 
   } finally {
-    lockResolved = true;
-    clearTimeout(timeoutId);
-    unlock();
-    conversationLocks.delete(lockKey);
+    if (releaseLock) releaseLock();
   }
 
   return true;

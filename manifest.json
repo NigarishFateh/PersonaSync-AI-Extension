@@ -47,9 +47,16 @@
                 "https://web.whatsapp.com/*"
             ],
             "js": [
+                "src/shared/utils/RecoveryHandler.js",
+                "src/shared/utils/BaseErrorBoundary.js",
+                "src/ui/content/features/PlatformDetector.js",
                 "src/infrastructure/dom/MutationObserver.js",
+                "src/domain/personality/TypingSimulator.js",
                 "src/infrastructure/dom/DOMSimulator.js",
                 "src/ui/content/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/features/ApprovalModal.js",
+                "src/ui/content/features/ApprovalService.js",
+                "src/ui/content/features/SuggestionManager.js",
                 "src/ui/content/features/AttachmentUI.js",
                 "src/ui/content/features/platforms/WhatsApp.js"
             ],
@@ -60,11 +67,18 @@
                 "https://discord.com/channels/*"
             ],
             "js": [
+                "src/shared/utils/RecoveryHandler.js",
+                "src/shared/utils/BaseErrorBoundary.js",
+                "src/ui/content/features/PlatformDetector.js",
                 "src/shared/config/EnvLoader.js",
                 "src/shared/utils/ConversationHelpers.js",
                 "src/infrastructure/dom/MutationObserver.js",
+                "src/domain/personality/TypingSimulator.js",
                 "src/infrastructure/dom/DOMSimulator.js",
                 "src/ui/content/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/features/ApprovalModal.js",
+                "src/ui/content/features/ApprovalService.js",
+                "src/ui/content/features/SuggestionManager.js",
                 "src/ui/content/features/AttachmentUI.js",
                 "src/ui/content/features/platforms/Discord.js"
             ],
@@ -75,11 +89,18 @@
                 "https://chat.google.com/*"
             ],
             "js": [
+                "src/shared/utils/RecoveryHandler.js",
+                "src/shared/utils/BaseErrorBoundary.js",
+                "src/ui/content/features/PlatformDetector.js",
                 "src/shared/config/EnvLoader.js",
                 "src/shared/utils/ConversationHelpers.js",
                 "src/infrastructure/dom/MutationObserver.js",
+                "src/domain/personality/TypingSimulator.js",
                 "src/infrastructure/dom/DOMSimulator.js",
                 "src/ui/content/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/features/ApprovalModal.js",
+                "src/ui/content/features/ApprovalService.js",
+                "src/ui/content/features/SuggestionManager.js",
                 "src/ui/content/features/AttachmentUI.js",
                 "src/ui/content/features/platforms/GoogleChat.js"
             ],
