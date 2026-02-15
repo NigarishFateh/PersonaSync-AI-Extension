@@ -86,6 +86,45 @@
                     }
                 });
             }
+
+            if (els.viewRiskStatsBtn) {
+                els.viewRiskStatsBtn.addEventListener('click', () => {
+                    chrome.runtime.sendMessage({ type: 'GET_RISK_STATISTICS' }, (res) => {
+                        if (res?.success && res.data) {
+                            const stats = res.data;
+                            const html = `
+                                <div style="text-align:left; font-size:12px;">
+                                    <div style="margin-bottom:12px; padding:10px; background:var(--neutral-50); border-radius:8px;">
+                                        <div style="font-weight:700; margin-bottom:4px; color:var(--primary-600);">Neural Performance</div>
+                                        <div>Last Hour: ${stats.lastHour?.totalReplies || 0} / ${stats.config?.maxRepliesPerHour || 100} replies</div>
+                                        <div>Cooldown State: ${stats.cooldownActive ? '🔴 ACTIVE' : '🟢 CLEAR'}</div>
+                                    </div>
+                                    <div style="padding:10px; background:var(--neutral-50); border-radius:8px;">
+                                        <div style="font-weight:700; margin-bottom:4px; color:var(--secondary-600);">Anti-Detection Signal</div>
+                                        <div>Typing Variance: ${stats.config?.randomDelayMin}ms - ${stats.config?.randomDelayMax}ms</div>
+                                        <div>Detection Risk: ${stats.lastHour?.totalReplies > (stats.config?.maxRepliesPerHour * 0.8) ? 'MODERATE' : 'LOW'}</div>
+                                    </div>
+                                </div>
+                            `;
+                            utils.customAlert("Neural Risk Report", html);
+                        }
+                    });
+                });
+            }
+
+            if (els.resetRiskMetricsBtn) {
+                els.resetRiskMetricsBtn.addEventListener('click', async () => {
+                    const confirmed = await utils.customConfirm('Reset Sensors?', 'Clear all current performance counters and anti-detection history?');
+                    if (confirmed) {
+                        chrome.runtime.sendMessage({ type: 'RESET_RISK_METRICS' }, (res) => {
+                            if (res?.success) {
+                                utils.showNotification('Sensors recalibrated', 'success');
+                                utils.triggerPulse('success');
+                            }
+                        });
+                    }
+                });
+            }
         },
 
         async initAI() {

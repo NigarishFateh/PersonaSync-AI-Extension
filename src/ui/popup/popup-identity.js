@@ -48,9 +48,9 @@
 
             if (els.resetPersonalityBtn) {
                 els.resetPersonalityBtn.addEventListener('click', async () => {
-                    const confirmed = await utils.customConfirm("Purge Personality?", `
-                        This will delete all learned personality profiles. Your AI will start learning your style from scratch.
-                        <br><br><b style="color:var(--error-600)">This cannot be undone.</b>
+                    const confirmed = await utils.customConfirm("Purge Personality Intelligence?", `
+                        This will permanently delete all learned linguistic fingerprints and behavioral profiles.
+                        <br><br><b style="color:var(--error-600)">Warning: This action cannot be undone.</b>
                     `);
                     if (confirmed) {
                         chrome.runtime.sendMessage({ type: 'RESET_PERSONALITY' }, (res) => {
@@ -225,6 +225,7 @@
                         const now = new Date();
                         const ts = now.toISOString().slice(0, 19).replace(/[:-]/g, '').replace('T', '-');
                         a.download = `personasync-export-${ts}.json`;
+                        document.body.appendChild(a);
                         a.click();
                         document.body.removeChild(a);
                         URL.revokeObjectURL(url);

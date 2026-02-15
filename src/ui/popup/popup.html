@@ -390,37 +390,40 @@
             <input type="range" id="responseSpeed" min="0" max="100" value="50" class="premium-range">
           </div>
 
-          <button class="action-btn primary" style="width: 100%; margin-top: 12px;" id="openStyleTrainingBtn">
-            🎯 Teach PersonaSync Your Style (2 min)
-          </button>
+          <div style="margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--neutral-100);">
+            <button class="action-btn primary heroic-btn" id="openStyleTrainingBtn">
+              <span>🎯</span> Neural Style Calibration
+            </button>
+            <p style="font-size: 10px; color: var(--neutral-500); text-align: center; margin-top: 8px;">
+              Calibrate your baseline tone in 2 minutes.
+            </p>
+          </div>
+        </div>
 
-          <button class="action-btn secondary" style="width: 100%; margin-top: 12px; font-size: 11px;"
-            id="calibratePersonalityBtn">
-            Re-Calibrate Neural Baseline
-          </button>
-
-          <button class="action-btn secondary"
-            style="width: 100%; margin-top: 8px; font-size: 11px; border-color: var(--error-100); color: var(--error-600);"
-            id="resetPersonalityBtn">
-            Purge Personality Profiles (Reset)
-          </button>
-
-          <div style="display: flex; gap: 8px; margin-top: 12px;">
+        <!-- Identity Portability -->
+        <div class="section-card">
+          <h2 class="section-title"><span>📤</span> Identity Portability</h2>
+          <p style="font-size: 11px; color: var(--neutral-600); margin-bottom: 12px;">
+            Export your personality profile or load a shared voice style.
+          </p>
+          <div style="display: flex; gap: 8px;">
             <button class="action-btn secondary" id="shareProfileBtn" style="flex: 1; font-size: 11px;">
-              📤 Share Style
+              Copy / Export
             </button>
             <button class="action-btn secondary" id="importProfileBtn" style="flex: 1; font-size: 11px;">
-              📥 Load Style
+              Import Style
             </button>
           </div>
         </div>
 
-        <!-- Relationship Category -->
+        <!-- Context Steering -->
         <div class="section-card">
-          <h2 class="section-title">Context Steering</h2>
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+            <h2 class="section-title" style="margin-bottom: 0;"><span>🎯</span> Context Steering</h2>
+          </div>
           <div class="form-group">
-            <span class="setting-hint" style="display: block; margin-bottom: 8px;">Active contact category:</span>
-            <select id="contactCategorySelect" class="form-select">
+            <span class="setting-hint" style="display: block; margin-bottom: 8px;">Current conversation category:</span>
+            <select id="contactCategorySelect" class="form-select modern-select">
               <option value="other">General / Mixed</option>
               <option value="friend">Personal / Friend</option>
               <option value="family">Inner Circle / Family</option>
@@ -428,6 +431,19 @@
               <option value="legal">⚖️ Legal / Confidential</option>
               <option value="sensitive">🚫 Highly Sensitive</option>
             </select>
+          </div>
+        </div>
+
+        <!-- Dangerous Territory -->
+        <div class="section-card" style="border-color: var(--error-100); background: rgba(254, 226, 226, 0.1);">
+          <h2 class="section-title" style="color: var(--error-600);"><span>⚠️</span> Maintenance</h2>
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            <button class="action-btn secondary" style="width: 100%; font-size: 11px;" id="calibratePersonalityBtn">
+              Re-Scan Neural Baseline
+            </button>
+            <button class="action-btn secondary danger-btn" id="resetPersonalityBtn">
+              Purge Personality Profiles
+            </button>
           </div>
         </div>
       </div>

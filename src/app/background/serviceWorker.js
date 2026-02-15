@@ -921,6 +921,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const stats = await riskMitigation.getStatistics();
           sendResponse({ success: true, data: stats });
         } catch (error) {
+          console.error('PersonaSync AI: [ServiceWorker] Failed to get risk stats:', error);
           sendResponse({ success: false, error: error.message });
         }
       })();
@@ -1059,6 +1060,7 @@ Output only the rewritten text. nothing else.
           await riskMitigation.resetMetrics();
           sendResponse({ success: true });
         } catch (error) {
+          console.error('PersonaSync AI: [ServiceWorker] Failed to reset risk metrics:', error);
           sendResponse({ success: false, error: error.message });
         }
       })();

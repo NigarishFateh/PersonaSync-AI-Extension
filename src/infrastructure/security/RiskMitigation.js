@@ -306,7 +306,18 @@ class RiskMitigation {
     }
 
     async resetMetrics() {
-        await this.saveMetrics([]);
+        const globalScope = (typeof self !== 'undefined' &&
+            (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
+            ? self : (typeof window !== 'undefined' ? window : globalThis);
+
+        if (globalScope.personaSyncStorageLockManager) {
+            await globalScope.personaSyncStorageLockManager.atomicUpdate(
+                this.storageKey,
+                () => []
+            );
+        } else {
+            await this.saveMetrics([]);
+        }
     }
 
     async getStatistics() {

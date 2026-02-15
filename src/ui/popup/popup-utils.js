@@ -89,21 +89,22 @@
                     else modal.body.textContent = message;
                 }
 
+                let onConfirm, onCancel;
+
                 if (modal.confirm) {
                     modal.confirm.textContent = 'Confirm';
                     modal.confirm.disabled = false;
                     modal.confirm.style.opacity = '1';
 
-                    // Use once:true to avoid multiple listeners
-                    const onConfirm = () => {
+                    onConfirm = () => {
                         modal.overlay.classList.remove('active');
-                        modal.cancel.removeEventListener('click', onCancel);
+                        if (modal.cancel) modal.cancel.removeEventListener('click', onCancel);
                         resolve(true);
                     };
                     modal.confirm.addEventListener('click', onConfirm, { once: true });
                 }
 
-                const onCancel = () => {
+                onCancel = () => {
                     modal.overlay.classList.remove('active');
                     if (modal.confirm) modal.confirm.removeEventListener('click', onConfirm);
                     resolve(false);
