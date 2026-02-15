@@ -40,7 +40,20 @@
             const text = textNode.textContent?.trim();
             if (!text) return null;
 
-            return { text, sender: isOutgoing ? 'Me' : 'Them', isOutgoing, timestamp: Date.now() };
+            // Try to find timestamp for ID stability
+            let timestamp = Date.now();
+            const timeNode = node.closest('[role="row"]').querySelector('span[class*="x1rg5ohu"]') || // specific class
+                Array.from(node.querySelectorAll('span')).find(s => /^\d{1,2}:\d{2}\s?(AM|PM)?$/i.test(s.textContent));
+
+            if (timeNode) {
+                timestamp = timeNode.textContent; // Use string for ID generation
+            }
+
+            // Synthetic ID: Content + Sender + Time (if found)
+            // This prevents re-renders of old messages from being treated as new if we can find the time
+            const syntheticId = `ig_${isOutgoing ? 'me' : 'them'}_${text.substring(0, 20)}_${timestamp}`;
+
+            return { text, sender: isOutgoing ? 'Me' : 'Them', isOutgoing, messageId: syntheticId, timestamp: Date.now(), element: node };
         }
 
         getActiveContact() {
@@ -108,4 +121,14 @@
     }
 
     window.PersonaSyncInstagramAdapter = InstagramAdapter;
+
+    // Register factory
+    if (window.PersonaSyncPlatformAdapterRegistry?.register) {
+        window.PersonaSyncPlatformAdapterRegistry.register((ctx) => {
+            if (ctx?.location?.hostname?.includes('instagram.com') && window.PersonaSyncInstagramAdapter) {
+                return new window.PersonaSyncInstagramAdapter();
+            }
+            return null;
+        });
+    }
 })();

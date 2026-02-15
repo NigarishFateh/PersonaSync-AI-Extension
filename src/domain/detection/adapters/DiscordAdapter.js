@@ -56,13 +56,15 @@
                 node.querySelector('.username');
 
             const sender = senderNode?.textContent || 'Unknown';
-            const messageId = node.getAttribute?.('data-message-id');
+            let messageId = node.getAttribute?.('data-message-id') ||
+                node.getAttribute?.('id')?.replace('chat-messages-', '') ||
+                node.closest('[id^="chat-messages-"]')?.getAttribute('id')?.replace('chat-messages-', '');
 
             // Discord doesn't explicitly mark outgoing except via isSending or if sender is "Me" checks which are hard
             // But isSending works for transient. For persistent, we rely on sender name matching user?
             // The original code used isSending as proxy for isOutgoing.
 
-            return { text, sender, isOutgoing: isSending, messageId, timestamp: Date.now() };
+            return { text, sender, isOutgoing: isSending, messageId, timestamp: Date.now(), element: node };
         }
 
         getActiveContact() {
@@ -132,4 +134,14 @@
     }
 
     window.PersonaSyncDiscordAdapter = DiscordAdapter;
+
+    // Register factory
+    if (window.PersonaSyncPlatformAdapterRegistry?.register) {
+        window.PersonaSyncPlatformAdapterRegistry.register((ctx) => {
+            if (ctx?.location?.hostname?.includes('discord.com') && window.PersonaSyncDiscordAdapter) {
+                return new window.PersonaSyncDiscordAdapter();
+            }
+            return null;
+        });
+    }
 })();

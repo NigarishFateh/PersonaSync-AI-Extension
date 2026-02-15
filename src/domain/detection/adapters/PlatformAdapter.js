@@ -5,6 +5,40 @@
 (function () {
     'use strict';
 
+    class PlatformAdapterRegistry {
+        constructor() {
+            this._factories = [];
+        }
+
+        /**
+         * Register an adapter factory.
+         * @param {(ctx: {location: Location, document: Document, window: Window}) => (object|null)} factory
+         */
+        register(factory) {
+            if (typeof factory !== 'function') return;
+            this._factories.push(factory);
+        }
+
+        /**
+         * Try to create an adapter instance that matches the current page.
+         */
+        detect(ctx = { location: window.location, document, window }) {
+            for (const factory of this._factories) {
+                try {
+                    const instance = factory(ctx);
+                    if (instance) return instance;
+                } catch (e) {
+                    // ignore individual factory failure
+                }
+            }
+            return null;
+        }
+
+        list() {
+            return this._factories.slice();
+        }
+    }
+
     class PlatformAdapter {
         constructor(platformId, platformName, color, icon) {
             if (new.target === PlatformAdapter) {
@@ -118,4 +152,5 @@
 
     // Expose to window
     window.PersonaSyncPlatformAdapter = PlatformAdapter;
+    window.PersonaSyncPlatformAdapterRegistry = window.PersonaSyncPlatformAdapterRegistry || new PlatformAdapterRegistry();
 })();

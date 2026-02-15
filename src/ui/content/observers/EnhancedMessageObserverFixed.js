@@ -234,16 +234,25 @@
          * Check if message has been processed recently (duplicate detection)
          */
         isRecentlyProcessed(messageKey, timestamp) {
-            // Check if we have a record of this message
-            if (this.processedMessageIds.has(messageKey)) {
-                return true;
+            // Priority 1: Check Explicit ID Cache (Infinite Retention)
+            // If the key is an ID-based key (contains |ID|), we check the permanent set
+            if (messageKey.includes('|ID|')) {
+                if (this.processedMessageIds.has(messageKey)) {
+                    return true;
+                }
             }
 
-            // Check cache for recent processing
+            // Priority 2: Check Fingerprint Cache (Time-Limited)
+            // If it's a fingerprint, we allow re-processing after validity window (e.g. user sends same text again later)
             if (this.messageCache.has(messageKey)) {
                 const cachedTime = this.messageCache.get(messageKey);
                 const timeSinceCached = Date.now() - cachedTime;
-                return timeSinceCached < this.duplicateWindowMs;
+
+                // For fingerprints, if it's within the window, it's a dupe.
+                // If it's outside the window, it's likely a NEW identical message.
+                if (timeSinceCached < this.duplicateWindowMs) {
+                    return true;
+                }
             }
 
             return false;
@@ -253,7 +262,12 @@
          * Mark message as processed
          */
         markMessageAsProcessed(messageKey, messageData) {
-            this.processedMessageIds.add(messageKey);
+            // For Stable IDs: Add to infinite set
+            if (messageKey.includes('|ID|')) {
+                this.processedMessageIds.add(messageKey);
+            }
+
+            // For All: Add to time-based cache for short-term protection
             this.messageCache.set(messageKey, Date.now());
             this.lastProcessedMessage = messageData;
         }
@@ -263,6 +277,8 @@
          */
         extractMessageIdFromNode(node) {
             if (!node) return null;
+
+            let id = null;
 
             // Try different selectors for message ID
             const idSelectors = [
@@ -278,7 +294,7 @@
             for (const selector of idSelectors) {
                 const idElement = node.querySelector(selector);
                 if (idElement) {
-                    const id = idElement.getAttribute('data-message-id') ||
+                    id = idElement.getAttribute('data-message-id') ||
                         idElement.getAttribute('data-id') ||
                         idElement.getAttribute('data-msg-id') ||
                         idElement.getAttribute('id') ||
@@ -443,6 +459,10 @@
 
             // 5. Process immediately in normal mode
             await this.processMessageData(messageData);
+
+            // Mark node as processed after successful handling.
+            // This prevents re-render churn from retriggering processing during polling.
+            this.processedNodes.add(node);
         }
 
         async processMessageData(messageData) {
@@ -495,7 +515,7 @@
          */
         getStats() {
             return {
-                processedNodes: this.processedNodes.size || 0,
+                processedNodes: 0,
                 cachedMessages: this.messageCache.size,
                 processedIds: this.processedMessageIds.size,
                 pollCount: this._pollCount,

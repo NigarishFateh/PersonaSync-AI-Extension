@@ -40,7 +40,7 @@
             const sender = isOutgoing ? 'Me' : (ariaLabel.split(',')[0] || 'Them');
             const messageId = content.getAttribute?.('data-message-id');
 
-            return { text, sender, isOutgoing, messageId, timestamp: Date.now() };
+            return { text, sender, isOutgoing, messageId, timestamp: Date.now(), element: node };
         }
 
         getActiveContact() {
@@ -112,4 +112,14 @@
     }
 
     window.PersonaSyncGoogleChatAdapter = GoogleChatAdapter;
+
+    // Register factory
+    if (window.PersonaSyncPlatformAdapterRegistry?.register) {
+        window.PersonaSyncPlatformAdapterRegistry.register((ctx) => {
+            if (ctx?.location?.hostname?.includes('chat.google.com') && window.PersonaSyncGoogleChatAdapter) {
+                return new window.PersonaSyncGoogleChatAdapter();
+            }
+            return null;
+        });
+    }
 })();

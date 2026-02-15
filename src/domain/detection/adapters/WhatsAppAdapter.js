@@ -114,8 +114,16 @@
                 node.getAttribute?.('data-testid') ||
                 node.closest('[data-testid]')?.getAttribute('data-testid');
 
-            if (messageId && messageId.includes('@lid')) {
-                messageId = null;
+            // Fallback: Smart Synthetic ID Using Metadata
+            if (!messageId || messageId.includes('@lid')) {
+                const prePlainText = node.getAttribute('data-pre-plain-text') ||
+                    node.closest('[data-pre-plain-text]')?.getAttribute('data-pre-plain-text');
+
+                if (prePlainText && text) {
+                    // Form: "[10:30, 2/15/2026] Sender: Message Content"
+                    // This is extremely stable for a single message instance
+                    messageId = `synthetic_wa_${prePlainText}_${text.substring(0, 30)}`;
+                }
             }
 
             let sender = 'Unknown';
@@ -135,7 +143,7 @@
 
             if (sender === 'Unknown' && isOutgoing) sender = 'You';
 
-            return { text, sender, isOutgoing, messageId, timestamp: Date.now() };
+            return { text, sender, isOutgoing, messageId, timestamp: Date.now(), element: node };
         }
 
         getActiveContact() {
@@ -220,7 +228,7 @@
                     injectSuccess = document.execCommand('insertText', false, message);
                     await new Promise(r => setTimeout(r, 50));
 
-                    if (!item.textContent || item.textContent !== message.trim()) {
+                    if (!input.textContent || input.textContent !== message.trim()) {
                         input.textContent = message;
                         input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: message, bubbles: true }));
                     }
@@ -287,4 +295,14 @@
 
     // Expose to window
     window.PersonaSyncWhatsAppAdapter = WhatsAppAdapter;
+
+    // Register factory
+    if (window.PersonaSyncPlatformAdapterRegistry?.register) {
+        window.PersonaSyncPlatformAdapterRegistry.register((ctx) => {
+            if (ctx?.location?.hostname?.includes('whatsapp.com') && window.PersonaSyncWhatsAppAdapter) {
+                return new window.PersonaSyncWhatsAppAdapter();
+            }
+            return null;
+        });
+    }
 })();

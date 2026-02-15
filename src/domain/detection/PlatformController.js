@@ -22,15 +22,23 @@
             }
 
             // Identify Platform and instantiate Adapter
-            // This assumes the specific adapter script has been injected by manifest.json
-            if (window.location.hostname.includes('whatsapp.com') && window.PersonaSyncWhatsAppAdapter) {
-                this.adapter = new window.PersonaSyncWhatsAppAdapter();
-            } else if (window.location.hostname.includes('discord.com') && window.PersonaSyncDiscordAdapter) {
-                this.adapter = new window.PersonaSyncDiscordAdapter();
-            } else if (window.location.hostname.includes('chat.google.com') && window.PersonaSyncGoogleChatAdapter) {
-                this.adapter = new window.PersonaSyncGoogleChatAdapter();
-            } else if (window.location.hostname.includes('instagram.com') && window.PersonaSyncInstagramAdapter) {
-                this.adapter = new window.PersonaSyncInstagramAdapter();
+            // Prefer registry-based detection so new platforms can be added without changing core.
+            if (window.PersonaSyncPlatformAdapterRegistry?.detect) {
+                this.adapter = window.PersonaSyncPlatformAdapterRegistry.detect({ location: window.location, document, window });
+            }
+
+            // Backward-compatible fallback if registry isn't present / adapters haven't registered
+            if (!this.adapter) {
+                // This assumes the specific adapter script has been injected by manifest.json
+                if (window.location.hostname.includes('whatsapp.com') && window.PersonaSyncWhatsAppAdapter) {
+                    this.adapter = new window.PersonaSyncWhatsAppAdapter();
+                } else if (window.location.hostname.includes('discord.com') && window.PersonaSyncDiscordAdapter) {
+                    this.adapter = new window.PersonaSyncDiscordAdapter();
+                } else if (window.location.hostname.includes('chat.google.com') && window.PersonaSyncGoogleChatAdapter) {
+                    this.adapter = new window.PersonaSyncGoogleChatAdapter();
+                } else if (window.location.hostname.includes('instagram.com') && window.PersonaSyncInstagramAdapter) {
+                    this.adapter = new window.PersonaSyncInstagramAdapter();
+                }
             }
 
             if (!this.adapter) {
@@ -42,6 +50,10 @@
                     console.warn('PersonaSync: No matching adapter found for this page.');
                 }
                 return;
+            }
+
+            if (this.adapter.init) {
+                await this.adapter.init();
             }
 
             this.start();
