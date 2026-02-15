@@ -15,6 +15,10 @@
                 },
                 pollInterval: 1000
             };
+
+            this._selfIdentityCache = null;
+            this._selfIdentityCacheAt = 0;
+            this._SELF_IDENTITY_CACHE_TTL_MS = 30000;
         }
 
         getSelectors() {
@@ -46,10 +50,6 @@
             const text = cleanText(content.textContent || '');
             if (!text || text.length === 0) return null;
 
-            const isSending = !!node.querySelector('[class*="isSending_"]') ||
-                node.classList.contains('isSending') ||
-                node.getAttribute('aria-disabled') === 'true';
-
             const senderNode = node.querySelector('[class*="username_"]') ||
                 node.querySelector('[class*="headerText_"] span') ||
                 node.querySelector('[data-username]') ||
@@ -60,11 +60,67 @@
                 node.getAttribute?.('id')?.replace('chat-messages-', '') ||
                 node.closest('[id^="chat-messages-"]')?.getAttribute('id')?.replace('chat-messages-', '');
 
-            // Discord doesn't explicitly mark outgoing except via isSending or if sender is "Me" checks which are hard
-            // But isSending works for transient. For persistent, we rely on sender name matching user?
-            // The original code used isSending as proxy for isOutgoing.
+            let isOutgoing = false;
 
-            return { text, sender, isOutgoing: isSending, messageId, timestamp: Date.now(), element: node };
+            // Priority 1: Check transient 'isSending' state (reliable for just-sent messages)
+            const isSending = !!node.querySelector('[class*="isSending_"]') ||
+                node.classList.contains('isSending') ||
+                node.getAttribute('aria-disabled') === 'true';
+
+            if (isSending) {
+                isOutgoing = true;
+            } else {
+                // Priority 2: Check persistent identity
+                const selfIdentity = this.getSelfIdentity();
+                if (selfIdentity && sender) {
+                    // Discord names can be "Name" or "Name#1234" (legacy)
+                    // We check if sender matches self identity
+                    isOutgoing = sender === selfIdentity ||
+                        (selfIdentity.includes('#') && sender === selfIdentity.split('#')[0]); // Handle legacy discriminators logic loosely
+                }
+            }
+
+            return { text, sender, isOutgoing, messageId, timestamp: Date.now(), element: node };
+        }
+
+        getSelfIdentity() {
+            const now = Date.now();
+            if (this._selfIdentityCache && (now - this._selfIdentityCacheAt) < this._SELF_IDENTITY_CACHE_TTL_MS) {
+                return this._selfIdentityCache;
+            }
+
+            // Attempt to find user's own name from the UI (User Panel at bottom left)
+            const accountPanel = document.querySelector('[class*="panels_"] [class*="container_"]') ||
+                document.querySelector('section[aria-label="User area"]');
+
+            if (accountPanel) {
+                const nameEl = accountPanel.querySelector('[class*="title_"]') ||
+                    accountPanel.querySelector('.username') ||
+                    accountPanel.querySelector('[class*="nameTag_"] span') ||
+                    accountPanel.querySelector('[class*="nameTag_"] [class*="username_"]');
+
+                if (nameEl) {
+                    const identity = (nameEl.textContent || '').trim();
+                    if (identity) {
+                        this._selfIdentityCache = identity;
+                        this._selfIdentityCacheAt = now;
+                        return identity;
+                    }
+                }
+
+                // Fallback: Check avatar alt text
+                const avatar = accountPanel.querySelector('img[class*="avatar_"]');
+                if (avatar) {
+                    const alt = avatar.getAttribute('aria-label');
+                    const identity = alt && alt.includes(',') ? alt.split(',')[0].trim() : (alt || '').trim();
+                    if (identity) {
+                        this._selfIdentityCache = identity;
+                        this._selfIdentityCacheAt = now;
+                        return identity;
+                    }
+                }
+            }
+            return null;
         }
 
         getActiveContact() {

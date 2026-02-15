@@ -146,6 +146,10 @@
             return { text, sender, isOutgoing, messageId, timestamp: Date.now(), element: node };
         }
 
+        getSelfIdentity() {
+            return 'You'; // WhatsApp Web effectively treats self as 'You' usually
+        }
+
         getActiveContact() {
             // Logic form WhatsApp.js getActiveContact
             const selectors = [

@@ -100,41 +100,51 @@
 
         async handleMessage(data) {
             const contact = this.adapter.getActiveContact() || 'Unknown';
+            const isOutgoing = data.isOutgoing;
 
-            // Context enrichment
-            const fullData = {
-                ...data,
+            const selfIdentity = (typeof this.adapter.getSelfIdentity === 'function')
+                ? this.adapter.getSelfIdentity()
+                : null;
+
+            // 1. Enforce strict direction check
+            // Only 'outgoing' messages are considered 'self' for training
+            // Only 'incoming' messages trigger suggestions
+
+            const payload = {
+                platform: this.adapter.platformId,
                 contact: contact,
-                conversationId: contact, // Default to contact name if convId not available
-                incomingMessage: data.text
+                message: data.text,
+                sender: data.sender || (isOutgoing ? 'Me' : 'Them'),
+                direction: isOutgoing ? 'outgoing' : 'incoming',
+                isOutgoing: isOutgoing,
+                isSelf: !!isOutgoing,
+                selfIdentity: selfIdentity,
+                timestamp: data.timestamp,
+                conversationId: contact
             };
 
-            // 1. Persist Message
-            await new Promise(resolve => {
-                chrome.runtime.sendMessage({
-                    type: 'MESSAGE_DETECTED',
-                    data: {
-                        platform: this.adapter.platformId,
-                        contact: contact,
-                        message: data.text,
-                        sender: data.sender,
-                        direction: data.isOutgoing ? 'outgoing' : 'incoming',
-                        isOutgoing: data.isOutgoing,
-                        timestamp: data.timestamp
-                    }
-                }, () => resolve());
+            // 2. Persist Message (Always)
+            chrome.runtime.sendMessage({
+                type: 'MESSAGE_DETECTED',
+                data: payload
             });
 
-            // 2. Trigger Suggestion/Auto-reply (Incoming only)
-            if (!data.isOutgoing) {
-                // Bulk Mode Check (if observer supports it)
-                if (data.bulkMode && !data.isLastInBatch) {
-                    return;
-                }
+            // 3. Branch Logic
+            if (isOutgoing) {
+                // SELF -> TRAIN
+                console.log(`[PersonaSync] Training on self message: "${data.text.substring(0, 20)}..."`);
+                // The backend listens to MESSAGE_DETECTED(outgoing) to trigger training
+            } else {
+                // OTHER -> SUGGEST
+                if (data.bulkMode && !data.isLastInBatch) return;
 
+                console.log(`[PersonaSync] Auto-reply trigger for incoming: "${data.text.substring(0, 20)}..."`);
                 if (window.PersonaSyncSuggestionManager) {
-                    console.log(`PersonaSync: Requesting suggestion for [${contact}]`);
-                    window.PersonaSyncSuggestionManager.requestSuggestion(fullData);
+                    window.PersonaSyncSuggestionManager.requestSuggestion({
+                        ...data,
+                        contact: contact,
+                        platform: this.adapter.platformId // Helper for ML context
+                    });
                 }
             }
         }

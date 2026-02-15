@@ -104,6 +104,14 @@
         }
 
         /**
+         * Get the identity of the current user (Self)
+         * @returns {string|null}
+         */
+        getSelfIdentity() {
+            return null; // Optional implementation
+        }
+
+        /**
          * Get the input element for attachment UI
          * @param {HTMLElement} root Optional root to search within
          * @returns {HTMLElement|null}
