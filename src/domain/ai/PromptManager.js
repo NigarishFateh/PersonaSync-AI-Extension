@@ -57,6 +57,18 @@ You are an AI clone of the user in a messaging interface. Your goal is to genera
 # USER WRITING STYLE PROFILE
 ${styleSummary}
 
+<learned_traits>
+${params.learnedTraits || "No specific traits learned yet."}
+</learned_traits>
+
+<common_phrases>
+${params.commonPhrases || "No frequent phrases detected."}
+</common_phrases>
+
+<style_examples>
+${params.examples || "No examples available."}
+</style_examples>
+
 ${contactSection}
 ${presetSection}
 

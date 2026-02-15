@@ -184,6 +184,9 @@ class ReplyService {
             // 5. Delegate Prompt Building to PromptManager (Injection-Safe)
             const prompt = this.promptManager.buildPrompt({
                 styleSummary,
+                learnedTraits: activeProfile?.traits ? JSON.stringify(activeProfile.traits, null, 2) : "",
+                commonPhrases: activeProfile?.commonPhrases ? activeProfile.commonPhrases.join(", ") : "",
+                examples: activeProfile?.examples ? activeProfile.examples.join("\n") : "",
                 context: hasHistory ? finalContext.contextSummary : null,
                 inputMessage: incomingMessage,
                 intent: PersonaSyncReplyServiceHelpers.detectIntent(incomingMessage),
