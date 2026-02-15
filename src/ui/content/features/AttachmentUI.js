@@ -16,20 +16,14 @@ class AttachmentUI {
         style.id = 'ps-attachment-styles';
         style.textContent = `
             @keyframes ps-border-shimmer {
-                0% {
-                    box-shadow: 0 0 0 1px rgba(0, 153, 255, 0.6), 0 0 8px rgba(0, 153, 255, 0.4);
-                }
-                50% {
-                    box-shadow: 0 0 0 2px rgba(0, 195, 255, 1), 0 0 18px rgba(0, 195, 255, 0.8), 0 0 4px rgba(255, 255, 255, 0.4);
-                }
-                100% {
-                    box-shadow: 0 0 0 1px rgba(0, 153, 255, 0.6), 0 0 8px rgba(0, 153, 255, 0.4);
-                }
+                0% { box-shadow: 0 0 0 1px rgba(0, 153, 255, 0.6); }
+                50% { box-shadow: 0 0 0 2px rgba(0, 195, 255, 1); }
+                100% { box-shadow: 0 0 0 1px rgba(0, 153, 255, 0.6); }
             }
 
             .ps-attached-input {
                 animation: ps-border-shimmer 2.5s infinite ease-in-out !important;
-                border-radius: inherit; /* Attempt to inherit correct radius */
+                border-radius: inherit; 
                 z-index: 10 !important;
                 position: relative !important;
             }
@@ -47,13 +41,34 @@ class AttachmentUI {
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                padding: 4px;
                 border: 2px solid #00C3FF;
-                animation: ps-slide-down 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+                animation: ps-slide-down 0.4s ease;
                 cursor: grab;
-                transition: transform 0.1s;
-                /* Allow pointer events so it can be dragged */
                 pointer-events: auto;
+            }
+
+            .ps-power-toggle {
+                position: absolute;
+                bottom: -8px;
+                right: -8px;
+                width: 16px;
+                height: 16px;
+                background: #fff;
+                border-radius: 50%;
+                border: 1px solid #ddd;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 10px;
+                cursor: pointer;
+                color: #22c55e;
+                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+                transition: all 0.2s;
+                z-index: 1002;
+            }
+
+            .ps-power-toggle:hover {
+                transform: scale(1.1);
             }
 
             .ps-input-badge:hover {
@@ -214,11 +229,77 @@ class AttachmentUI {
         logo.draggable = false;
         badge.appendChild(logo);
 
+        // Power Toggle Button
+        const toggle = document.createElement('div');
+        toggle.className = 'ps-power-toggle';
+        toggle.innerHTML = '⏻'; // Power symbol
+        toggle.title = 'Toggle AI for this chat';
+
+        // Initial state check
+        this.checkDisabledState(toggle);
+
+        toggle.addEventListener('mousedown', (e) => {
+            e.stopPropagation(); // Prevent drag start
+        });
+
+        toggle.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            this.toggleChatState(toggle);
+        });
+
+        badge.appendChild(toggle);
+
         container.appendChild(badge);
         this.badge = badge;
 
         // Make draggable
         this.makeDraggable(badge);
+
+        // Listen for external changes (e.g. from popup)
+        this.storageListener = (changes, area) => {
+            if (area === 'local' && changes.disabledChats) {
+                this.checkDisabledState(toggle);
+            }
+        };
+        chrome.storage.onChanged.addListener(this.storageListener);
+    }
+
+    async checkDisabledState(toggleElement) {
+        const res = await chrome.storage.local.get(['disabledChats', 'activeContexts']);
+        const disabled = res.disabledChats || [];
+
+        // Try to find OUR context
+        const myUrl = window.location.href;
+        const contexts = Object.values(res.activeContexts || {});
+        // Rough match
+        const context = contexts.find(c => myUrl.includes(c.platform) && (c.contactName || 'Unknown') !== 'Unknown');
+
+        if (context) {
+            const key = `${context.platform}:${context.contactName}`;
+            const isDisabled = disabled.includes(key);
+
+            if (toggleElement) {
+                toggleElement.style.color = isDisabled ? '#ef4444' : '#22c55e'; // Red / Green
+                toggleElement.title = isDisabled ? 'AI Disabled' : 'AI Enabled';
+                if (this.badge) this.badge.style.filter = isDisabled ? 'grayscale(100%) opacity(0.6)' : 'none';
+            }
+        }
+    }
+
+    async toggleChatState(toggleElement) {
+        // Send message to background to toggle for "current active context of this tab"
+        chrome.runtime.sendMessage({ type: 'TOGGLE_CURRENT_CHAT_AI' }, (res) => {
+            if (res && res.success) {
+                const isDisabled = res.disabled;
+                toggleElement.style.color = isDisabled ? '#ef4444' : '#22c55e'; // Red / Green
+                toggleElement.title = isDisabled ? 'AI Disabled' : 'AI Enabled';
+
+                // Visual feedback on badge
+                if (this.badge) {
+                    this.badge.style.filter = isDisabled ? 'grayscale(100%) opacity(0.6)' : 'none';
+                }
+            }
+        });
     }
 
     makeDraggable(element) {

@@ -784,6 +784,47 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })();
       return true;
 
+    case 'TOGGLE_CURRENT_CHAT_AI':
+      (async () => {
+        try {
+          const tabId = sender.tab?.id;
+          if (!tabId) {
+            sendResponse({ success: false, error: 'No tab ID found' });
+            return;
+          }
+
+          const res = await chrome.storage.local.get(['activeContexts', 'disabledChats']);
+          const context = (res.activeContexts || {})[tabId];
+
+          if (!context) {
+            sendResponse({ success: false, error: 'No active context for this tab' });
+            return;
+          }
+
+          const platform = context.platform;
+          const conversationId = context.contactName; // Use contactName as ID for now
+          const key = `${platform}:${conversationId}`;
+
+          let disabled = res.disabledChats || [];
+          const wasDisabled = disabled.includes(key);
+
+          if (wasDisabled) {
+            disabled = disabled.filter(k => k !== key);
+          } else {
+            disabled.push(key);
+          }
+
+          await chrome.storage.local.set({ disabledChats: disabled });
+          console.log(`PersonaSync AI: [ServiceWorker] Toggled AI for ${key}. New State: ${!wasDisabled ? 'DISABLED' : 'ENABLED'}`);
+
+          sendResponse({ success: true, disabled: !wasDisabled });
+        } catch (error) {
+          console.error('PersonaSync AI: Toggle failed', error);
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
     case 'CHECK_RATE_LIMIT':
       (async () => {
         try {

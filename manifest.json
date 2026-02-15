@@ -4,20 +4,8 @@
     "version": "1.0.0",
     "description": "AI-powered persona synchronization across messaging platforms",
     "permissions": [
-        "storage",
-        "scripting",
-        "activeTab",
-        "declarativeNetRequest"
+        "storage"
     ],
-    "declarative_net_request": {
-        "rule_resources": [
-            {
-                "id": "ruleset_1",
-                "enabled": true,
-                "path": "rules.json"
-            }
-        ]
-    },
     "host_permissions": [
         "https://web.whatsapp.com/*",
         "https://discord.com/*",

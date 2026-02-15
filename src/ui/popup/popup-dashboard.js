@@ -47,6 +47,43 @@
             if (this.els.viewWeeklyReportBtn) {
                 this.els.viewWeeklyReportBtn.addEventListener('click', () => this.showWeeklyReport());
             }
+
+            // No AI Zone Toggle
+            const noAiToggle = document.getElementById('toggleNoAIZone');
+            if (noAiToggle) {
+                noAiToggle.addEventListener('change', async (e) => {
+                    const isZoneActive = e.target.checked;
+                    // We need to resolve the active context again
+                    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+                    if (!tabs[0]) return;
+
+                    const res = await chrome.storage.local.get(['activeContexts', 'disabledChats']);
+                    const context = (res.activeContexts || {})[tabs[0].id];
+
+                    if (!context) {
+                        PersonaSyncUtils.showNotification('No active chat detected', 'error');
+                        e.target.checked = !isZoneActive; // Revert
+                        return;
+                    }
+
+                    const key = `${context.platform}:${context.contactName}`;
+                    let disabled = res.disabledChats || [];
+
+                    if (isZoneActive) {
+                        // Add to disabled list
+                        if (!disabled.includes(key)) disabled.push(key);
+                        PersonaSyncUtils.showNotification('AI Disabled for this chat', 'info');
+                    } else {
+                        // Remove from disabled list
+                        disabled = disabled.filter(k => k !== key);
+                        PersonaSyncUtils.showNotification('AI Enabled for this chat', 'success');
+                    }
+
+                    await chrome.storage.local.set({ disabledChats: disabled });
+                    // Also lock badge update
+                    this.updateActiveContext();
+                });
+            }
         },
 
         updateStats() {
@@ -59,6 +96,8 @@
             });
         },
 
+
+
         updateActiveContext() {
             chrome.tabs.query({ active: true, currentWindow: true }, async (tabs) => {
                 if (!tabs[0]) return;
@@ -67,16 +106,22 @@
 
                 // Try to get context from consolidated storage first
                 const res = await new Promise(resolve => {
-                    chrome.storage.local.get(['activeContexts'], res => resolve(res.activeContexts || {}));
+                    chrome.storage.local.get(['activeContexts', 'disabledChats'], res => resolve(res));
                 });
 
-                let context = res[tabId];
+                const activeContexts = res.activeContexts || {};
+                const disabledChats = res.disabledChats || [];
+
+                let context = activeContexts[tabId];
                 let platform = null;
 
                 if (url.includes('whatsapp.com')) platform = 'whatsapp';
                 else if (url.includes('discord.com')) platform = 'discord';
                 else if (url.includes('chat.google.com')) platform = 'google_chat';
                 else if (url.includes('instagram.com')) platform = 'instagram';
+
+                const noAiToggle = document.getElementById('toggleNoAIZone');
+                const lockBadge = document.getElementById('lockBadge');
 
                 if (platform && this.els.activeContextSection) {
                     this.els.activeContextSection.style.display = 'flex';
@@ -85,6 +130,14 @@
                     // If context exists and is recent (last 30 mins)
                     if (context && context.platform === platform && (Date.now() - context.timestamp < 1800000)) {
                         if (this.els.activeContactName) this.els.activeContactName.textContent = context.contactName;
+
+                        // Check if disabled
+                        const key = `${platform}:${context.contactName}`;
+                        const isDisabled = disabledChats.includes(key);
+
+                        if (noAiToggle) noAiToggle.checked = isDisabled;
+                        if (lockBadge) lockBadge.classList.toggle('hidden', !isDisabled);
+
                     } else {
                         // Request immediate update from the tab
                         if (this.els.activeContactName) this.els.activeContactName.textContent = 'Identifying Chat...';
@@ -92,8 +145,7 @@
                             if (chrome.runtime.lastError) return;
                             if (innerRes?.success && innerRes.active) {
                                 if (this.els.activeContactName) this.els.activeContactName.textContent = innerRes.active;
-                                // SW will handle storage update via message if tab sends it, 
-                                // but we can do a quick local update here to be fast
+                                // Can't check disabled state easily here without re-fetch, but UI will update next cycle or on user interaction
                             }
                         });
                     }
