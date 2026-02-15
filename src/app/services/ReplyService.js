@@ -150,6 +150,24 @@ class ReplyService {
 
             const hasHistory = finalContext.messages && finalContext.messages.length > 1;
 
+            // 2.5 Apply Context Window Management to prevent overflow
+            const globalScope = (typeof self !== 'undefined' &&
+                (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
+                ? self : (typeof window !== 'undefined' ? window : globalThis);
+
+            if (globalScope.personaSyncContextWindowManager) {
+                const stats = globalScope.personaSyncContextWindowManager.getStats(finalContext);
+                console.log(`PersonaSync AI: Context stats - ${stats.messageCount} messages, ${stats.estimatedTokens} tokens, ${stats.utilizationPercent}% utilization`);
+
+                if (stats.needsTruncation) {
+                    console.log('PersonaSync AI: Applying context truncation...');
+                    finalContext = globalScope.personaSyncContextWindowManager.truncateContext(finalContext);
+                }
+            } else {
+                console.warn('PersonaSync AI: ContextWindowManager not available, context may overflow');
+            }
+
+
             // 3. Profiles & Intelligence
             const contactProfile = await this.contactProfileManager.getOrCreateProfile(conversationId, platform, sender);
             const moodAnalysis = await this.detectMood(hasHistory ? finalContext.messages : [], finalContext.tone);

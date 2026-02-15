@@ -4,7 +4,8 @@
     "version": "1.0.0",
     "description": "AI-powered persona synchronization across messaging platforms",
     "permissions": [
-        "storage"
+        "storage",
+        "unlimitedStorage"
     ],
     "host_permissions": [
         "https://web.whatsapp.com/*",

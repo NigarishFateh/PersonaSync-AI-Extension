@@ -144,12 +144,68 @@ class RiskMitigation {
     }
 
     async checkBulkMessaging(metrics) {
-        // Disabled for reliability
+        // Check for rapid-fire messaging patterns (spam-like behavior)
+        const recentMessages = metrics.filter(m => m.type === 'reply').slice(-10);
+
+        if (recentMessages.length < 5) return false; // Not enough data
+
+        // Calculate time differences between consecutive messages
+        const timestamps = recentMessages.map(m => m.timestamp).sort((a, b) => a - b);
+        const timeDiffs = [];
+
+        for (let i = 1; i < timestamps.length; i++) {
+            timeDiffs.push(timestamps[i] - timestamps[i - 1]);
+        }
+
+        // Check average time between messages
+        const avgDiff = timeDiffs.reduce((a, b) => a + b, 0) / timeDiffs.length;
+
+        // If average time between messages is less than 2 seconds, it's likely bulk messaging
+        if (avgDiff < 2000) {
+            console.warn('PersonaSync AI: [RiskMitigation] Bulk messaging pattern detected (avg interval: ' + avgDiff + 'ms)');
+            return true;
+        }
+
+        // Check for burst patterns (3+ messages within 5 seconds)
+        const now = Date.now();
+        const last5Seconds = recentMessages.filter(m => (now - m.timestamp) < 5000);
+        if (last5Seconds.length >= 3) {
+            console.warn('PersonaSync AI: [RiskMitigation] Burst pattern detected (' + last5Seconds.length + ' messages in 5s)');
+            return true;
+        }
+
         return false;
     }
 
     async checkRepetition(platform, conversationId, metrics) {
-        // Disabled to prevent blocking during testing/duplicate detection issues
+        // Check for repetitive message patterns (same length/content repeatedly)
+        const convoMetrics = metrics.filter(m =>
+            m.platform === platform &&
+            m.conversationId === conversationId &&
+            m.type === 'reply'
+        ).slice(-10); // Last 10 messages
+
+        if (convoMetrics.length < 5) return false; // Not enough data
+
+        // Strategy 1: Check message length variance
+        const lengths = convoMetrics.map(m => m.messageLength || 0).filter(l => l > 0);
+
+        if (lengths.length >= 5) {
+            const avgLength = lengths.reduce((a, b) => a + b, 0) / lengths.length;
+            const variance = lengths.reduce((sum, len) => sum + Math.pow(len - avgLength, 2), 0) / lengths.length;
+            const stdDev = Math.sqrt(variance);
+
+            // Low standard deviation = very similar message lengths = likely repetitive
+            if (stdDev < 5 && avgLength > 0) {
+                console.warn(`PersonaSync AI: [RiskMitigation] Low message variance detected (stdDev: ${stdDev.toFixed(2)})`);
+                return true;
+            }
+        }
+
+        // Strategy 2: Check for identical consecutive messages (if we track content hashes)
+        // This would require storing message hashes in metrics, which we don't currently do
+        // For now, rely on length-based detection
+
         return false;
     }
 
@@ -165,23 +221,70 @@ class RiskMitigation {
         return arr.reduce((a, b) => a + (b - mean) ** 2, 0) / arr.length;
     }
 
-    async recordReply(platform, conversationId, messageId = null) {
-        const metrics = await this.getMetrics();
-        metrics.push({ platform, conversationId, messageId, timestamp: Date.now(), type: 'reply' });
-        await this.saveMetrics(metrics);
+    async recordReply(platform, conversationId, messageId = null, messageLength = 0) {
+        // Use atomic update to prevent race conditions
+        const globalScope = (typeof self !== 'undefined' &&
+            (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
+            ? self : (typeof window !== 'undefined' ? window : globalThis);
+
+        if (globalScope.personaSyncStorageLockManager) {
+            await globalScope.personaSyncStorageLockManager.atomicUpdate(
+                this.storageKey,
+                (metrics) => {
+                    const current = metrics || [];
+                    current.push({ platform, conversationId, messageId, messageLength, timestamp: Date.now(), type: 'reply' });
+                    return current;
+                }
+            );
+        } else {
+            // Fallback to non-atomic (legacy)
+            const metrics = await this.getMetrics();
+            metrics.push({ platform, conversationId, messageId, messageLength, timestamp: Date.now(), type: 'reply' });
+            await this.saveMetrics(metrics);
+        }
     }
 
     async recordIncoming(platform, conversationId) {
-        const metrics = await this.getMetrics();
-        metrics.push({ platform, conversationId, timestamp: Date.now(), type: 'incoming' });
-        await this.saveMetrics(metrics);
+        const globalScope = (typeof self !== 'undefined' &&
+            (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
+            ? self : (typeof window !== 'undefined' ? window : globalThis);
+
+        if (globalScope.personaSyncStorageLockManager) {
+            await globalScope.personaSyncStorageLockManager.atomicUpdate(
+                this.storageKey,
+                (metrics) => {
+                    const current = metrics || [];
+                    current.push({ platform, conversationId, timestamp: Date.now(), type: 'incoming' });
+                    return current;
+                }
+            );
+        } else {
+            const metrics = await this.getMetrics();
+            metrics.push({ platform, conversationId, timestamp: Date.now(), type: 'incoming' });
+            await this.saveMetrics(metrics);
+        }
         console.log(`PersonaSync AI: [RiskMitigation] Incoming message tracked for ${conversationId}`);
     }
 
     async recordSkip(platform, conversationId) {
-        const metrics = await this.getMetrics();
-        metrics.push({ platform, conversationId, timestamp: Date.now(), type: 'skip' });
-        await this.saveMetrics(metrics);
+        const globalScope = (typeof self !== 'undefined' &&
+            (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
+            ? self : (typeof window !== 'undefined' ? window : globalThis);
+
+        if (globalScope.personaSyncStorageLockManager) {
+            await globalScope.personaSyncStorageLockManager.atomicUpdate(
+                this.storageKey,
+                (metrics) => {
+                    const current = metrics || [];
+                    current.push({ platform, conversationId, timestamp: Date.now(), type: 'skip' });
+                    return current;
+                }
+            );
+        } else {
+            const metrics = await this.getMetrics();
+            metrics.push({ platform, conversationId, timestamp: Date.now(), type: 'skip' });
+            await this.saveMetrics(metrics);
+        }
     }
 
     async getMetrics() {

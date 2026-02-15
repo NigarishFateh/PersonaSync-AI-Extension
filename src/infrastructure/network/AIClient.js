@@ -62,13 +62,10 @@
         }
     };
 
-    // Fallback keys provided by user for development/demo
-    const DEFAULT_KEYS = {
-        groq: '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',
-        gemini: 'AIzaSyC8Mnb_eqjsdpD4RkTSeZlB3_SBZfE04Sc',
-        openrouter: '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',
-        huggingface: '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3'
-    };
+    // ⚠️ SECURITY: API keys should ONLY come from:
+    // 1. User input via popup UI (stored in chrome.storage.local)
+    // 2. Environment variables (.env file - NOT committed to git)
+    // 3. Never hardcoded in source code
 
     class MultiProviderAIClient {
         constructor() {
@@ -102,34 +99,31 @@
                     this.providers = data.aiProviders || ['groq', 'gemini', 'openrouter'];
                     this.apiKeys = data.aiApiKeys || {};
 
-                    // Load environment variables as fallback (from .env via EnvLoader or DEFAULT_KEYS)
+                    // Load environment variables from .env file (if available)
                     if (globalScope.PersonaSyncEnvLoader) {
                         try {
                             const envKeys = await globalScope.PersonaSyncEnvLoader.getApiKeys();
                             Object.keys(envKeys).forEach(provider => {
                                 if (envKeys[provider] && !this.apiKeys[provider]) {
                                     this.apiKeys[provider] = envKeys[provider];
+                                    console.log(`PersonaSync AI: Loaded API key for ${provider} from environment`);
                                 }
                             });
-                        } catch (e) { console.warn('EnvLoader failed', e); }
+                        } catch (e) {
+                            console.warn('PersonaSync AI: EnvLoader not available or failed', e);
+                        }
                     }
 
-                    // Fallback to hardcoded keys if still missing
-                    Object.keys(DEFAULT_KEYS).forEach(provider => {
-                        if (!this.apiKeys[provider]) {
-                            this.apiKeys[provider] = DEFAULT_KEYS[provider];
-                            console.log(`PersonaSync AI: Applied fallback API key for ${provider}`);
-                        }
-                    });
-
-                    // Persist ONLY if truly empty to avoid overwriting user preference next time? 
-                    // No, just keep memory state. But if storage was empty, maybe save.
-                    if (!data.aiApiKeys || Object.keys(data.aiApiKeys).length === 0) {
-                        await this.saveSettings();
+                    // Check if we have at least one API key
+                    const hasKeys = Object.keys(this.apiKeys).length > 0;
+                    if (!hasKeys) {
+                        console.warn('PersonaSync AI: No API keys configured. Please add keys via popup settings or .env file.');
+                        console.warn('PersonaSync AI: Extension will use local fallback mode only.');
                     }
 
                     this.initialized = true;
                     console.log('PersonaSync AI: AIClient initialized with providers:', this.providers);
+                    console.log('PersonaSync AI: Available keys:', Object.keys(this.apiKeys).join(', ') || 'none');
                     resolve();
                 });
             });

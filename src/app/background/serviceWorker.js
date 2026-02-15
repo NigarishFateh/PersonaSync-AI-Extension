@@ -1,6 +1,10 @@
 importScripts('../../shared/utils/StorageSchema.js');
 importScripts('../../shared/config/EnvLoader.js');
 importScripts('../../shared/utils/ScrubbingUtils.js');
+importScripts('../../infrastructure/network/CircuitBreaker.js');
+importScripts('../../infrastructure/security/InputSanitizer.js');
+importScripts('../../infrastructure/context/ContextWindowManager.js');
+importScripts('../../infrastructure/persistence/StorageLockManager.js');
 importScripts('../../infrastructure/network/AIClient.js');
 importScripts('../../domain/ai/LiteEngine.js');
 importScripts('../../infrastructure/persistence/ChatDatabase.js');
