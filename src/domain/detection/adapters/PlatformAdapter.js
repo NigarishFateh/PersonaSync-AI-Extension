@@ -1,0 +1,121 @@
+/**
+ * Base Platform Adapter
+ * Defines the contract for all platform-specific adapters
+ */
+(function () {
+    'use strict';
+
+    class PlatformAdapter {
+        constructor(platformId, platformName, color, icon) {
+            if (new.target === PlatformAdapter) {
+                throw new Error("Cannot instantiate abstract class PlatformAdapter");
+            }
+            this.platformId = platformId;
+            this.metadata = {
+                platform: platformId,
+                name: platformName || platformId,
+                color: color || '#666666',
+                icon: icon || '❓'
+            };
+        }
+
+        /**
+         * Get platform metadata
+         */
+        getMetadata() {
+            return this.metadata;
+        }
+
+        /**
+         * Get platform-specific DOM selectors
+         * @returns {object} { messageItem, input, sendBtn, ... }
+         */
+        getSelectors() {
+            throw new Error("Method 'getSelectors' must be implemented.");
+        }
+
+        /**
+         * Parse a DOM node into a message object
+         * @param {HTMLElement} node 
+         * @returns {object|null} { text, sender, isOutgoing, messageId, timestamp }
+         */
+        parseMessage(node) {
+            throw new Error("Method 'parseMessage' must be implemented.");
+        }
+
+        /**
+         * Send a message to the active conversation
+         * @param {string} message 
+         * @returns {Promise<boolean>}
+         */
+        async sendMessage(message) {
+            throw new Error("Method 'sendMessage' must be implemented.");
+        }
+
+        /**
+         * Insert a message into the input field (draft)
+         * @param {string} message 
+         * @returns {Promise<boolean>}
+         */
+        async insertMessage(message) {
+            throw new Error("Method 'insertMessage' must be implemented.");
+        }
+
+        /**
+         * Get the name of the currently active contact/channel
+         * @returns {string|null}
+         */
+        getActiveContact() {
+            throw new Error("Method 'getActiveContact' must be implemented.");
+        }
+
+        /**
+         * Get the input element for attachment UI
+         * @param {HTMLElement} root Optional root to search within
+         * @returns {HTMLElement|null}
+         */
+        getComposeBox(root = document) {
+            // Default implementation using selectors
+            const selectors = this.getSelectors();
+            if (!selectors.input) return null;
+
+            const inputSelectors = Array.isArray(selectors.input)
+                ? selectors.input
+                : selectors.input.split(',').map(s => s.trim());
+
+            for (const sel of inputSelectors) {
+                // Use observer's querySelectorAllDeep if available, else standard
+                const queryFn = window.PersonaSyncObserver?.querySelectorAllDeep
+                    ? (s, r) => window.PersonaSyncObserver.querySelectorAllDeep(s, r)
+                    : (s, r) => Array.from(r.querySelectorAll(s));
+
+                const els = queryFn(sel, root);
+                // Filter visible/editable
+                const valid = els.filter(el =>
+                    el.offsetParent !== null && // Visible
+                    (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'INPUT')
+                );
+
+                if (valid.length > 0) return valid[0];
+            }
+            return null;
+        }
+
+        /**
+         * Get polling interval in milliseconds
+         */
+        getPollInterval() {
+            return 1000;
+        }
+
+        /**
+         * Helper to wait
+         */
+        async _wait(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+    }
+
+    // Expose to window
+    window.PersonaSyncPlatformAdapter = PlatformAdapter;
+})();
