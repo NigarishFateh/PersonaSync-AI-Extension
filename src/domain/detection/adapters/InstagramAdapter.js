@@ -65,7 +65,7 @@
             return nameNode ? nameNode.textContent.trim() : null;
         }
 
-        async sendMessage(message) {
+        async sendMessage(message, options = {}) {
             const root = document.body;
             let input = await this.getComposeBox(root);
 
@@ -88,7 +88,7 @@
             input.focus();
 
             if (window.PersonaSyncDOMSimulator) {
-                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
+                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, options);
 
                 // Small delay to let Instagram update its send button state
                 await new Promise(r => setTimeout(r, 800));
@@ -109,12 +109,12 @@
             return false;
         }
 
-        async insertMessage(message) {
+        async insertMessage(message, options = {}) {
             const input = await this.getComposeBox();
             if (!input) return false;
 
             if (window.PersonaSyncDOMSimulator) {
-                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
+                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, options);
             }
             return true;
         }

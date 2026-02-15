@@ -1259,6 +1259,47 @@ async function handleMessageDetected(data) {
       chrome.storage.local.set({ messageCounters: counters });
     });
 
+    // --- Learn Response Time Distribution ---
+    // Track delays between incoming and outgoing messages
+    (async () => {
+      try {
+        const key = `${data.platform}_${conversation_id}`;
+        if (!messageRecord.isOutgoing) {
+          // Store incoming timestamp for future matching
+          const res = await chrome.storage.local.get(['lastIncomingTimestamps']);
+          const timestops = res.lastIncomingTimestamps || {};
+          timestops[key] = data.timestamp || Date.now();
+          await chrome.storage.local.set({ lastIncomingTimestamps: timestops });
+        } else {
+          // Outgoing message detected - check for a matching incoming one
+          const res = await chrome.storage.local.get(['lastIncomingTimestamps']);
+          const timestops = res.lastIncomingTimestamps || {};
+          const incomingTs = timestops[key];
+
+          if (incomingTs) {
+            const outgoingTs = data.timestamp || Date.now();
+            console.log(`PersonaSync AI: [Delay Learning] User responded in ${outgoingTs - incomingTs}ms to ${key}`);
+
+            // Hand off to SmartDelayEngine for processing/learning
+            if (replyGenerator && replyGenerator.smartDelayEngine) {
+              await replyGenerator.smartDelayEngine.recordResponse(
+                conversation_id,
+                data.platform,
+                incomingTs,
+                outgoingTs
+              );
+            }
+
+            // Cleanup matched incoming to prevent stale pairings
+            delete timestops[key];
+            await chrome.storage.local.set({ lastIncomingTimestamps: timestops });
+          }
+        }
+      } catch (err) {
+        console.warn('PersonaSync AI: Delay Learning failed for this message', err);
+      }
+    })();
+
     // Enhanced context validation trigger
     if (!messageRecord.isOutgoing) {
       // Trigger context validation for incoming messages

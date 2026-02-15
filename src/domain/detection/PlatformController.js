@@ -149,18 +149,28 @@
             }
         }
 
-        handleRuntimeMessage(message, sender, sendResponse) {
+        async handleRuntimeMessage(message, sender, sendResponse) {
             if (message.type === 'SEND_MESSAGE' && message.data.platform === this.adapter.platformId) {
-                this.adapter.sendMessage(message.data.message)
-                    .then(success => sendResponse({ success }))
-                    .catch(error => sendResponse({ success: false, error: error.message }));
+                try {
+                    const prefs = await new Promise(resolve => chrome.storage.sync.get(['uiPrefs'], res => resolve(res.uiPrefs || {})));
+                    const instant = prefs.simulatedTyping === false;
+                    const success = await this.adapter.sendMessage(message.data.message, { instant });
+                    sendResponse({ success });
+                } catch (error) {
+                    sendResponse({ success: false, error: error.message });
+                }
                 return true; // Async response
             }
 
             if (message.type === 'INSERT_MESSAGE' && message.data.platform === this.adapter.platformId) {
-                this.adapter.insertMessage(message.data.message)
-                    .then(success => sendResponse({ success }))
-                    .catch(error => sendResponse({ success: false, error: error.message }));
+                try {
+                    const prefs = await new Promise(resolve => chrome.storage.sync.get(['uiPrefs'], res => resolve(res.uiPrefs || {})));
+                    const instant = prefs.simulatedTyping === false;
+                    const success = await this.adapter.insertMessage(message.data.message, { instant });
+                    sendResponse({ success });
+                } catch (error) {
+                    sendResponse({ success: false, error: error.message });
+                }
                 return true;
             }
 

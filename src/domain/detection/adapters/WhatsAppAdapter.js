@@ -191,7 +191,7 @@
             return this.lastKnownContact;
         }
 
-        async sendMessage(message) {
+        async sendMessage(message, options = {}) {
             console.log('PersonaSync AI: [WhatsAppAdapter] Sending message...');
             try {
                 const root = document.body || document.documentElement;
@@ -224,7 +224,7 @@
 
                 let injectSuccess = false;
                 if (window.PersonaSyncDOMSimulator) {
-                    const simResult = await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
+                    const simResult = await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, options);
                     injectSuccess = simResult !== false;
                 } else {
                     document.execCommand('selectAll', false, null);
@@ -279,7 +279,7 @@
             }
         }
 
-        async insertMessage(message) {
+        async insertMessage(message, options = {}) {
             // Similar to sendMessage but stop short of clicking send
             const input = await this.getComposeBox();
             if (!input) return false;
@@ -289,7 +289,7 @@
             document.execCommand('delete', false, null);
 
             if (window.PersonaSyncDOMSimulator) {
-                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
+                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, options);
             } else {
                 document.execCommand('insertText', false, message);
             }

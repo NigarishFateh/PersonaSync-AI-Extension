@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 		'toggleNoAIZone', 'lockBadge', 'togglePersonalityLock', 'resetPersonalityBtn',
 		'forgetContactBtn', 'retentionDaysSelect', 'memoryCapacitySelect',
 		'consistencyScoreVal', 'consistencyBar', 'badgeContainer', 'voiceConceptInfo',
-		'emojiIntensityVal', 'responseSpeedVal', 'toneVal'
+		'emojiIntensityVal', 'responseSpeedVal', 'toneVal', 'toggleSimulatedTyping'
 	];
 
 	const els = {};
@@ -275,6 +275,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 				if (prefs.platforms && prefs.platforms[p]) tile.classList.add('active');
 			});
 
+			if (els.toggleSimulatedTyping) els.toggleSimulatedTyping.checked = prefs.simulatedTyping !== false;
+
 			// Local Settings
 			if (els.toggleMasterSwitch) els.toggleMasterSwitch.checked = localRes.privacyEnabled !== false;
 			if (els.toggleDataCollection) els.toggleDataCollection.checked = localRes.dataCollectionEnabled !== false;
@@ -301,6 +303,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 			document.querySelectorAll('.platform-tile').forEach(tile => {
 				if (tile.dataset.platform) newPrefs.platforms[tile.dataset.platform] = tile.classList.contains('active');
 			});
+
+			newPrefs.simulatedTyping = els.toggleSimulatedTyping ? els.toggleSimulatedTyping.checked : true;
 
 			chrome.storage.sync.set({
 				uiPrefs: newPrefs,
@@ -352,6 +356,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 		if (els.safetyPolicySelect) {
 			els.safetyPolicySelect.addEventListener('change', () => saveSettings());
+		}
+
+		if (els.toggleSimulatedTyping) {
+			els.toggleSimulatedTyping.addEventListener('change', () => saveSettings());
 		}
 
 		document.addEventListener('ps-mode-change', (e) => {

@@ -62,7 +62,7 @@
             return null;
         }
 
-        async sendMessage(message) {
+        async sendMessage(message, options = {}) {
             const root = document.body;
             let input = await this.getComposeBox(root);
 
@@ -87,7 +87,7 @@
 
             // Focus and type the message using simulator
             if (window.PersonaSyncDOMSimulator) {
-                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
+                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, options);
 
                 // Small delay
                 await new Promise(r => setTimeout(r, 800));
@@ -99,13 +99,13 @@
             return false;
         }
 
-        async insertMessage(message) {
+        async insertMessage(message, options = {}) {
             const input = await this.getComposeBox();
             if (!input) return false;
 
             input.focus();
             if (window.PersonaSyncDOMSimulator) {
-                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, { instant: true });
+                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, options);
             }
             return true;
         }

@@ -138,7 +138,7 @@
             return null;
         }
 
-        async sendMessage(message) {
+        async sendMessage(message, options = {}) {
             // Logic from DiscordSender
             const root = document.body;
             let input = await this.getComposeBox(root);
@@ -170,7 +170,7 @@
             }
 
             if (window.PersonaSyncDOMSimulator) {
-                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message);
+                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, options);
                 await new Promise(r => setTimeout(r, 500));
                 window.PersonaSyncDOMSimulator.simulateEnter(input);
                 return true;
@@ -178,12 +178,12 @@
             return false;
         }
 
-        async insertMessage(message) {
+        async insertMessage(message, options = {}) {
             const input = await this.getComposeBox();
             if (!input) return false;
 
             if (window.PersonaSyncDOMSimulator) {
-                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message);
+                await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, options);
             }
             return true;
         }
