@@ -10,6 +10,7 @@ importScripts('../../domain/ai/LiteEngine.js');
 importScripts('../../infrastructure/persistence/ChatDatabase.js');
 importScripts('../../shared/utils/ConversationHelpers.js');
 importScripts('../../domain/personality/PersonalityEngine.js');
+importScripts('../../domain/personality/EnhancedPersonalityEngine.js');
 importScripts('../../domain/personality/StyleFeatureExtractor.js');
 importScripts('../../domain/personality/Humanizer.js');
 importScripts('../../domain/personality/ContactProfileManager.js');
