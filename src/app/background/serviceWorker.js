@@ -735,6 +735,23 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           // 3. Clear profiles from IndexedDB
           await personaSyncDB.clearProfiles();
 
+          // 4. Reset Enhanced Engine
+          if (enhancedEngine && enhancedEngine.isInitialized) {
+            await enhancedEngine.resetProfiles();
+          }
+
+          // 5. Reset Contact Profile Manager
+          if (replyGenerator && replyGenerator.contactProfileManager) {
+            await replyGenerator.contactProfileManager.reset();
+          }
+
+          // 6. Reset Risk Metrics
+          if (riskMitigation) {
+            await riskMitigation.resetMetrics();
+          }
+
+          console.log('PersonaSync AI: [ServiceWorker] Personality data completely reset.');
+
           sendResponse({ success: true });
         } catch (error) {
           console.error('PersonaSync AI: Reset personality failed:', error);
