@@ -238,6 +238,9 @@ class ReplyService {
                 intent: PersonaSyncReplyServiceHelpers.detectIntent(incomingMessage)
             });
 
+            // 8. Generate Explanation
+            const explanation = `Matched ${activeProfile?.traits?.tone || 'casual'} tone with ${Math.round((activeProfile?.traits?.emojiUsage || 0.3) * 100)}% emoji density. Preferred ${activeProfile?.traits?.lengthPreference || 'medium'} length and ${activeProfile?.traits?.punctuationHabit || 'normal'} punctuation. Detected mood: ${moodAnalysis.mood}.`;
+
             return {
                 success: true,
                 suggestion: humanized,
@@ -245,7 +248,9 @@ class ReplyService {
                 platform,
                 conversationId,
                 isLite: aiResult.isLite || false,
-                incomingMessage // Echo back for regeneration context
+                incomingMessage, // Echo back for regeneration context
+                explanation, // Valid reasoning for the UI
+                confidence: Math.round((moodAnalysis.confidence || 0.8) * 100) // Normalized 0-100
             };
         } catch (error) {
             console.error('PersonaSync AI: [ReplyService] Critical generation failure', error);

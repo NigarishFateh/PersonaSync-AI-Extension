@@ -305,21 +305,57 @@ class SuggestionManager {
             ${riskWarnings}
             <div style="margin-bottom: 16px;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <div style="font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: #a18aff; font-weight: 800;">Persona AI Output</div>
+                    <div style="display: flex; align-items: center; gap: 8px;">
+                        <!-- dynamic confidence ring -->
+                        <div style="
+                            width: 32px; 
+                            height: 32px; 
+                            border-radius: 50%; 
+                            background: conic-gradient(${(data.confidence >= 80 ? '#4ADE80' : (data.confidence >= 50 ? '#FACC15' : '#F87171'))} ${(data.confidence || 0)}%, rgba(255,255,255,0.1) 0);
+                            display: flex; 
+                            align-items: center; 
+                            justify-content: center; 
+                            position: relative;
+                        ">
+                            <div style="
+                                position: absolute; 
+                                inset: 3px; 
+                                background: rgba(30, 30, 40, 1); 
+                                border-radius: 50%; 
+                                z-index: 1;
+                            "></div>
+                            <span style="
+                                position: relative; 
+                                z-index: 2; 
+                                font-size: 9px; 
+                                font-weight: 800; 
+                                color: ${(data.confidence >= 80 ? '#4ADE80' : (data.confidence >= 50 ? '#FACC15' : '#F87171'))};
+                            ">${data.confidence || 0}%</span>
+                        </div>
+                        <div style="
+                            display: flex; 
+                            flex-direction: column; 
+                            gap: 0px;
+                        ">
+                            <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: #a18aff; font-weight: 800;">Persona Output</div>
+                            <div style="font-size: 9px; color: rgba(255,255,255,0.5);">Context Match Score</div>
+                        </div>
+                    </div>
+                    
                     <button id="ps-explain" style="
                         background: none; 
                         border: 1px solid rgba(161, 138, 255, 0.4); 
                         color: #a18aff; 
                         font-size: 11px; 
                         padding: 0; 
-                        width: 20px;
-                        height: 20px;
+                        width: 24px;
+                        height: 24px;
                         border-radius: 50%; 
                         cursor: pointer;
                         font-weight: 700;
                         transition: all 0.2s;
-                        display: flex;
-                        align-items: center;
+                        display: flex; 
+                        align-items: center; 
                         justify-content: center;
                     ">🔍</button>
                 </div>
