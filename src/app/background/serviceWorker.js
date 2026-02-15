@@ -6,6 +6,7 @@ importScripts('../../domain/ai/LiteEngine.js');
 importScripts('../../infrastructure/persistence/ChatDatabase.js');
 importScripts('../../shared/utils/ConversationHelpers.js');
 importScripts('../../domain/personality/PersonalityEngine.js');
+importScripts('../../domain/personality/StyleFeatureExtractor.js');
 importScripts('../../domain/personality/Humanizer.js');
 importScripts('../../domain/personality/ContactProfileManager.js');
 importScripts('../../domain/ai/ContextValidator.js');
@@ -31,6 +32,7 @@ const riskMitigation = new RiskMitigation();
 const recoveryHandler = self.PersonaSyncRecoveryHandler;
 const socialMetrics = new PersonaSyncSocialMetrics(personaSyncDB);
 const scrubbingUtils = self.PersonaSyncScrubbingUtils;
+const styleExtractor = new self.PersonaSyncStyleFeatureExtractor();
 
 // Force Storage Migration & Initialization
 if (typeof PersonaSyncStorage !== 'undefined') {
@@ -1079,6 +1081,18 @@ async function handleMessageDetected(data) {
       timestamp: data.timestamp || Date.now(),
       isOutgoing: data.direction === 'outgoing' || data.isOutgoing === true
     };
+
+    // Calculate Style Metrics for Self Messages
+    if (messageRecord.isOutgoing) {
+      try {
+        const features = styleExtractor.extract(messageRecord.message);
+        console.log('PersonaSync AI: [Style Extractor] Computed features:', features);
+        // Persist with message for fine-grained analysis later
+        messageRecord.styleFeatures = features;
+      } catch (err) {
+        console.error('PersonaSync AI: Failed to extract style features', err);
+      }
+    }
 
     console.log(`PersonaSync AI: Persisting message for ${data.platform}/${conversation_id} (Context: ${data.isOutgoing ? 'Outgoing' : 'Incoming'})`);
 
