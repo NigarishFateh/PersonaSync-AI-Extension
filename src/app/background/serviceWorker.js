@@ -33,6 +33,10 @@ const recoveryHandler = self.PersonaSyncRecoveryHandler;
 const socialMetrics = new PersonaSyncSocialMetrics(personaSyncDB);
 const scrubbingUtils = self.PersonaSyncScrubbingUtils;
 const styleExtractor = new self.PersonaSyncStyleFeatureExtractor();
+const enhancedEngine = new self.EnhancedPersonalityEngine();
+
+// Initialize Enhanced Engine
+enhancedEngine.initialize().catch(err => console.error('PersonaSync AI: Enhanced Engine Init Failed', err));
 
 // Force Storage Migration & Initialization
 if (typeof PersonaSyncStorage !== 'undefined') {
@@ -1087,10 +1091,36 @@ async function handleMessageDetected(data) {
       try {
         const features = styleExtractor.extract(messageRecord.message);
         console.log('PersonaSync AI: [Style Extractor] Computed features:', features);
+
         // Persist with message for fine-grained analysis later
         messageRecord.styleFeatures = features;
+
+        // --- Incremental Learning ---
+        if (enhancedEngine && enhancedEngine.isInitialized) {
+          // Map StyleExtractor features to EnhancedEngine traits
+          const mappedFeatures = {
+            sentenceLength: features.length.avgWordLength,
+            emojiFrequency: features.emojiDensity.density,
+            formalityScore: features.formality.score,
+            slangUsage: features.slang.score,
+            punctuationHabits: {
+              exclamationUsage: features.punctuation.density, // basic mapping
+              ellipsisUsage: features.punctuation.ellipsis > 0 ? 0.1 : 0 // basic presence check
+            },
+            wordChoice: features.wordChoice
+          };
+
+          console.log('PersonaSync AI: Incrementally updating global personality with:', mappedFeatures);
+          await enhancedEngine.updateGlobalProfile(mappedFeatures);
+
+          // Also update contact-specific profile if meaningful context exists
+          if (conversation_id && conversation_id !== 'Unknown') {
+            await enhancedEngine.updateProfile(`${data.platform}_${conversation_id}`, mappedFeatures);
+          }
+        }
+
       } catch (err) {
-        console.error('PersonaSync AI: Failed to extract style features', err);
+        console.error('PersonaSync AI: Failed to extract style features or update incrementally', err);
       }
     }
 
