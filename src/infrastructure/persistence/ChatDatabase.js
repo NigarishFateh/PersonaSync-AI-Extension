@@ -15,86 +15,146 @@ class ChatDatabase {
     constructor() {
         this.db = null;
         this.encryptionEnabled = false;
-        this.encryptionKey = "PersonaSync-Internal-Vault-2026";
+        this.webCryptoKey = null;
+        this.initPromise = null;
     }
 
     /**
-     * Initialize the database
+     * Initialize the database and crypto key
      */
     async init() {
-        if (this.db) return this.db;
+        if (this.initPromise) return this.initPromise;
 
-        // Load encryption setting
-        const settings = await new Promise(resolve => {
-            chrome.storage.local.get(['encryptedStorage'], res => resolve(res || {}));
-        });
-        this.encryptionEnabled = !!settings.encryptedStorage;
+        this.initPromise = (async () => {
+            // Load encryption setting (default to true for new installs)
+            const settings = await new Promise(resolve => {
+                chrome.storage.local.get(['encryptedStorage', 'personaSyncKey_v1'], res => resolve(res || {}));
+            });
+            // Default to true if not set (new install)
+            this.encryptionEnabled = settings.encryptedStorage !== false;
+            // Persist default for existing installs (one-time migration)
+            if (settings.encryptedStorage === undefined) {
+                await chrome.storage.local.set({ encryptedStorage: true });
+            }
 
-        return new Promise((resolve, reject) => {
-            const request = indexedDB.open(DB_NAME, DB_VERSION);
-
-            request.onerror = (event) => {
-                console.error('PersonaSync AI: IndexedDB error:', event.target.error);
-                reject(event.target.error);
-            };
-
-            request.onsuccess = (event) => {
-                this.db = event.target.result;
-                console.log('PersonaSync AI: IndexedDB initialized (Encryption: ' + this.encryptionEnabled + ')');
-                resolve(this.db);
-            };
-
-            request.onupgradeneeded = (event) => {
-                const db = event.target.result;
-                if (!db.objectStoreNames.contains(STORE_NAME)) {
-                    const store = db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
-                    store.createIndex('platform', 'platform', { unique: false });
-                    store.createIndex('conversation_id', 'conversation_id', { unique: false });
-                    store.createIndex('timestamp', 'timestamp', { unique: false });
-                    store.createIndex('platform_conversation', ['platform', 'conversation_id'], { unique: false });
+            // Initialize WebCrypto Key if encryption is enabled
+            if (this.encryptionEnabled) {
+                try {
+                    if (settings.personaSyncKey_v1) {
+                        this.webCryptoKey = await crypto.subtle.importKey(
+                            'jwk',
+                            settings.personaSyncKey_v1,
+                            { name: 'AES-GCM' },
+                            true,
+                            ['encrypt', 'decrypt']
+                        );
+                    } else {
+                        this.webCryptoKey = await crypto.subtle.generateKey(
+                            { name: 'AES-GCM', length: 256 },
+                            true,
+                            ['encrypt', 'decrypt']
+                        );
+                        const exported = await crypto.subtle.exportKey('jwk', this.webCryptoKey);
+                        await chrome.storage.local.set({ personaSyncKey_v1: exported });
+                    }
+                    console.log('PersonaSync AI: WebCrypto Key Initialized');
+                } catch (e) {
+                    console.error('PersonaSync AI: Failed to init WebCrypto', e);
+                    this.encryptionEnabled = false; // Fallback
                 }
+            }
 
-                if (!db.objectStoreNames.contains(PROFILE_STORE)) {
-                    db.createObjectStore(PROFILE_STORE, { keyPath: 'profileId' });
-                }
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
 
-                if (!db.objectStoreNames.contains(METADATA_STORE)) {
-                    db.createObjectStore(METADATA_STORE, { keyPath: 'key' });
-                }
+                request.onerror = (event) => {
+                    console.error('PersonaSync AI: IndexedDB error:', event.target.error);
+                    reject(event.target.error);
+                };
 
-                if (!db.objectStoreNames.contains(IDENTITY_STORE)) {
-                    const store = db.createObjectStore(IDENTITY_STORE, { keyPath: 'linkId' });
-                    store.createIndex('identityId', 'identityId', { unique: false });
-                }
-            };
-        });
+                request.onsuccess = (event) => {
+                    this.db = event.target.result;
+                    console.log('PersonaSync AI: IndexedDB initialized (Encryption: ' + this.encryptionEnabled + ')');
+                    resolve(this.db);
+                };
+
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        const store = db.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                        store.createIndex('platform', 'platform', { unique: false });
+                        store.createIndex('conversation_id', 'conversation_id', { unique: false });
+                        store.createIndex('timestamp', 'timestamp', { unique: false });
+                        store.createIndex('platform_conversation', ['platform', 'conversation_id'], { unique: false });
+                    }
+
+                    if (!db.objectStoreNames.contains(PROFILE_STORE)) {
+                        db.createObjectStore(PROFILE_STORE, { keyPath: 'profileId' });
+                    }
+
+                    if (!db.objectStoreNames.contains(METADATA_STORE)) {
+                        db.createObjectStore(METADATA_STORE, { keyPath: 'key' });
+                    }
+
+                    if (!db.objectStoreNames.contains(IDENTITY_STORE)) {
+                        const store = db.createObjectStore(IDENTITY_STORE, { keyPath: 'linkId' });
+                        store.createIndex('identityId', 'identityId', { unique: false });
+                    }
+                };
+            });
+        })();
+
+        return this.initPromise;
     }
 
     /**
-     * Simple XOR-based encryption for local storage
+     * WebCrypto AES-GCM Encrypt
+     * Returns string: "iv_base64:ciphertext_base64"
      */
-    _crypt(text) {
-        if (!this.encryptionEnabled) return text;
-        const key = this.encryptionKey;
-        let out = "";
-        for (let i = 0; i < text.length; i++) {
-            out += String.fromCharCode(text.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+    async encryptText(text) {
+        if (!this.encryptionEnabled || !this.webCryptoKey || !text) return text;
+        try {
+            const encoded = new TextEncoder().encode(text);
+            const iv = crypto.getRandomValues(new Uint8Array(12)); // 96-bit IV for AES-GCM
+            const ciphertext = await crypto.subtle.encrypt(
+                { name: 'AES-GCM', iv: iv },
+                this.webCryptoKey,
+                encoded
+            );
+
+            // Helper to convert buffer to base64
+            const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+            return `${b64(iv)}:${b64(ciphertext)}`;
+        } catch (e) {
+            console.error('Encryption failed:', e);
+            return text; // Fallback to plain if error
         }
-        return btoa(out);
     }
 
-    _decrypt(b64) {
-        if (!this.encryptionEnabled) return b64;
+    /**
+     * WebCrypto AES-GCM Decrypt
+     */
+    async decryptText(encryptedStr) {
+        if (!this.encryptionEnabled || !this.webCryptoKey || !encryptedStr) return encryptedStr;
+        if (!encryptedStr.includes || !encryptedStr.includes(':')) return encryptedStr; // Not correct format
+
         try {
-            const text = atob(b64);
-            const key = this.encryptionKey;
-            let out = "";
-            for (let i = 0; i < text.length; i++) {
-                out += String.fromCharCode(text.charCodeAt(i) ^ key.charCodeAt(i % key.length));
-            }
-            return out;
+            const parts = encryptedStr.split(':');
+            if (parts.length !== 2) return encryptedStr;
+
+            const fromB64 = (str) => Uint8Array.from(atob(str), c => c.charCodeAt(0));
+            const iv = fromB64(parts[0]);
+            const ciphertext = fromB64(parts[1]);
+
+            const decrypted = await crypto.subtle.decrypt(
+                { name: 'AES-GCM', iv: iv },
+                this.webCryptoKey,
+                ciphertext
+            );
+            return new TextDecoder().decode(decrypted);
         } catch (e) {
-            return b64; // Fallback for unencrypted data
+            // console.warn('Decryption failed (legacy data?):', e);
+            return encryptedStr; // Fallback for unencrypted/legacy data
         }
     }
 
@@ -106,7 +166,7 @@ class ChatDatabase {
 
         const data = {
             ...messageData,
-            message: this._crypt(messageData.message),
+            message: await this.encryptText(messageData.message),
             createdAt: Date.now()
         };
 
@@ -130,7 +190,7 @@ class ChatDatabase {
     async getMessages(platform, conversationId, limit = 50) {
         if (!this.db) await this.init();
 
-        return new Promise((resolve, reject) => {
+        const rawMessages = await new Promise((resolve, reject) => {
             const transaction = this.db.transaction([STORE_NAME], 'readonly');
             const store = transaction.objectStore(STORE_NAME);
             const index = store.index('platform_conversation');
@@ -142,9 +202,7 @@ class ChatDatabase {
             request.onsuccess = (event) => {
                 const cursor = event.target.result;
                 if (cursor && results.length < limit) {
-                    const val = { ...cursor.value };
-                    val.message = this._decrypt(val.message);
-                    results.push(val);
+                    results.push(cursor.value);
                     cursor.continue();
                 } else {
                     resolve(results.reverse());
@@ -153,6 +211,12 @@ class ChatDatabase {
 
             request.onerror = (event) => reject(event.target.error);
         });
+
+        // Decrypt in parallel
+        return Promise.all(rawMessages.map(async (msg) => ({
+            ...msg,
+            message: await this.decryptText(msg.message)
+        })));
     }
 
     /**
@@ -282,7 +346,7 @@ class ChatDatabase {
     async getAllMessages(platform = null) {
         if (!this.db) await this.init();
 
-        return new Promise((resolve, reject) => {
+        const rawMessages = await new Promise((resolve, reject) => {
             const transaction = this.db.transaction([STORE_NAME], 'readonly');
             const store = transaction.objectStore(STORE_NAME);
             let request;
@@ -299,9 +363,7 @@ class ChatDatabase {
             request.onsuccess = (event) => {
                 const cursor = event.target.result;
                 if (cursor) {
-                    const val = { ...cursor.value };
-                    val.message = this._decrypt(val.message);
-                    results.push(val);
+                    results.push(cursor.value);
                     cursor.continue();
                 } else {
                     resolve(results);
@@ -310,6 +372,12 @@ class ChatDatabase {
 
             request.onerror = (event) => reject(event.target.error);
         });
+
+        // Decrypt in parallel
+        return Promise.all(rawMessages.map(async (msg) => ({
+            ...msg,
+            message: await this.decryptText(msg.message)
+        })));
     }
 
     /**
@@ -425,22 +493,11 @@ class ChatDatabase {
                 const timestamp = m.timestamp;
                 const messageText = String(m.message || '');
 
-                // Optimization: In a real batch import, we might want to fetch all timestamps for this convo first
-                // but for simplicity and reliability, we'll use auto-increment and manual check if needed.
-                // However, store.add will always add. To TRULY dedupe, we'd need a unique index or a search.
-
-                // Let's do a quick search in the current transaction if possible, 
-                // but IndexedDB doesn't make "existence check" in a batch easy without async/await inside the loop.
-
-                // Better: We'll accept all for now but the ReplyService already dedupes on retrieval.
-                // WAIT, the requirement is [Data integrity] No strong dedupe.
-                // Let's implement a "check before add" logic properly.
-
                 const data = {
                     platform: platform,
                     conversation_id: convoId,
                     sender: m.sender || 'Unknown',
-                    message: this._crypt(messageText),
+                    message: await this.encryptText(messageText),
                     timestamp: timestamp || Date.now(),
                     isOutgoing: !!m.isOutgoing,
                     createdAt: Date.now(),
