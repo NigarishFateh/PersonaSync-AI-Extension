@@ -17,7 +17,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 		'modePersonalBtn', 'modeTeamBtn', 'teamRoleSelect', 'teamRoleSection', 'importTeamRoleBtn',
 		'toggleNoAIZone', 'lockBadge', 'togglePersonalityLock', 'resetPersonalityBtn',
 		'forgetContactBtn', 'retentionDaysSelect', 'memoryCapacitySelect',
-		'consistencyScoreVal', 'consistencyBar', 'badgeContainer', 'voiceConceptInfo'
+		'consistencyScoreVal', 'consistencyBar', 'badgeContainer', 'voiceConceptInfo',
+		'emojiIntensityVal', 'responseSpeedVal', 'toneVal'
 	];
 
 	const els = {};
@@ -250,10 +251,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 			if (els.emojiIntensity) {
 				els.emojiIntensity.value = prefs.emojiIntensity || 50;
 				utils.updateSliderGradient(els.emojiIntensity, els.emojiIntensity.value);
+				if (els.emojiIntensityVal) els.emojiIntensityVal.textContent = `${els.emojiIntensity.value}%`;
 			}
 			if (els.responseSpeed) {
-				els.responseSpeed.value = prefs.responseSpeed || 50;
-				utils.updateSliderGradient(els.responseSpeed, els.responseSpeed.value);
+				const speed = prefs.responseSpeed || 50;
+				els.responseSpeed.value = speed;
+				utils.updateSliderGradient(els.responseSpeed, speed);
+				if (els.responseSpeedVal) {
+					let label = 'Normal';
+					if (speed < 30) label = 'Slow';
+					else if (speed > 70) label = 'Fast';
+					else label = 'Normal';
+					els.responseSpeedVal.textContent = label;
+				}
 			}
 
 			// Reflect specific style training results if elements exist (e.g. in Identity)
@@ -313,14 +323,25 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 		if (els.emojiIntensity) {
 			els.emojiIntensity.addEventListener('input', (e) => {
-				utils.updateSliderGradient(els.emojiIntensity, e.target.value);
+				const val = e.target.value;
+				utils.updateSliderGradient(els.emojiIntensity, val);
+				if (els.emojiIntensityVal) els.emojiIntensityVal.textContent = `${val}%`;
 				debouncedSave();
 			});
 		}
 
 		if (els.responseSpeed) {
 			els.responseSpeed.addEventListener('input', (e) => {
-				utils.updateSliderGradient(els.responseSpeed, e.target.value);
+				const val = parseInt(e.target.value);
+				utils.updateSliderGradient(els.responseSpeed, val);
+
+				if (els.responseSpeedVal) {
+					let label = 'Normal';
+					if (val < 30) label = 'Slow';
+					else if (val > 70) label = 'Fast';
+					else label = 'Normal';
+					els.responseSpeedVal.textContent = label;
+				}
 				debouncedSave();
 			});
 		}

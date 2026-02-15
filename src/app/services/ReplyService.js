@@ -226,8 +226,19 @@ class ReplyService {
                 isFirstMessage: !hasHistory
             });
 
-            if (this.approvalMode === 'auto-send' && smartDelay > 0) {
-                await PersonaSyncReplyServiceHelpers.applyDelay(smartDelay);
+            // Apply User Preference Speed Multiplier
+            // 0 (Slow) -> 2.0x delay
+            // 50 (Normal) -> 1.0x delay
+            // 100 (Fast) -> 0.2x delay
+            const speedPref = (this.uiPrefs.responseSpeed !== undefined) ? this.uiPrefs.responseSpeed : 50;
+            // Speed 0 -> Multiplier 2.0, Speed 50 -> 1.0, Speed 100 -> ~0
+            const userMultiplier = speedPref === 100 ? 0 : (2 - (speedPref / 50));
+
+            const finalDelay = Math.round(smartDelay * Math.max(0.1, userMultiplier));
+
+            if (this.approvalMode === 'auto-send' && finalDelay > 0) {
+                console.log(`PersonaSync AI: [ReplyService] Applying delay: ${finalDelay}ms (Base: ${smartDelay}ms, SpeedPref: ${speedPref})`);
+                await PersonaSyncReplyServiceHelpers.applyDelay(finalDelay);
             }
 
             const requiresApproval = PersonaSyncReplyServiceHelpers.determineApproval({
