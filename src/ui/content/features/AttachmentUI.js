@@ -93,6 +93,48 @@ class AttachmentUI {
             @keyframes ps-slide-down {
                 from { transform: translateY(-10px) scale(0.8); opacity: 0; }
                 to { transform: translateY(0) scale(1); opacity: 1; }
+                to { transform: translateY(0) scale(1); opacity: 1; }
+            }
+
+            .ps-activity-bubble {
+                position: absolute;
+                top: 50%;
+                left: 100%;
+                margin-left: 8px;
+                background: #f0f0f5;
+                padding: 6px 10px;
+                border-radius: 12px;
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                opacity: 0;
+                transform: translateY(-50%) scale(0.8);
+                pointer-events: none;
+                transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                white-space: nowrap;
+                z-index: -1;
+            }
+            
+            .ps-activity-bubble.active {
+                opacity: 1;
+                transform: translateY(-50%) scale(1);
+            }
+
+            .ps-activity-dot {
+                width: 5px;
+                height: 5px;
+                background: #8b5cf6;
+                border-radius: 50%;
+                animation: ps-bounce 1.4s infinite ease-in-out both;
+            }
+
+            .ps-activity-dot:nth-child(1) { animation-delay: -0.32s; }
+            .ps-activity-dot:nth-child(2) { animation-delay: -0.16s; }
+
+            @keyframes ps-bounce {
+                0%, 80%, 100% { transform: scale(0); }
+                40% { transform: scale(1); }
             }
         `;
         document.head.appendChild(style);
@@ -252,6 +294,17 @@ class AttachmentUI {
         container.appendChild(badge);
         this.badge = badge;
 
+        // Activity/Typing Indicator Bubble
+        const activityBubble = document.createElement('div');
+        activityBubble.className = 'ps-activity-bubble';
+        activityBubble.innerHTML = `
+            <div class="ps-activity-dot"></div>
+            <div class="ps-activity-dot"></div>
+            <div class="ps-activity-dot"></div>
+        `;
+        badge.appendChild(activityBubble);
+        this.activityBubble = activityBubble;
+
         // Make draggable
         this.makeDraggable(badge);
 
@@ -262,6 +315,15 @@ class AttachmentUI {
             }
         };
         chrome.storage.onChanged.addListener(this.storageListener);
+    }
+
+    setLoading(isActive) {
+        if (!this.activityBubble) return;
+        if (isActive) {
+            this.activityBubble.classList.add('active');
+        } else {
+            this.activityBubble.classList.remove('active');
+        }
     }
 
     async checkDisabledState(toggleElement) {

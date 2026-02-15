@@ -106,6 +106,10 @@ class SuggestionManager {
     }
 
     showThinkingIndicator() {
+        if (window.PersonaSyncAttachmentUI) {
+            window.PersonaSyncAttachmentUI.setLoading(true);
+        }
+
         if (document.getElementById('persona-sync-thinking')) return;
         const indicator = document.createElement('div');
         indicator.id = 'persona-sync-thinking';
@@ -145,6 +149,10 @@ class SuggestionManager {
     }
 
     hideThinkingIndicator() {
+        if (window.PersonaSyncAttachmentUI) {
+            window.PersonaSyncAttachmentUI.setLoading(false);
+        }
+
         const indicator = document.getElementById('persona-sync-thinking');
         if (indicator) {
             indicator.style.opacity = '0';
