@@ -194,6 +194,66 @@ class ContactProfileManager {
                     lengthHint: 'Keep replies balanced and concise',
                     styleHint: 'Follow standard communication practices'
                 }
+            },
+            legal: {
+                name: 'Legal',
+                description: 'Formal and precise legal communications',
+                traits: {
+                    tone: 'formal',
+                    formality: 'strict',
+                    emojiUsage: 'none',
+                    lengthPreference: 'precise',
+                    responseStyle: 'cautious',
+                    humorLevel: 'none',
+                    slangUsage: 'none',
+                    punctuationStyle: 'strict'
+                },
+                replyStyle: {
+                    greeting: 'Dear Sir/Madam,',
+                    farewell: 'Yours sincerely,',
+                    agreement: 'I acknowledge and agree to these terms.',
+                    disagreement: 'I must formally disagree with this position.',
+                    question: 'Could you please provide written clarification?',
+                    excitement: 'I am satisfied with this resolution.',
+                    sympathy: 'Your concerns have been noted.',
+                    apology: 'We regret any misunderstandings.'
+                },
+                adaptation: {
+                    emojiPolicy: 'NEVER use emojis in this context',
+                    toneHint: 'Be extremely professional, precise, and cautious',
+                    lengthHint: 'Be as precise and legally clear as possible',
+                    styleHint: 'Use formal legal language and perfect grammar'
+                }
+            },
+            sensitive: {
+                name: 'Sensitive',
+                description: 'Private or high-stakes sensitive conversations',
+                traits: {
+                    tone: 'serious',
+                    formality: 'formal',
+                    emojiUsage: 'minimal',
+                    lengthPreference: 'concise',
+                    responseStyle: 'reserved',
+                    humorLevel: 'none',
+                    slangUsage: 'none',
+                    punctuationStyle: 'standard'
+                },
+                replyStyle: {
+                    greeting: 'Hello.',
+                    farewell: 'Talk soon.',
+                    agreement: 'I understand and agree.',
+                    disagreement: 'I don\'t think that\'s appropriate.',
+                    question: 'Can we discuss this privately?',
+                    excitement: 'This is significant news.',
+                    sympathy: 'I am sorry you are going through this.',
+                    apology: 'I apologize for the situation.'
+                },
+                adaptation: {
+                    emojiPolicy: 'Use only the most neutral emojis sparingly',
+                    toneHint: 'Be serious, reserved, and respectful',
+                    lengthHint: 'Keep messages brief and to the point',
+                    styleHint: 'Maintain professional distance and clarity'
+                }
             }
         };
     }

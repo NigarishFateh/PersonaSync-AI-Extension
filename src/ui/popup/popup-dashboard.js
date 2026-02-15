@@ -84,6 +84,36 @@
                     this.updateActiveContext();
                 });
             }
+
+            // Contact Category Steering Listener
+            if (this.els.contactCategorySelect) {
+                this.els.contactCategorySelect.addEventListener('change', async (e) => {
+                    const category = e.target.value;
+                    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+                    if (!tabs || !tabs[0]) return;
+
+                    const res = await chrome.storage.local.get(['activeContexts']);
+                    const context = (res.activeContexts || {})[tabs[0].id];
+
+                    if (!context) {
+                        PersonaSyncUtils.showNotification('No active chat detected', 'error');
+                        return;
+                    }
+
+                    chrome.runtime.sendMessage({
+                        type: 'UPDATE_CONTACT_CATEGORY',
+                        data: {
+                            platform: context.platform,
+                            conversationId: context.contactName,
+                            category: category
+                        }
+                    }, (response) => {
+                        if (response?.success) {
+                            PersonaSyncUtils.showNotification(`Steering set to: ${category.toUpperCase()}`, 'success');
+                        }
+                    });
+                });
+            }
         },
 
         updateStats() {
@@ -137,6 +167,17 @@
 
                         if (noAiToggle) noAiToggle.checked = isDisabled;
                         if (lockBadge) lockBadge.classList.toggle('hidden', !isDisabled);
+
+                        // Load and Set Contact Category
+                        const storageKey = `profile_${platform}_${context.contactName}`;
+                        chrome.storage.local.get([storageKey], (pres) => {
+                            const profile = pres[storageKey];
+                            if (profile && profile.category && this.els.contactCategorySelect) {
+                                this.els.contactCategorySelect.value = profile.category;
+                            } else if (this.els.contactCategorySelect) {
+                                this.els.contactCategorySelect.value = 'other'; // default
+                            }
+                        });
 
                     } else {
                         // Request immediate update from the tab

@@ -181,7 +181,11 @@ class ReplyService {
 
             const styleSummary = (activeProfile?.summary || `Generally ${this.uiPrefs.userTonePreference || 'casual'}.`) + voiceContext;
 
-            // 5. Delegate Prompt Building to PromptManager (Injection-Safe)
+            // 5. Contact-Specific Adaptation (Mapping)
+            const contactAdaptation = this.contactProfileManager.getReplyAdaptation(conversationId);
+            const contactTraits = contactProfile.traits || {};
+
+            // 6. Delegate Prompt Building to PromptManager (Injection-Safe)
             const prompt = this.promptManager.buildPrompt({
                 styleSummary,
                 learnedTraits: activeProfile?.traits ? JSON.stringify(activeProfile.traits, null, 2) : "",
@@ -192,15 +196,21 @@ class ReplyService {
                 intent: PersonaSyncReplyServiceHelpers.detectIntent(incomingMessage),
                 mood: moodAnalysis.mood,
                 moodInstructions: PersonaSyncReplyServiceHelpers.getMoodBasedInstructions(moodAnalysis.mood).tone,
-                styleHint: this.contactProfileManager.getReplyAdaptation(conversationId).styleHint,
-                lengthHint: `${this.uiPrefs.replyLengthPreference || 50}% length target`,
+
+                // Contact-Specific Overrides or Adjustments
+                styleHint: `${contactAdaptation.styleHint}. ${contactAdaptation.toneHint || ''}`,
+                lengthHint: contactAdaptation.lengthHint || `${this.uiPrefs.replyLengthPreference || 50}% length target`,
+                emojiHint: contactAdaptation.emojiPolicy || `${this.uiPrefs.emojiIntensity || 50}% intensity`,
+
                 safetyPolicy: this.safetyPolicy,
-                grammarHint: (this.uiPrefs.styleOverride === 'chill' || activeProfile?.traits?.grammarStyle === 'casual')
+                grammarHint: (this.uiPrefs.styleOverride === 'chill' || contactTraits.formality === 'informal' || activeProfile?.traits?.grammarStyle === 'casual')
                     ? "Casual/Informal" : "Standard Correct Grammar",
-                emojiHint: `${this.uiPrefs.emojiIntensity || 50}% intensity`,
+
                 crossPlatformData: crossPlatformData ? crossPlatformData.summary : null,
                 isNewConversation: !hasHistory,
-                contactSection: `Contact: ${contactProfile.contactName} (${contactProfile.category})`,
+
+                // Relationship Metadata
+                contactSection: `Relationship: ${contactProfile.category.toUpperCase()}\nGuidance: ${contactAdaptation.toneHint}\nContact Name: ${contactProfile.contactName}`,
                 platformTone: this.getPlatformTone(platform)
             });
 

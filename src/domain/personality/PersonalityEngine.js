@@ -313,16 +313,18 @@ class PersonalityEngine {
 
         const voiceHint = traits.voiceImitation === 'enabled' ? "User likely uses voice-to-text; use longer sentences with minimal punctuation." : "";
 
-        // Category-based Tonal Adjustments
+        // Category-based Tonal Adjustments (The Four Dimensions Mapping)
         let categoryHint = "";
         if (category === 'work') {
-            categoryHint = "This is a WORK relationship. Maintain a polite, professional, and respectful tone. Avoid excessive slang or over-informality.";
+            categoryHint = "This is a WORK relationship. Dimensions: Formal, Serious, Respectful, and Matter-of-fact. Maintain a polite, professional, and respectful tone. Avoid excessive slang or over-informality.";
         } else if (category === 'friend') {
-            categoryHint = "This is a FRIEND relationship. Use a casual, warm, and relaxed tone. Feel free to use slang and common emojis.";
+            categoryHint = "This is a FRIEND relationship. Dimensions: Casual, Funny, Irreverent, and Enthusiastic. Use a casual, warm, and relaxed tone. Feel free to use slang and common emojis.";
         } else if (category === 'family') {
-            categoryHint = "This is a FAMILY relationship. Use a warm, sincere, and caring tone.";
-        } else if (category === 'other' || !category) {
-            categoryHint = "This is a GENERAL relationship. Match the standard conversational style naturally.";
+            categoryHint = "This is a FAMILY relationship. Dimensions: Warm, Serious, and Respectful. Use a warm, sincere, and caring tone.";
+        } else if (category === 'legal') {
+            categoryHint = "This is a LEGAL/SENSITIVE relationship. Dimensions: Highly Formal, Serious, and Matter-of-fact. Be extremely precise, professional, and cautious.";
+        } else {
+            categoryHint = "This is a GENERAL relationship. Dimensions: Balanced. Match the standard conversational style naturally.";
         }
 
         return prefix +
