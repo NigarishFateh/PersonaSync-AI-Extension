@@ -133,7 +133,13 @@ class ReplyServiceHelpers {
      * Determine if approval is required
      */
     static determineApproval(params) {
-        const { mood, confidence, isNewConversation, intent, validation } = params;
+        const { mood, confidence, isNewConversation, intent, validation, sentimentRisks } = params;
+
+        // Force approval if sentiment risks are detected (high professional risk)
+        if (sentimentRisks && sentimentRisks.length > 0) {
+            console.log('PersonaSync AI: [Approval] Manual approval required due to sentiment risks:', sentimentRisks);
+            return true;
+        }
 
         // Auto-send for simple greetings (even in new conversations)
         if (intent === 'greeting') {

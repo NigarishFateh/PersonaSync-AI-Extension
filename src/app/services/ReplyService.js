@@ -221,6 +221,9 @@ class ReplyService {
                 emojiIntensity: this.uiPrefs.emojiIntensity
             });
 
+            // --- Sentiment Risk Detection ---
+            const sentimentRisks = this.sentimentRiskDetector ? this.sentimentRiskDetector.analyze(humanized) : [];
+
             const smartDelay = await this.smartDelayEngine.calculateDelay(conversationId, platform, {
                 messageLength: incomingMessage.length,
                 isFirstMessage: !hasHistory
@@ -246,7 +249,8 @@ class ReplyService {
                 confidence: moodAnalysis.confidence,
                 isNewConversation: !hasHistory,
                 validation: validationResult,
-                intent: PersonaSyncReplyServiceHelpers.detectIntent(incomingMessage)
+                intent: PersonaSyncReplyServiceHelpers.detectIntent(incomingMessage),
+                sentimentRisks // Pass sentiment risks for approval decision
             });
 
             // 8. Generate Explanation
@@ -256,6 +260,7 @@ class ReplyService {
                 success: true,
                 suggestion: humanized,
                 requiresApproval,
+                sentimentRisks, // Include detected risks
                 platform,
                 conversationId,
                 isLite: aiResult.isLite || false,
