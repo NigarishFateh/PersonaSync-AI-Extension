@@ -244,7 +244,8 @@ class ReplyService {
                 requiresApproval,
                 platform,
                 conversationId,
-                isLite: aiResult.isLite || false
+                isLite: aiResult.isLite || false,
+                incomingMessage // Echo back for regeneration context
             };
         } catch (error) {
             console.error('PersonaSync AI: [ReplyService] Critical generation failure', error);

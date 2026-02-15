@@ -88,7 +88,7 @@ class SuggestionManager {
                 this.hideThinkingIndicator();
 
                 if (response?.success && response.data?.success) {
-                    this.showSuggestion(response.data);
+                    this.showSuggestion({ ...response.data, _regenerating: data._regenerating });
                 } else {
                     const error = response?.error || response.data?.error || 'Unknown error';
                     if (error === 'Conversation disabled') {
@@ -330,9 +330,30 @@ class SuggestionManager {
                     <button class="ps-edit-btn" data-type="shorter" style="font-size: 10px; padding: 4px 8px; background: rgba(255,255,255,0.1); border: none; border-radius: 4px; color: #ddd; cursor: pointer;">✂️ Short</button>
                     <button class="ps-edit-btn" data-type="warmer" style="font-size: 10px; padding: 4px 8px; background: rgba(255,255,255,0.1); border: none; border-radius: 4px; color: #ddd; cursor: pointer;">🔥 Warm</button>
                     <button class="ps-edit-btn" data-type="grammar" style="font-size: 10px; padding: 4px 8px; background: rgba(255,255,255,0.1); border: none; border-radius: 4px; color: #ddd; cursor: pointer;">📝 Fix</button>
+                    <div style="width: 1px; background: rgba(255,255,255,0.2); margin: 0 4px;"></div>
+                    <button class="ps-regenerate-btn" style="font-size: 10px; padding: 4px 8px; background: rgba(124, 92, 255, 0.2); border: 1px solid rgba(124, 92, 255, 0.4); border-radius: 4px; color: #a18aff; cursor: pointer; display: flex; align-items: center; gap: 4px;">🔄 Retry</button>
                 </div>
 
-                <div id="ps-suggestion-text" style="line-height: 1.6; font-size: 15px; color: #fff; font-weight: 500; font-style: italic;">"${suggestion}"</div>
+                <div style="position: relative;">
+                    <div id="ps-suggestion-text" style="line-height: 1.6; font-size: 15px; color: #fff; font-weight: 500; font-style: italic;">"${suggestion}"</div>
+                    <div id="ps-regenerated-badge" style="
+                        position: absolute;
+                        top: -8px;
+                        right: 8px;
+                        background: rgba(124, 92, 255, 0.3);
+                        color: #d1c5ff;
+                        font-size: 9px;
+                        font-weight: 600;
+                        padding: 2px 6px;
+                        border-radius: 10px;
+                        border: 1px solid rgba(124, 92, 255, 0.5);
+                        opacity: 0;
+                        transition: opacity 0.3s ease;
+                        pointer-events: none;
+                        text-transform: uppercase;
+                        letter-spacing: 0.5px;
+                    ">regenerated</div>
+                </div>
                 
                 <div id="ps-explanation-box" style="
                     display: none; 
@@ -393,6 +414,17 @@ class SuggestionManager {
 
         document.body.appendChild(suggestionBox);
 
+        // Show 'regenerated' badge if this was a retry
+        if (data._regenerating) {
+            const badge = suggestionBox.querySelector('#ps-regenerated-badge');
+            if (badge) {
+                badge.style.opacity = '1';
+                setTimeout(() => {
+                    badge.style.opacity = '0';
+                }, 3000);
+            }
+        }
+
         // --- Logic Handlers (Promise-based for awaiting completion) ---
         return new Promise(resolve => {
             const editBtns = suggestionBox.querySelectorAll('.ps-edit-btn');
@@ -451,6 +483,7 @@ class SuggestionManager {
                         data: { draft: currentDraft, editType: type, platform: platform, conversationId: convId }
                     }, (response) => {
                         suggestionText.style.opacity = '1';
+                        // ... (existing btn text updates)
                         if (type === 'polite') btn.textContent = '✨ Polite';
                         if (type === 'shorter') btn.textContent = '✂️ Short';
                         if (type === 'warmer') btn.textContent = '🔥 Warm';
@@ -463,6 +496,23 @@ class SuggestionManager {
                     });
                 };
             });
+
+            // --- Regenerate Handler ---
+            const regenerateBtn = suggestionBox.querySelector('.ps-regenerate-btn');
+            if (regenerateBtn) {
+                regenerateBtn.onclick = () => {
+                    closeUI(200); // Close current UI immediately
+                    // Re-request using original inputs
+                    this.requestSuggestion({
+                        incomingMessage: data.incomingMessage || "",
+                        platform: platform,
+                        conversationId: convId,
+                        sender: sender,
+                        _regenerating: true // flag to trigger badge
+                    });
+                    resolve({ approved: false, reason: 'regeneration' });
+                };
+            }
 
             if (explainBtn && explainBox) {
                 explainBtn.onclick = (e) => {
