@@ -4,7 +4,7 @@
 
 **Authentic Cross-Platform Smart Auto-Replies with AI-Powered Personality Synchronization**
 
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/yourusername/personasync-ai)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](https://github.com/yourusername/personasync-ai)
 [![License](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Chrome Extension](https://img.shields.io/badge/Chrome-Extension-orange.svg)](https://chrome.google.com/webstore)
 
@@ -20,13 +20,14 @@
 
 ### 🎯 What Makes PersonaSync Different?
 
-- **🧠 True Personality Learning**: Not just templates—actual linguistic fingerprinting and behavioral analysis
-- **⏳ Smart Delay Learning**: Mimics your natural response timing for every contact
-- **💡 Explainable AI**: Understand exactly *why* a reply was suggested with the "Why this reply?" mode
-- **🌍 Multi-Language Support**: Full support for English, Roman Urdu, and mixed-language conversations
-- **🎭 Anti-Detection Technology**: Advanced humanization layer with typing simulation and controlled imperfections
-- **🔒 Privacy-First**: All data stays local in your browser—no cloud storage, no data collection
-- **⚡ Multi-Provider AI**: Supports Groq, Google Gemini, OpenRouter, and HuggingFace with automatic fallback
+- **🧠 True Personality Learning**: Elite v2 Engine with linguistic fingerprinting and behavioral analysis.
+- **✨ Premium UI/UX**: Elite v1.2.0 Glassmorphic design with neural pulse feedback and liquid transitions.
+- **⚡ Multi-Provider AI**: Supports Groq, Google Gemini, OpenRouter, and HuggingFace with automatic fallback.
+- **🧠 Neural Participant Mapping**: Intelligent "Brain-Wave" mapping for imported chat histories.
+- **🚀 Flash-Learn (Import)**: Instantly train your AI by importing WhatsApp `.txt` chat logs.
+- **⏳ Smart Delay Learning**: Mimics your natural response timing for every individual contact.
+- **🔒 Privacy-First**: All data stays local in your browser via Encrypted IndexedDB.
+- **🌍 Multi-Language**: Full support for English, Roman Urdu, and mixed-language conversations.
 
 ---
 
@@ -140,6 +141,18 @@
 - **Edge Intelligence**: Provides basic reply suggestions even without an internet connection using local heuristic engines.
 - **Chrome AI Fallback**: Seamlessly utilizes Chrome's built-in `window.ai` (Gemini Nano) for on-device processing when available.
 - **Zero-Latency Replies**: Instant "Lite" suggestions for common interactions (greetings, busy status) tailored to your learned style.
+
+### 🚀 Flash-Learn (WhatsApp TXT Import)
+
+#### **Neural Pattern Extraction**
+- **Instant Training**: Import exported `.txt` chat logs from WhatsApp to bypass the passive learning phase.
+- **Linguistic Markers**: Automatically scans imported messages for slang, emoji habits, and sentence structures.
+- **Multi-Format Support**: Intelligent parsing for multiple date and sender formats across Android and iOS exports.
+
+#### **Neural Participant Mapping**
+- **Interactive UI**: Use the premium "Brain-Wave" mapping interface to define who "YOU" are in the conversation.
+- **Target Selection**: Specify exactly which contacts the AI should prioritize for learning.
+- **Validation**: Real-time feedback on message counts and parsing accuracy.
 
 #### **🧠 Social Intelligence (Persona Analytics)**
 - **Tone Consistency Score**: A gamified metric (0-100%) showing how consistent your communication style is across different platforms (WhatsApp vs Discord vs LinkedIn).

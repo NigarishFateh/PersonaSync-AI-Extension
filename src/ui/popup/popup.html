@@ -23,6 +23,7 @@
   <div class="extension-container">
     <!-- Header -->
     <header class="header">
+      <div id="identityPulse"></div>
       <div class="header-content">
         <div class="logo-section">
           <div class="logo-icon">
@@ -283,7 +284,8 @@
         <div class="section-card"
           style="background: white; border: 1px solid var(--neutral-200); box-shadow: var(--shadow-sm); color: var(--neutral-800);">
           <h2 class="section-title" style="color: var(--neutral-800); border-bottom-color: var(--neutral-100);">
-            Persona Intelligence</h2>
+            <span>🧬</span> Persona Lab
+          </h2>
 
           <div style="margin-bottom: 12px;">
             <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px;">
@@ -433,7 +435,7 @@
       <!-- ADVANCED/INTELLIGENCE VIEW -->
       <div id="advancedView" class="view-content">
         <div class="section-card">
-          <h2 class="section-title">AI Engine</h2>
+          <h2 class="section-title"><span>🤖</span> Elite Intelligence</h2>
           <div class="form-group">
             <select class="form-select" id="modelSelect">
               <option value="">Choosing best model...</option>
@@ -465,20 +467,37 @@
 
             <!-- Participant Mapping (Hidden until file selected) -->
             <div id="participantMapping" class="hidden"
-              style="margin-top: 12px; padding: 10px; background: var(--neutral-50); border-radius: var(--radius-md); border: 1px solid var(--neutral-200);">
-              <div style="font-size: 11px; font-weight: 700; margin-bottom: 8px; color: var(--neutral-700);">Participant
-                Mapping</div>
-
-              <div class="form-group" style="margin-bottom: 10px;">
-                <label style="font-size: 10px; color: var(--neutral-500); display: block; margin-bottom: 4px;">Who are
-                  YOU in this chat?</label>
-                <select id="importSenderSelect" class="form-select" style="font-size: 11px; padding: 4px;"></select>
+              style="margin-top: 20px; padding: 16px; background: var(--neutral-50); border-radius: var(--radius-lg); border: 1px solid var(--neutral-200); position: relative; overflow: hidden;">
+              <div class="mapping-neural-glow"></div>
+              <div
+                style="font-size: 11px; font-weight: 800; margin-bottom: 12px; color: var(--neutral-700); text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 6px;">
+                <span style="font-size:14px;">🧠</span> Neural Participant Mapping
               </div>
 
-              <div class="form-group">
-                <label style="font-size: 10px; color: var(--neutral-500); display: block; margin-bottom: 4px;">Who is
-                  the CONTACT (AI Target)?</label>
-                <select id="importContactSelect" class="form-select" style="font-size: 11px; padding: 4px;"></select>
+              <div class="mapping-container"
+                style="display: flex; flex-direction: column; gap: 12px; position: relative; z-index: 1;">
+                <div class="mapping-item">
+                  <label
+                    style="font-size: 10px; color: var(--neutral-500); display: block; margin-bottom: 6px; font-weight: 600;">IDENTITY
+                    (YOU)</label>
+                  <div class="select-wrapper">
+                    <select id="importSenderSelect" class="form-select modern-select"></select>
+                  </div>
+                </div>
+
+                <div class="mapping-divider">
+                  <div class="mapping-line"></div>
+                  <div class="mapping-icon">⬇️</div>
+                </div>
+
+                <div class="mapping-item">
+                  <label
+                    style="font-size: 10px; color: var(--neutral-500); display: block; margin-bottom: 6px; font-weight: 600;">TARGET
+                    CONTACT</label>
+                  <div class="select-wrapper">
+                    <select id="importContactSelect" class="modern-select"></select>
+                  </div>
+                </div>
               </div>
             </div>
 

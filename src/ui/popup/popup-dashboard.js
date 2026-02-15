@@ -17,6 +17,9 @@
         },
 
         setupListeners() {
+            const { els } = this;
+            const utils = window.PersonaSyncUtils || { showNotification: console.log };
+
             // Quick Modes
             document.querySelectorAll('.mode-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
@@ -34,18 +37,22 @@
             });
 
             // Sync Button
-            if (this.els.syncNowBtn) {
-                this.els.syncNowBtn.addEventListener('click', () => {
-                    PersonaSyncUtils.showNotification('Synchronizing intelligence...', 'info');
+            if (els.syncNowBtn) {
+                els.syncNowBtn.addEventListener('click', () => {
+                    utils.showNotification('Synchronizing intelligence...', 'info');
+                    const svg = els.syncNowBtn.querySelector('svg');
+                    if (svg) svg.style.animation = 'rotate-glow 1s linear infinite';
+
                     chrome.runtime.sendMessage({ type: 'FORCE_SYNC' }, (res) => {
-                        if (res?.success) PersonaSyncUtils.showNotification('Identity Synchronized', 'success');
+                        if (svg) svg.style.animation = '';
+                        if (res?.success) utils.showNotification('Identity Synchronized', 'success');
                     });
                 });
             }
 
             // Reports
-            if (this.els.viewWeeklyReportBtn) {
-                this.els.viewWeeklyReportBtn.addEventListener('click', () => this.showWeeklyReport());
+            if (els.viewWeeklyReportBtn) {
+                els.viewWeeklyReportBtn.addEventListener('click', () => this.showWeeklyReport());
             }
 
             // No AI Zone Toggle
@@ -53,7 +60,6 @@
             if (noAiToggle) {
                 noAiToggle.addEventListener('change', async (e) => {
                     const isZoneActive = e.target.checked;
-                    // We need to resolve the active context again
                     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
                     if (!tabs[0]) return;
 
@@ -61,8 +67,8 @@
                     const context = (res.activeContexts || {})[tabs[0].id];
 
                     if (!context) {
-                        PersonaSyncUtils.showNotification('No active chat detected', 'error');
-                        e.target.checked = !isZoneActive; // Revert
+                        utils.showNotification('No active chat detected', 'error');
+                        e.target.checked = !isZoneActive;
                         return;
                     }
 
@@ -70,24 +76,21 @@
                     let disabled = res.disabledChats || [];
 
                     if (isZoneActive) {
-                        // Add to disabled list
                         if (!disabled.includes(key)) disabled.push(key);
-                        PersonaSyncUtils.showNotification('AI Disabled for this chat', 'info');
+                        utils.showNotification('AI Disabled for this chat', 'info');
                     } else {
-                        // Remove from disabled list
                         disabled = disabled.filter(k => k !== key);
-                        PersonaSyncUtils.showNotification('AI Enabled for this chat', 'success');
+                        utils.showNotification('AI Enabled for this chat', 'success');
                     }
 
                     await chrome.storage.local.set({ disabledChats: disabled });
-                    // Also lock badge update
                     this.updateActiveContext();
                 });
             }
 
             // Contact Category Steering Listener
-            if (this.els.contactCategorySelect) {
-                this.els.contactCategorySelect.addEventListener('change', async (e) => {
+            if (els.contactCategorySelect) {
+                els.contactCategorySelect.addEventListener('change', async (e) => {
                     const category = e.target.value;
                     const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
                     if (!tabs || !tabs[0]) return;
@@ -96,7 +99,7 @@
                     const context = (res.activeContexts || {})[tabs[0].id];
 
                     if (!context) {
-                        PersonaSyncUtils.showNotification('No active chat detected', 'error');
+                        utils.showNotification('No active chat detected', 'error');
                         return;
                     }
 
@@ -109,7 +112,7 @@
                         }
                     }, (response) => {
                         if (response?.success) {
-                            PersonaSyncUtils.showNotification(`Steering set to: ${category.toUpperCase()}`, 'success');
+                            utils.showNotification(`Steering set to: ${category.toUpperCase()}`, 'success');
                         }
                     });
                 });
@@ -284,6 +287,8 @@
             });
         }
     };
+
+    const PersonaSyncUtils = window.PersonaSyncUtils || { showNotification: console.log, customAlert: alert };
 
     window.PersonaSyncDashboard = Dashboard;
 })();

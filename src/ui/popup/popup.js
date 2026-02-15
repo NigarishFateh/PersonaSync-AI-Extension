@@ -18,7 +18,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 		'toggleNoAIZone', 'lockBadge', 'togglePersonalityLock', 'resetPersonalityBtn',
 		'forgetContactBtn', 'retentionDaysSelect', 'memoryCapacitySelect',
 		'consistencyScoreVal', 'consistencyBar', 'badgeContainer', 'voiceConceptInfo',
-		'emojiIntensityVal', 'responseSpeedVal', 'toneVal', 'toggleSimulatedTyping'
+		'emojiIntensityVal', 'responseSpeedVal', 'toneVal', 'toggleSimulatedTyping',
+		'chatImportFile', 'fileUploadTrigger', 'importChatBtn', 'fileName', 'importStatus',
+		'importProgressBar', 'importPercentage', 'importCount', 'importProgress',
+		'participantMapping', 'importSenderSelect', 'importContactSelect'
 	];
 
 	const els = {};
@@ -58,14 +61,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 				'importer': window.PersonaSyncImporter
 			};
 
-			const mod = moduleMap[tabId];
-			if (mod && typeof mod.init === 'function') {
-				console.log(`PersonaSync AI: Bootstrapping ${tabId} module`);
-				mod.init(els);
-				initializedModules.add(tabId);
-			} else {
-				console.warn(`PersonaSync AI: Module ${tabId} not found or not ready yet`);
-			}
+			const modsToInit = [tabId];
+			if (tabId === 'advanced') modsToInit.push('importer');
+
+			modsToInit.forEach(mid => {
+				if (initializedModules.has(mid)) return;
+				const mod = moduleMap[mid];
+				if (mod && typeof mod.init === 'function') {
+					console.log(`PersonaSync AI: Bootstrapping ${mid} module`);
+					mod.init(els);
+					initializedModules.add(mid);
+				} else {
+					console.warn(`PersonaSync AI: Module ${mid} not found or not ready yet`);
+				}
+			});
 		}
 
 		document.addEventListener('ps-tab-changed', (e) => {
@@ -121,14 +130,30 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 			// reuse the custom modal
 			const modal = document.getElementById('customModal');
-			const content = modal.querySelector('.modal-content');
-			const title = modal.querySelector('h3');
-			const actions = modal.querySelector('.modal-actions');
+			// Use IDs from HTML
+			const content = document.getElementById('modalBody');
+			const title = document.getElementById('modalTitle');
+			const confirmBtn = document.getElementById('modalConfirm');
+			const cancelBtn = document.getElementById('modalCancel');
 
-			modal.classList.add('visible');
-			title.textContent = `Link Identity for ${contactName}`;
-			content.innerHTML = '<div style="padding:20px; text-align:center;">Loading profiles...</div>';
-			actions.innerHTML = '<button onclick="document.getElementById(\'customModal\').classList.remove(\'visible\')" class="action-btn secondary">Close</button>';
+			if (!modal || !content || !title) {
+				console.error('PersonaSync AI: Modal elements missing from DOM');
+				return;
+			}
+
+			modal.classList.add('active');
+			title.textContent = `Link Identity: ${contactName}`;
+			content.innerHTML = '<div style="padding:20px; text-align:center;">Loading connected profiles...</div>';
+
+			if (cancelBtn) {
+				cancelBtn.style.display = 'block';
+				cancelBtn.textContent = 'Close';
+				cancelBtn.onclick = () => modal.classList.remove('active');
+			}
+
+			if (confirmBtn) {
+				confirmBtn.style.display = 'none'; // Hidden until candidate selected
+			}
 
 			try {
 				// Fetch current links
@@ -197,9 +222,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 					};
 				});
 
-				const confirmBtn = content.querySelector('#confirmLinkBtn');
-				if (confirmBtn) {
-					confirmBtn.onclick = async () => {
+				const confirmBtnBound = document.getElementById('modalConfirm');
+				if (confirmBtnBound) {
+					confirmBtnBound.style.display = 'block';
+					confirmBtnBound.textContent = 'Link Selected Profile';
+					confirmBtnBound.onclick = async () => {
 						const val = content.querySelector('#linkCandidateSelect').value;
 						if (!val) return;
 						const [targetPlatform, targetId] = val.split('|');

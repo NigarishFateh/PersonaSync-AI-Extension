@@ -15,7 +15,7 @@
 
         setupListeners() {
             const { els } = this;
-            const utils = window.PersonaSyncUtils;
+            const utils = window.PersonaSyncUtils || { showNotification: console.log };
 
             if (els.fileUploadTrigger) {
                 els.fileUploadTrigger.onclick = () => els.chatImportFile?.click();
@@ -36,32 +36,54 @@
 
         async handleImport() {
             const { els } = this;
-            const utils = window.PersonaSyncUtils;
+            const utils = window.PersonaSyncUtils || { showNotification: console.log };
             const file = els.chatImportFile?.files[0];
 
             if (!file) return;
 
             // 1. Initial Parsing & Preview
             if (!this.parsedData) {
-                utils.showNotification("Analyzing file...", "info");
+                utils.showNotification("Analyzing neural patterns...", "info");
+                utils.triggerPulse('info');
+
+                if (els.importStatus) els.importStatus.textContent = "Scanning file structure...";
                 const text = await file.text();
 
                 const Parser = window.WhatsAppTxtParser;
                 if (!Parser) throw new Error("WhatsApp Parser not loaded");
 
                 const parser = new Parser();
-                // Pass a placeholder userName first to get all participants
+
+                // Simulate deep scanning for better "AI" feel
+                if (els.importProgress) els.importProgress.classList.remove('hidden');
+                if (els.importProgressBar) els.importProgressBar.style.width = "30%";
+
+                setTimeout(() => {
+                    if (els.importStatus) els.importStatus.textContent = "Extracting linguistic markers...";
+                    if (els.importProgressBar) els.importProgressBar.style.width = "60%";
+                }, 800);
+
                 this.parsedData = parser.parse(text, "___TEMP_USER___");
 
                 if (this.parsedData.messages.length === 0) {
-                    utils.showNotification("No messages found in file.", "error");
+                    utils.showNotification("No valid messages found.", "error");
                     this.parsedData = null;
+                    if (els.importProgress) els.importProgress.classList.add('hidden');
                     return;
                 }
 
-                // Show Participant Mapping UI
-                this.showMappingUI(this.parsedData.metadata);
-                els.importChatBtn.textContent = "Confirm & Import";
+                setTimeout(() => {
+                    if (els.importStatus) els.importStatus.textContent = "Analysis complete!";
+                    if (els.importProgressBar) els.importProgressBar.style.width = "100%";
+
+                    setTimeout(() => {
+                        if (els.importProgress) els.importProgress.classList.add('hidden');
+                        this.showMappingUI(this.parsedData.metadata);
+                        els.importChatBtn.innerHTML = "<span>✅</span> Confirm & Import";
+                        utils.triggerPulse('success');
+                    }, 500);
+                }, 1500);
+
                 return;
             }
 
