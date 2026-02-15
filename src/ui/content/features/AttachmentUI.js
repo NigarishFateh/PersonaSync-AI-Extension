@@ -170,10 +170,14 @@ class AttachmentUI {
             // For chat, we usually want things in footers or main areas
             const inChatArea = el.closest('footer') ||
                 el.closest('[role="main"]') ||
-                el.closest('#main') ||
-                el.closest('[class*="chat"]');
+                el.closest('#main');
 
-            return !isSearch && inChatArea;
+            // Explicitly exclude sidebars
+            const inSidebar = el.closest('#side') ||
+                el.closest('[data-testid="chat-list-search"]');
+
+            return !isSearch && inChatArea && !inSidebar;
+
         });
     }
 

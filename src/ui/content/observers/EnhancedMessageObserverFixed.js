@@ -448,6 +448,7 @@
 
             // 3. Update caches and mark as processed
             this.markMessageAsProcessed(msgKey, messageData);
+            this.processedNodes.add(node); // Critical: Mark node as processed immediately to prevent loop
 
             // 4. In bulk mode, queue for ordered processing
             if (this.bulkModeActive) {
@@ -459,10 +460,6 @@
 
             // 5. Process immediately in normal mode
             await this.processMessageData(messageData);
-
-            // Mark node as processed after successful handling.
-            // This prevents re-render churn from retriggering processing during polling.
-            this.processedNodes.add(node);
         }
 
         async processMessageData(messageData) {
