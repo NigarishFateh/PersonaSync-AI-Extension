@@ -85,10 +85,14 @@
 
         async loadSettings() {
             return new Promise(async (resolve) => {
-                // Get the correct global scope (works in both window and service worker)
-                const globalScope = (typeof self !== 'undefined' &&
-                    (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
-                    ? self : (typeof window !== 'undefined' ? window : globalThis);
+                const getGlobal = () => {
+                    if (typeof self !== 'undefined') return self;
+                    if (typeof window !== 'undefined') return window;
+                    if (typeof global !== 'undefined') return global;
+                    return globalThis;
+                };
+
+                const globalScope = getGlobal();
 
                 // Wait for environment loader to initialize
                 if (globalScope.PersonaSyncEnvLoader) {
@@ -99,31 +103,35 @@
                     this.providers = data.aiProviders || ['groq', 'gemini', 'openrouter'];
                     this.apiKeys = data.aiApiKeys || {};
 
-                    // Load environment variables from .env file (if available)
+                    // Load environment variables from .env file (if available) via EnvLoader
                     if (globalScope.PersonaSyncEnvLoader) {
                         try {
                             const envKeys = await globalScope.PersonaSyncEnvLoader.getApiKeys();
+                            console.log('PersonaSync AI: Checking EnvLoader for bridged keys...', Object.keys(envKeys).filter(k => !!envKeys[k]));
+
                             Object.keys(envKeys).forEach(provider => {
-                                if (envKeys[provider] && !this.apiKeys[provider]) {
+                                // Prioritize env keys if storage is empty for this provider
+                                if (envKeys[provider] && (!this.apiKeys[provider] || this.apiKeys[provider].length < 5)) {
                                     this.apiKeys[provider] = envKeys[provider];
-                                    console.log(`PersonaSync AI: Loaded API key for ${provider} from environment`);
+                                    console.log(`PersonaSync AI: [Bridge] Activated ${provider} key from local environment`);
                                 }
                             });
                         } catch (e) {
-                            console.warn('PersonaSync AI: EnvLoader not available or failed', e);
+                            console.warn('PersonaSync AI: EnvLoader interaction failed', e);
                         }
                     }
 
-                    // Check if we have at least one API key
-                    const hasKeys = Object.keys(this.apiKeys).length > 0;
-                    if (!hasKeys) {
-                        console.warn('PersonaSync AI: No API keys configured. Please add keys via popup settings or .env file.');
-                        console.warn('PersonaSync AI: Extension will use local fallback mode only.');
+                    // Check for valid non-empty keys
+                    const activeKeys = Object.keys(this.apiKeys).filter(p => this.apiKeys[p] && this.apiKeys[p].length > 5);
+                    const hasRemoteKeys = activeKeys.length > 0;
+
+                    if (!hasRemoteKeys) {
+                        console.warn('PersonaSync AI: No remote API keys configured. Using local fallback mode.');
+                    } else {
+                        console.log('PersonaSync AI: AI Client Ready. Active bridges:', activeKeys.join(', '));
                     }
 
                     this.initialized = true;
-                    console.log('PersonaSync AI: AIClient initialized with providers:', this.providers);
-                    console.log('PersonaSync AI: Available keys:', Object.keys(this.apiKeys).join(', ') || 'none');
                     resolve();
                 });
             });
@@ -141,10 +149,14 @@
         setApiKey(provider, apiKey) {
             this.apiKeys[provider] = apiKey;
 
-            // Get the correct global scope
-            const globalScope = (typeof self !== 'undefined' &&
-                (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
-                ? self : (typeof window !== 'undefined' ? window : globalThis);
+            const getGlobal = () => {
+                if (typeof self !== 'undefined') return self;
+                if (typeof window !== 'undefined') return window;
+                if (typeof global !== 'undefined') return global;
+                return globalThis;
+            };
+
+            const globalScope = getGlobal();
 
             // Also save to environment loader for persistence
             if (globalScope.PersonaSyncEnvLoader) {
@@ -332,6 +344,11 @@
             const config = PROVIDER_CONFIGS[provider];
             if (!config) throw new Error(`Unknown provider: ${provider}`);
 
+            // Local provider does not require an API key
+            if (provider === 'local') {
+                return await this._callLocal(model, prompt, options);
+            }
+
             const apiKey = this.getApiKey(provider);
             if (!apiKey) throw new Error(`No API key for provider: ${provider}`);
 
@@ -491,9 +508,14 @@
     }
 
     // Global export
-    const globalScope = (typeof self !== 'undefined' &&
-        (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
-        ? self : (typeof window !== 'undefined' ? window : globalThis);
+    const getGlobal = () => {
+        if (typeof self !== 'undefined') return self;
+        if (typeof window !== 'undefined') return window;
+        if (typeof global !== 'undefined') return global;
+        return globalThis;
+    };
+
+    const globalScope = getGlobal();
 
     if (globalScope) {
         globalScope.PersonaSyncAIClient = MultiProviderAIClient;

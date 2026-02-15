@@ -450,6 +450,63 @@
 
       <!-- ADVANCED/INTELLIGENCE VIEW -->
       <div id="advancedView" class="view-content">
+
+        <!-- API Configuration Card -->
+        <div class="section-card">
+          <h2 class="section-title"><span>🔌</span> Neural Bridges (API Keys)</h2>
+          <div class="setting-row">
+            <div class="setting-meta" style="flex:1;">
+              <span class="setting-title">Groq Cloud</span>
+              <span class="setting-hint">Llama-3 & Mixtral (Fastest)</span>
+            </div>
+            <div style="display:flex; gap:4px; align-items:center;">
+              <input type="password" id="apiKeyGroq" placeholder="gsk_..." class="side-input"
+                style="width: 100px; font-size: 10px;">
+              <button class="icon-toggle" data-target="apiKeyGroq"
+                style="background:none; border:none; cursor:pointer; font-size:12px; padding:0;">👁️</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-meta" style="flex:1;">
+              <span class="setting-title">Google Gemini</span>
+              <span class="setting-hint">Gemini 1.5 Flash/Pro</span>
+            </div>
+            <div style="display:flex; gap:4px; align-items:center;">
+              <input type="password" id="apiKeyGemini" placeholder="AIza..." class="side-input"
+                style="width: 100px; font-size: 10px;">
+              <button class="icon-toggle" data-target="apiKeyGemini"
+                style="background:none; border:none; cursor:pointer; font-size:12px; padding:0;">👁️</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-meta" style="flex:1;">
+              <span class="setting-title">OpenRouter</span>
+              <span class="setting-hint">Universal Gateway</span>
+            </div>
+            <div style="display:flex; gap:4px; align-items:center;">
+              <input type="password" id="apiKeyOpenRouter" placeholder="sk-or-..." class="side-input"
+                style="width: 100px; font-size: 10px;">
+              <button class="icon-toggle" data-target="apiKeyOpenRouter"
+                style="background:none; border:none; cursor:pointer; font-size:12px; padding:0;">👁️</button>
+            </div>
+          </div>
+          <div class="setting-row">
+            <div class="setting-meta" style="flex:1;">
+              <span class="setting-title">Hugging Face</span>
+              <span class="setting-hint">Inference API (Backup)</span>
+            </div>
+            <div style="display:flex; gap:4px; align-items:center;">
+              <input type="password" id="apiKeyHuggingFace" placeholder="hf_..." class="side-input"
+                style="width: 100px; font-size: 10px;">
+              <button class="icon-toggle" data-target="apiKeyHuggingFace"
+                style="background:none; border:none; cursor:pointer; font-size:12px; padding:0;">👁️</button>
+            </div>
+          </div>
+          <button id="saveApiKeysBtn" class="action-btn secondary"
+            style="width: 100%; margin-top: 10px; font-size: 11px;">
+            🔒 Securely Save Neural Bridges
+          </button>
+        </div>
         <div class="section-card">
           <h2 class="section-title"><span>🤖</span> Elite Intelligence</h2>
           <div class="form-group">
@@ -683,6 +740,7 @@
   <!-- Dependencies -->
   <script src="ErrorBoundary.js"></script>
   <script src="../../shared/config/EnvLoader.js"></script>
+  <script src="../../infrastructure/security/InputSanitizer.js"></script>
   <script src="../../infrastructure/network/AIClient.js"></script>
   <script src="../../domain/ai/PromptManager.js"></script>
   <script src="../../domain/personality/TypingSimulator.js"></script>

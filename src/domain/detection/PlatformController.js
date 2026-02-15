@@ -189,6 +189,10 @@
                     type: 'CONTACT_DETECTED',
                     data: { platform: this.adapter.platformId, contactName: newContact }
                 });
+
+                if (window.PersonaSyncAttachmentUI) {
+                    window.PersonaSyncAttachmentUI.updateContext(this.adapter.platformId, newContact);
+                }
             }
         }
 
@@ -211,6 +215,10 @@
 
                         if (capsule) {
                             window.PersonaSyncAttachmentUI.attach(input, capsule);
+                            // Initial context sync
+                            if (this.currentContact) {
+                                window.PersonaSyncAttachmentUI.updateContext(this.adapter.platformId, this.currentContact);
+                            }
                         }
                     }
                 } catch (e) {

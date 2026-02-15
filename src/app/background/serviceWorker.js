@@ -799,7 +799,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }
 
           const res = await chrome.storage.local.get(['activeContexts', 'disabledChats']);
-          const context = (res.activeContexts || {})[tabId];
+          let context = (res.activeContexts || {})[tabId];
+
+          // Use data hint from message if tab-level context is not yet registered
+          if (!context && message.data) {
+            console.log('PersonaSync AI: [ServiceWorker] Using message data-hint for toggle context');
+            context = message.data;
+          }
 
           if (!context) {
             sendResponse({ success: false, error: 'No active context for this tab' });
@@ -1340,14 +1346,14 @@ async function handlePersonalityExtraction(platform, conversationId) {
       return null;
     }
 
-    // Get last 100 messages for balanced analysis
-    const messages = await personaSyncDB.getMessages(platform, conversationId, 100);
+    // Get last 1000 messages for deeper analysis (important for imports)
+    const messages = await personaSyncDB.getMessages(platform, conversationId, 1000);
 
     // Check if we have enough outgoing messages for a valid profile
     const outgoingCount = messages.filter(m => m.isOutgoing).length;
 
     if (outgoingCount < 5) {
-      console.log('PersonaSync AI: Not enough outgoing messages for personality extraction');
+      console.warn(`PersonaSync AI: Not enough outgoing messages (${outgoingCount}/5) for personality extraction on ${platform}/${conversationId}`);
       return null;
     }
 
@@ -1364,12 +1370,37 @@ async function handlePersonalityExtraction(platform, conversationId) {
       await personaSyncDB.saveProfile(storageKey, profile);
 
       console.log(`PersonaSync AI: Style profile updated for ${platform}/${conversationId}`, profile.summary);
+
+      // CRITICAL: Update the global baseline stats for the dashboard
+      await updateGlobalBaseline();
     }
 
     return profile;
   } catch (error) {
     console.error('PersonaSync AI: Style extraction failed', error);
     throw error;
+  }
+}
+
+/**
+ * Aggregates all context profiles into a single global baseline for the dashboard
+ */
+async function updateGlobalBaseline() {
+  try {
+    const allProfiles = await personaSyncDB.getAllProfiles();
+    if (!allProfiles || allProfiles.length === 0) return;
+
+    const globalBaseline = self.personaSyncEngine?.averageProfiles(allProfiles);
+    if (globalBaseline) {
+      // Calculate total history count for stats display
+      const allMessages = await personaSyncDB.getAllMessages();
+      globalBaseline.historyCount = allMessages.length;
+
+      await chrome.storage.local.set({ PersonaSyncGlobalBaseline: globalBaseline });
+      console.log('PersonaSync AI: Global personality baseline updated');
+    }
+  } catch (err) {
+    console.error('PersonaSync AI: Global baseline update failed', err);
   }
 }
 

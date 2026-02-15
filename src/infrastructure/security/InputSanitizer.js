@@ -239,12 +239,20 @@
     }
 
     // Export to global scope
-    const globalScope = (typeof self !== 'undefined' &&
-        (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
-        ? self : (typeof window !== 'undefined' ? window : globalThis);
+    const getGlobal = () => {
+        if (typeof self !== 'undefined') return self;
+        if (typeof window !== 'undefined') return window;
+        if (typeof global !== 'undefined') return global;
+        return globalThis;
+    };
+
+    const globalScope = getGlobal();
 
     if (globalScope) {
         globalScope.PersonaSyncInputSanitizer = InputSanitizer;
-        globalScope.personaSyncInputSanitizer = new InputSanitizer();
+        // Create instance if not exists
+        if (!globalScope.personaSyncInputSanitizer) {
+            globalScope.personaSyncInputSanitizer = new InputSanitizer();
+        }
     }
 })();

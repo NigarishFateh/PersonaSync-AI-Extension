@@ -12,6 +12,7 @@
             this.els = elements;
             this.setupListeners();
             this.initAI();
+            this.loadApiKeys();
         },
 
         setupListeners() {
@@ -124,6 +125,79 @@
                         });
                     }
                 });
+            }
+
+            // API Key Toggles
+            document.querySelectorAll('.icon-toggle').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const targetId = btn.dataset.target;
+                    const input = document.getElementById(targetId);
+                    if (input) {
+                        const isPassword = input.type === 'password';
+                        input.type = isPassword ? 'text' : 'password';
+                        btn.textContent = isPassword ? '🙈' : '👁️';
+                    }
+                });
+            });
+
+            if (els.saveApiKeysBtn) {
+                els.saveApiKeysBtn.addEventListener('click', () => this.saveApiKeys());
+            }
+        },
+
+        async loadApiKeys() {
+            const { els } = this;
+            const envLoader = window.PersonaSyncEnvLoader;
+
+            chrome.storage.local.get(['aiApiKeys'], async (data) => {
+                const keys = data.aiApiKeys || {};
+
+                // Get Env Fallbacks if available
+                const envKeys = envLoader ? await envLoader.getApiKeys() : {};
+
+                if (els.apiKeyGroq) els.apiKeyGroq.value = keys.groq || envKeys.groq || '';
+                if (els.apiKeyGemini) els.apiKeyGemini.value = keys.gemini || envKeys.gemini || '';
+                if (els.apiKeyOpenRouter) els.apiKeyOpenRouter.value = keys.openrouter || envKeys.openrouter || '';
+                if (els.apiKeyHuggingFace) els.apiKeyHuggingFace.value = keys.huggingface || envKeys.huggingface || '';
+
+                // Visual hint if loaded from env
+                if (!keys.groq && envKeys.groq && els.apiKeyGroq) els.apiKeyGroq.placeholder = "Loaded from .env";
+                if (!keys.gemini && envKeys.gemini && els.apiKeyGemini) els.apiKeyGemini.placeholder = "Loaded from .env";
+                if (!keys.openrouter && envKeys.openrouter && els.apiKeyOpenRouter) els.apiKeyOpenRouter.placeholder = "Loaded from .env";
+                if (!keys.huggingface && envKeys.huggingface && els.apiKeyHuggingFace) els.apiKeyHuggingFace.placeholder = "Loaded from .env";
+            });
+        },
+
+        async saveApiKeys() {
+            const { els } = this;
+            const utils = window.PersonaSyncUtils;
+
+            const keys = {
+                groq: els.apiKeyGroq?.value?.trim(),
+                gemini: els.apiKeyGemini?.value?.trim(),
+                openrouter: els.apiKeyOpenRouter?.value?.trim(),
+                huggingface: els.apiKeyHuggingFace?.value?.trim()
+            };
+
+            try {
+                const AIClient = window.PersonaSyncAIClient ? new window.PersonaSyncAIClient() : null;
+                if (!AIClient) throw new Error("AI Services not loaded");
+
+                await AIClient.initPromise;
+                Object.keys(keys).forEach(provider => {
+                    if (keys[provider]) {
+                        AIClient.setApiKey(provider, keys[provider]);
+                    }
+                });
+
+                utils.showNotification('Neural Bridges secured!', 'success');
+                utils.triggerPulse('success');
+
+                // Refresh AI status and models
+                this.initAI();
+            } catch (e) {
+                console.error(e);
+                utils.showNotification('Failed to save keys', 'error');
             }
         },
 

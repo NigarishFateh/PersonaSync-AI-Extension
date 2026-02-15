@@ -7,6 +7,9 @@ class AttachmentUI {
     constructor() {
         this.activeInput = null;
         this.badge = null;
+        this.powerToggle = null;
+        this.currentContext = null;
+        this.storageListener = null;
         this.init();
     }
 
@@ -51,20 +54,25 @@ class AttachmentUI {
                 position: absolute;
                 bottom: -8px;
                 right: -8px;
-                width: 16px;
-                height: 16px;
+                width: 20px;
+                height: 20px;
                 background: #fff;
                 border-radius: 50%;
                 border: 1px solid #ddd;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                font-size: 10px;
+                font-size: 12px;
                 cursor: pointer;
-                color: #22c55e;
-                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-                transition: all 0.2s;
+                color: #94a3b8; /* Default Neutral */
+                box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+                transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
                 z-index: 1002;
+                user-select: none;
+            }
+
+            .ps-power-toggle:active {
+                transform: scale(0.85);
             }
 
             .ps-power-toggle:hover {
@@ -276,6 +284,7 @@ class AttachmentUI {
         toggle.className = 'ps-power-toggle';
         toggle.innerHTML = '⏻'; // Power symbol
         toggle.title = 'Toggle AI for this chat';
+        this.powerToggle = toggle;
 
         // Initial state check
         this.checkDisabledState(toggle);
@@ -286,6 +295,7 @@ class AttachmentUI {
 
         toggle.addEventListener('click', async (e) => {
             e.stopPropagation();
+            e.preventDefault();
             this.toggleChatState(toggle);
         });
 
@@ -310,11 +320,18 @@ class AttachmentUI {
 
         // Listen for external changes (e.g. from popup)
         this.storageListener = (changes, area) => {
-            if (area === 'local' && changes.disabledChats) {
+            if (area === 'local' && (changes.disabledChats || changes.activeContexts)) {
                 this.checkDisabledState(toggle);
             }
         };
         chrome.storage.onChanged.addListener(this.storageListener);
+    }
+
+    updateContext(platform, contactName) {
+        this.currentContext = { platform, contactName };
+        if (this.powerToggle) {
+            this.checkDisabledState(this.powerToggle);
+        }
     }
 
     setLoading(isActive) {
@@ -342,15 +359,29 @@ class AttachmentUI {
 
             if (toggleElement) {
                 toggleElement.style.color = isDisabled ? '#ef4444' : '#22c55e'; // Red / Green
-                toggleElement.title = isDisabled ? 'AI Disabled' : 'AI Enabled';
+                toggleElement.title = isDisabled ? 'AI Disabled: Click to enable' : 'AI Enabled: Click to disable';
                 if (this.badge) this.badge.style.filter = isDisabled ? 'grayscale(100%) opacity(0.6)' : 'none';
+            }
+        } else if (this.currentContext) {
+            // Fallback to our internal tracking if background hasn't updated yet
+            const key = `${this.currentContext.platform}:${this.currentContext.contactName}`;
+            const isDisabled = disabled.includes(key);
+            if (toggleElement) {
+                toggleElement.style.color = isDisabled ? '#ef4444' : '#22c55e';
+                toggleElement.title = isDisabled ? 'AI Disabled' : 'AI Enabled';
             }
         }
     }
 
     async toggleChatState(toggleElement) {
-        // Send message to background to toggle for "current active context of this tab"
-        chrome.runtime.sendMessage({ type: 'TOGGLE_CURRENT_CHAT_AI' }, (res) => {
+        const payload = { type: 'TOGGLE_CURRENT_CHAT_AI' };
+
+        // Add current context hints if we have them
+        if (this.currentContext) {
+            payload.data = this.currentContext;
+        }
+
+        chrome.runtime.sendMessage(payload, (res) => {
             if (res && res.success) {
                 const isDisabled = res.disabled;
                 toggleElement.style.color = isDisabled ? '#ef4444' : '#22c55e'; // Red / Green
@@ -359,7 +390,15 @@ class AttachmentUI {
                 // Visual feedback on badge
                 if (this.badge) {
                     this.badge.style.filter = isDisabled ? 'grayscale(100%) opacity(0.6)' : 'none';
+                    // Trigger a tiny pulse on the toggle
+                    toggleElement.style.transform = 'scale(1.3)';
+                    setTimeout(() => {
+                        if (toggleElement) toggleElement.style.transform = '';
+                    }, 200);
                 }
+            } else {
+                console.warn('PersonaSync: Toggle failed', res?.error);
+                window.PersonaSyncUtils?.showNotification?.('Toggle failed: ' + (res?.error || 'No context'), 'error');
             }
         });
     }
@@ -431,11 +470,17 @@ class AttachmentUI {
             this.modifiedParents = [];
         }
         if (this.badge) {
+            if (this.badge._cleanupDrag) this.badge._cleanupDrag();
             this.badge.remove();
             this.badge = null;
         }
+        if (this.storageListener) {
+            chrome.storage.onChanged.removeListener(this.storageListener);
+            this.storageListener = null;
+        }
         this.activeInput = null;
         this.activeContainer = null;
+        this.powerToggle = null;
     }
 }
 

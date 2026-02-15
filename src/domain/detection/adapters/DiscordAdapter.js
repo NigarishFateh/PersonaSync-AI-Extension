@@ -124,17 +124,56 @@
         }
 
         getActiveContact() {
+            // Priority 1: Channel Header (Multiple dynamic selector patterns)
             const channelHeader = document.querySelector('[class*="title_"]') ||
                 document.querySelector('[class*="headerBar_"]') ||
                 document.querySelector('section[aria-label="Channel header"]') ||
-                document.querySelector('[data-testid="channel-header"]');
+                document.querySelector('[data-testid="channel-header"]') ||
+                document.querySelector('[class*="upperContainer_"]');
 
             if (channelHeader) {
                 const nameEl = channelHeader.querySelector('h1') ||
                     channelHeader.querySelector('[class*="name_"]') ||
-                    channelHeader.querySelector('[data-text-variant="heading-md/semibold"]');
-                return nameEl ? nameEl.textContent.trim() : null;
+                    channelHeader.querySelector('[data-text-variant="heading-md/semibold"]') ||
+                    channelHeader.querySelector('[class*="headerTitle_"]') ||
+                    channelHeader.querySelector('[class*="title_"]'); // recursive check if header element itself contains the name
+
+                const name = nameEl ? nameEl.textContent.trim() : null;
+                if (name && name !== 'Friends' && name.length > 0) {
+                    // Discord names often start with # or @ in the header
+                    return name.replace(/^[#@]/, '');
+                }
             }
+
+            // Priority 2: Compose Box ARIA Label (Extremely reliable for DMs)
+            // The input field usually says "Message @FriendName" or "Message #channel"
+            const composeBox = document.querySelector('[data-slate-editor="true"]') ||
+                document.querySelector('[role="textbox"]') ||
+                document.querySelector('[class*="textArea_"] [contenteditable="true"]');
+
+            if (composeBox) {
+                const label = composeBox.getAttribute('aria-label') || '';
+                const match = label.match(/Message\s+[@#](.+)$/i);
+                if (match && match[1]) {
+                    return match[1].trim();
+                }
+            }
+
+            // Priority 3: Document Title (Very robust for focused DM tabs)
+            // Discord sets title to "@Name | Discord" or "ChannelName | Discord"
+            if (document.title && document.title.includes(' | Discord')) {
+                const title = document.title.split(' | ')[0].replace(/^[@#]/, '').trim();
+                if (title && title !== 'Discord' && title !== 'Friends' && title !== 'Direct Messages') {
+                    return title;
+                }
+            }
+
+            // Priority 4: DM List Active Item (Sidebar check fallback)
+            const activeDM = document.querySelector('[class*="selected_"] [class*="name_"]');
+            if (activeDM) {
+                return activeDM.textContent.trim();
+            }
+
             return null;
         }
 

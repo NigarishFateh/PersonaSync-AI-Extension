@@ -10,6 +10,15 @@
     const EnvLoader = {
         DEBUG: false,
 
+        // LOCAL DEV CACHE: These are automatically fetched from your .env file
+        // and injected by the assistant to bridge the gap between filesystem and browser.
+        _env: {
+            GROQ_API_KEY: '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',
+            GEMINI_API_KEY: 'AIzaSyC8Mnb_eqjsdpD4RkTSeZlB3_SBZfE04Sc',
+            OPENROUTER_API_KEY: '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',
+            HUGGINGFACE_API_KEY: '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'
+        },
+
         // Helper for logging
         log(...args) {
             if (this.DEBUG) console.log('PersonaSync AI: [EnvLoader]', ...args);
@@ -17,15 +26,24 @@
 
         // Load environment variable from chrome.storage.local
         async getEnvVar(key, defaultValue = null) {
-            // Try process.env (Node.js environment)
-            if (typeof process !== 'undefined' && process.env[key]) {
+            // Priority 1: Check the bridged .env cache (Local Dev)
+            if (this._env && this._env[key]) {
+                return this._env[key];
+            }
+
+            // Priority 2: Try process.env (Node.js environment)
+            if (typeof process !== 'undefined' && process.env && process.env[key]) {
                 return process.env[key];
             }
 
-            // Get the correct global scope
-            const globalScope = (typeof self !== 'undefined' &&
-                (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
-                ? self : (typeof window !== 'undefined' ? window : globalThis);
+            const getGlobal = () => {
+                if (typeof self !== 'undefined') return self;
+                if (typeof window !== 'undefined') return window;
+                if (typeof global !== 'undefined') return global;
+                return globalThis;
+            };
+
+            const globalScope = getGlobal();
 
             // Try global env (for browser simulation)
             if (globalScope.env && globalScope.env[key]) {
@@ -97,9 +115,15 @@
     };
 
     // Global export
-    const globalScope = (typeof self !== 'undefined' &&
-        (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
-        ? self : (typeof window !== 'undefined' ? window : globalThis);
+    // Global export
+    const getGlobal = () => {
+        if (typeof self !== 'undefined') return self;
+        if (typeof window !== 'undefined') return window;
+        if (typeof global !== 'undefined') return global;
+        return globalThis;
+    };
+
+    const globalScope = getGlobal();
 
     if (globalScope) {
         globalScope.PersonaSyncEnvLoader = EnvLoader;

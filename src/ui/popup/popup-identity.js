@@ -50,8 +50,8 @@
                 els.resetPersonalityBtn.addEventListener('click', async () => {
                     const confirmed = await utils.customConfirm("Purge Personality Intelligence?", `
                         This will permanently delete all learned linguistic fingerprints and behavioral profiles.
-                        <br><br><b style="color:var(--error-600)">Warning: This action cannot be undone.</b>
-                    `);
+                        <div style="margin-top:10px; color:var(--error-600); font-weight:700;">Warning: This action cannot be undone.</div>
+                    `, true);
                     if (confirmed) {
                         chrome.runtime.sendMessage({ type: 'RESET_PERSONALITY' }, (res) => {
                             if (res?.success) {
@@ -92,6 +92,15 @@
 
             // Phrases/Emojis Editors
             this.initMemoryEditors();
+
+            // Portability
+            if (els.shareProfileBtn) {
+                els.shareProfileBtn.addEventListener('click', () => this.exportProfile());
+            }
+
+            if (els.importProfileBtn) {
+                els.importProfileBtn.addEventListener('click', () => this.importProfile());
+            }
         },
 
         updateMemoryHighlights() {
@@ -206,70 +215,62 @@
 
         updateDashStats() {
             document.dispatchEvent(new CustomEvent('ps-refresh-stats'));
+        },
+
+        exportProfile() {
+            chrome.runtime.sendMessage({ type: 'EXPORT_PERSONA' }, (res) => {
+                if (res && res.success) {
+                    const blob = new Blob([res.data], { type: 'application/json' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    const now = new Date();
+                    const ts = now.toISOString().slice(0, 19).replace(/[:-]/g, '').replace('T', '-');
+                    a.download = `personasync-export-${ts}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    window.PersonaSyncUtils.showNotification('Style exported successfully', 'success');
+                } else {
+                    window.PersonaSyncUtils.showNotification('Export failed: ' + (res?.error || 'Unknown'), 'error');
+                }
+            });
+        },
+
+        importProfile() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                const reader = new FileReader();
+                reader.onload = (entry) => {
+                    try {
+                        const json = entry.target.result;
+                        chrome.runtime.sendMessage({ type: 'IMPORT_PERSONA', data: { json } }, (res) => {
+                            if (res && res.success) {
+                                window.PersonaSyncUtils.showNotification('Persona style loaded!', 'success');
+                                // Refresh UI
+                                document.dispatchEvent(new CustomEvent('ps-refresh-settings'));
+                            } else {
+                                window.PersonaSyncUtils.showNotification('Import failed: ' + (res?.error || 'Invalid file'), 'error');
+                            }
+                        });
+                    } catch (err) {
+                        console.error(err);
+                        window.PersonaSyncUtils.showNotification('File error', 'error');
+                    }
+                };
+                reader.readAsText(file);
+            };
+            input.click();
         }
     };
 
-    // --- Export / Import Handlers ---
-    setTimeout(() => {
-        const shareBtn = document.getElementById('shareProfileBtn');
-        const loadBtn = document.getElementById('importProfileBtn');
 
-        if (shareBtn) {
-            shareBtn.addEventListener('click', () => {
-                chrome.runtime.sendMessage({ type: 'EXPORT_PERSONA' }, (res) => {
-                    if (res && res.success) {
-                        const blob = new Blob([res.data], { type: 'application/json' });
-                        const url = URL.createObjectURL(blob);
-                        const a = document.createElement('a');
-                        a.href = url;
-                        const now = new Date();
-                        const ts = now.toISOString().slice(0, 19).replace(/[:-]/g, '').replace('T', '-');
-                        a.download = `personasync-export-${ts}.json`;
-                        document.body.appendChild(a);
-                        a.click();
-                        document.body.removeChild(a);
-                        URL.revokeObjectURL(url);
-                        window.PersonaSyncUtils.showNotification('Style exported successfully', 'success');
-                    } else {
-                        window.PersonaSyncUtils.showNotification('Export failed: ' + (res?.error || 'Unknown'), 'error');
-                    }
-                });
-            });
-        }
-
-        if (loadBtn) {
-            loadBtn.addEventListener('click', () => {
-                const input = document.createElement('input');
-                input.type = 'file';
-                input.accept = '.json';
-                input.onchange = (e) => {
-                    const file = e.target.files[0];
-                    if (!file) return;
-
-                    const reader = new FileReader();
-                    reader.onload = (entry) => {
-                        try {
-                            const json = entry.target.result;
-                            chrome.runtime.sendMessage({ type: 'IMPORT_PERSONA', data: { json } }, (res) => {
-                                if (res && res.success) {
-                                    window.PersonaSyncUtils.showNotification('Persona style loaded!', 'success');
-                                    // Refresh UI
-                                    document.dispatchEvent(new CustomEvent('ps-refresh-settings'));
-                                } else {
-                                    window.PersonaSyncUtils.showNotification('Import failed: ' + (res?.error || 'Invalid file'), 'error');
-                                }
-                            });
-                        } catch (err) {
-                            console.error(err);
-                            window.PersonaSyncUtils.showNotification('File error', 'error');
-                        }
-                    };
-                    reader.readAsText(file);
-                };
-                input.click();
-            });
-        }
-    }, 500);
 
     window.PersonaSyncIdentity = Identity;
 })();

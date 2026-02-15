@@ -56,11 +56,13 @@
 
                 // Simulate deep scanning for better "AI" feel
                 if (els.importProgress) els.importProgress.classList.remove('hidden');
-                if (els.importProgressBar) els.importProgressBar.style.width = "30%";
+                if (els.importProgressBar) els.importProgressBar.style.width = "20%";
+                if (els.importPercentage) els.importPercentage.textContent = "20%";
 
                 setTimeout(() => {
                     if (els.importStatus) els.importStatus.textContent = "Extracting linguistic markers...";
                     if (els.importProgressBar) els.importProgressBar.style.width = "60%";
+                    if (els.importPercentage) els.importPercentage.textContent = "60%";
                 }, 800);
 
                 this.parsedData = parser.parse(text, "___TEMP_USER___");
@@ -72,9 +74,13 @@
                     return;
                 }
 
+                // Update counts even during simulation
+                if (els.importCount) els.importCount.textContent = `${this.parsedData.messages.length} messages found`;
+
                 setTimeout(() => {
                     if (els.importStatus) els.importStatus.textContent = "Analysis complete!";
                     if (els.importProgressBar) els.importProgressBar.style.width = "100%";
+                    if (els.importPercentage) els.importPercentage.textContent = "100%";
 
                     setTimeout(() => {
                         if (els.importProgress) els.importProgress.classList.add('hidden');

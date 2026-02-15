@@ -255,16 +255,23 @@
             chrome.storage.local.get(['PersonaSyncStats'], (res) => {
                 const stats = res.PersonaSyncStats || { history: [] };
                 const now = new Date();
-                const oneWeekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
 
-                const weeklyData = stats.history.filter(d => new Date(d.date) >= oneWeekAgo);
+                // Normalizing to the beginning of the day 7 days ago to ensure inclusive filtering
+                const oneWeekAgo = new Date();
+                oneWeekAgo.setDate(now.getDate() - 7);
+                oneWeekAgo.setHours(0, 0, 0, 0);
+
+                const weeklyData = stats.history.filter(d => {
+                    const entryDate = new Date(d.date);
+                    return entryDate >= oneWeekAgo;
+                });
                 const totalHandled = weeklyData.reduce((acc, d) => acc + (d.handled || 0), 0);
                 const totalSaved = weeklyData.reduce((acc, d) => acc + (d.savedMinutes || 0), 0);
 
                 const hours = Math.floor(totalSaved / 60);
                 const minutes = Math.floor(totalSaved % 60);
                 const timeStr = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
-                const consistency = Math.round((weeklyData.length / 7) * 100);
+                const consistency = Math.min(100, Math.round((weeklyData.length / 7) * 100));
 
                 const html = `
                     <div style="text-align:center; margin-bottom:16px;">

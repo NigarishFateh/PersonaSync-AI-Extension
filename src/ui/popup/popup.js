@@ -21,7 +21,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 		'emojiIntensityVal', 'responseSpeedVal', 'toneVal', 'toggleSimulatedTyping',
 		'chatImportFile', 'fileUploadTrigger', 'importChatBtn', 'fileName', 'importStatus',
 		'importProgressBar', 'importPercentage', 'importCount', 'importProgress',
-		'participantMapping', 'importSenderSelect', 'importContactSelect'
+		'participantMapping', 'importSenderSelect', 'importContactSelect',
+		'viewWeeklyReportBtn', 'shareProfileBtn', 'importProfileBtn',
+		'apiKeyGroq', 'apiKeyGemini', 'apiKeyOpenRouter', 'apiKeyHuggingFace', 'saveApiKeysBtn'
 	];
 
 	const els = {};
