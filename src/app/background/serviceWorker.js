@@ -796,6 +796,55 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })();
       return true;
 
+    case 'EXPORT_PERSONA':
+      (async () => {
+        try {
+          const baseline = await new Promise(resolve => chrome.storage.local.get(['PersonaSyncGlobalBaseline'], resolve));
+          const prefs = await new Promise(resolve => chrome.storage.sync.get(['uiPrefs'], resolve));
+
+          const exportData = {
+            version: '1.0',
+            exportedAt: Date.now(),
+            baseline: baseline.PersonaSyncGlobalBaseline || null,
+            preferences: prefs.uiPrefs || {}
+          };
+
+          sendResponse({ success: true, data: JSON.stringify(exportData, null, 2) });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
+    case 'IMPORT_PERSONA':
+      (async () => {
+        try {
+          const { json } = message.data;
+          const data = JSON.parse(json);
+
+          if (!data.baseline && !data.preferences) {
+            throw new Error("Invalid persona file format");
+          }
+
+          if (data.baseline) {
+            await chrome.storage.local.set({ 'PersonaSyncGlobalBaseline': data.baseline });
+          }
+
+          if (data.preferences) {
+            await chrome.storage.sync.set({ 'uiPrefs': data.preferences });
+          }
+
+          // Trigger re-init of engines if needed
+          if (enhancedEngine) await enhancedEngine.initialize();
+
+          sendResponse({ success: true });
+        } catch (error) {
+          console.error("Persona Import Failed", error);
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
     case 'RECORD_REPLY':
       (async () => {
         try {
