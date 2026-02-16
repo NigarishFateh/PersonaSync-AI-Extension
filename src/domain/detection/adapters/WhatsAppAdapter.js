@@ -21,13 +21,11 @@
                         'div[data-testid^="msg-"]'
                     ].join(', '),
                     input: [
-                        '[data-testid="conversation-compose-box-input"]',
-                        'div[contenteditable="true"][role="textbox"]',
-                        'div[data-lexical-editor="true"]',
+                        'footer [data-testid="conversation-compose-box-input"]',
+                        '#main [contenteditable="true"][role="textbox"]',
                         'footer div[contenteditable="true"]',
-                        'p[class*="selectable-text"][contenteditable]',
-                        'div[contenteditable="true"][data-tab="10"]',
-                        'div[contenteditable="true"]'
+                        '#main div[data-lexical-editor="true"]',
+                        '[data-testid="conversation-compose-box-input"]'
                     ].join(', '),
                     sendBtn: '[data-testid="compose-btn-send"], button[aria-label*="Send"], span[data-icon="send"], button span[data-icon="send"]'
                 },

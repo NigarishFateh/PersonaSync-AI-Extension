@@ -18,7 +18,7 @@
         groq: {
             name: 'Groq',
             endpoint: 'https://api.groq.com/openai/v1/chat/completions',
-            models: ['llama-3.3-70b-versatile', 'llama-3.1-70b-versatile', 'mixtral-8x7b-32768', 'llama-3.1-8b-instant'],
+            models: ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant', 'mixtral-8x7b-32768'],
             defaultModel: 'llama-3.3-70b-versatile',
             requiresKey: true,
             free: true,
@@ -27,8 +27,8 @@
         gemini: {
             name: 'Google Gemini',
             endpoint: 'https://generativelanguage.googleapis.com/v1beta/models/',
-            models: ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.0-flash-exp'],
-            defaultModel: 'gemini-1.5-flash',
+            models: ['gemini-1.5-flash-latest', 'gemini-1.5-pro-latest', 'gemini-2.0-flash-exp'],
+            defaultModel: 'gemini-1.5-flash-latest',
             requiresKey: true,
             free: true,
             speed: 'fast'
@@ -36,8 +36,8 @@
         openrouter: {
             name: 'OpenRouter',
             endpoint: 'https://openrouter.ai/api/v1/chat/completions',
-            models: ['meta-llama/llama-3.1-8b-instruct:free', 'mistralai/mistral-7b-instruct:free', 'google/gemini-flash-1.5-exp:free'],
-            defaultModel: 'meta-llama/llama-3.1-8b-instruct:free',
+            models: ['google/gemini-2.0-flash-exp:free', 'microsoft/phi-3-mini-128k-instruct:free', 'meta-llama/llama-3.1-8b-instruct:free'],
+            defaultModel: 'google/gemini-2.0-flash-exp:free',
             requiresKey: true,
             free: true,
             speed: 'medium'
@@ -45,8 +45,8 @@
         huggingface: {
             name: 'Hugging Face',
             endpoint: 'https://api-inference.huggingface.co/models/',
-            models: ['mistralai/Mistral-7B-Instruct-v0.2', 'meta-llama/Llama-2-7b-chat-hf'],
-            defaultModel: 'mistralai/Mistral-7B-Instruct-v0.2',
+            models: ['mistralai/Mistral-7B-Instruct-v0.3', 'meta-llama/Llama-3-8b-chat-hf'],
+            defaultModel: 'mistralai/Mistral-7B-Instruct-v0.3',
             requiresKey: true,
             free: true,
             speed: 'slow'
@@ -305,19 +305,19 @@
             if (isComplex) {
                 // Return best large model
                 if (this.getApiKey('groq')) return 'groq:llama-3.3-70b-versatile';
-                if (this.getApiKey('gemini')) return 'gemini:gemini-1.5-pro';
+                if (this.getApiKey('gemini')) return 'gemini:gemini-1.5-pro-latest';
             }
 
             // 2. Ultra-Fast Path (Grettings, short acknowledgements)
             const isShort = promptLen < 150;
             if (isShort) {
                 if (this.getApiKey('groq')) return 'groq:llama-3.1-8b-instant';
-                if (this.getApiKey('gemini')) return 'gemini:gemini-1.5-flash';
+                if (this.getApiKey('gemini')) return 'gemini:gemini-1.5-flash-latest';
             }
 
             // 3. Platform Specific Optimization
             if (context && context.platform === 'google_chat') {
-                if (this.getApiKey('gemini')) return 'gemini:gemini-1.5-flash';
+                if (this.getApiKey('gemini')) return 'gemini:gemini-1.5-flash-latest';
             }
 
             // Default Fallback
