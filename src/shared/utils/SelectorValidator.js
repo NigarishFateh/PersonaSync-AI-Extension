@@ -289,7 +289,7 @@
             if (typeof chrome !== 'undefined' && chrome.notifications) {
                 chrome.notifications.create({
                     type: 'basic',
-                    iconUrl: chrome.runtime.getURL('logo.png'),
+                    iconUrl: chrome.runtime.getURL('/logo.png'),
                     title: 'PersonaSync AI - Selector Issue',
                     message: `Critical selector not found on ${platform}. ${selectorName} may not work properly.`,
                     priority: 'high'

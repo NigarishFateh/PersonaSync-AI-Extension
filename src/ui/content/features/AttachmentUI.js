@@ -21,7 +21,7 @@ class AttachmentUI {
             const discordCssLink = document.createElement('link');
             discordCssLink.rel = 'stylesheet';
             discordCssLink.type = 'text/css';
-            discordCssLink.href = chrome.runtime.getURL('src/ui/content/css/discord-enhanced-selectors.css');
+            discordCssLink.href = chrome.runtime.getURL('/src/ui/content/css/discord-enhanced-selectors.css');
             document.head.appendChild(discordCssLink);
         } catch (e) {
             console.warn('PersonaSync AI: Failed to load Discord enhanced CSS:', e);
@@ -145,7 +145,6 @@ class AttachmentUI {
 
             @keyframes ps-slide-down {
                 from { transform: translateY(-10px) scale(0.8); opacity: 0; }
-                to { transform: translateY(0) scale(1); opacity: 1; }
                 to { transform: translateY(0) scale(1); opacity: 1; }
             }
 
@@ -404,7 +403,7 @@ class AttachmentUI {
         badge.id = 'ps-active-badge';
 
         const logo = document.createElement('img');
-        logo.src = chrome.runtime.getURL('logo.png');
+        logo.src = chrome.runtime.getURL('/logo.png');
         // Prevent image dragging behavior
         logo.draggable = false;
         badge.appendChild(logo);
