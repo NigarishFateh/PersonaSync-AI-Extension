@@ -199,8 +199,8 @@
             // Primary key: Use platform-provided message ID if available
             if (messageId && !messageId.startsWith('synthetic')) {
                 const key = `${this.config.platform}|ID|${messageId}`;
-                // DIAGNOSTIC LOG: Stable ID Key
-                console.error(`[KeyGen] Uses ID: ${messageId} Key: ${key} Bulk: ${this.bulkModeActive}`);
+                // Debug log (disabled by default)
+                // console.log(`[KeyGen] Uses ID: ${messageId} Key: ${key} Bulk: ${this.bulkModeActive}`);
                 return key;
             }
 
@@ -224,8 +224,8 @@
             // This trades duplicate detection accuracy for stability (identical messages sent >30s apart will still be blocked by cache)
             const key = `${this.config.platform}|FINGERPRINT|${sender.toLowerCase()}|${hash}`;
 
-            // DIAGNOSTIC LOG: Unstable Key Detection
-            console.error(`[KeyGen] Uses FP: Text: "${normalizedText.substring(0, 20)}..." Sender: "${sender}" Hash: ${hash} Key: ${key} Bulk: ${this.bulkModeActive}`);
+            // Debug log (disabled by default)
+            // console.log(`[KeyGen] Uses FP: Text: "${normalizedText.substring(0, 20)}..." Sender: "${sender}" Hash: ${hash} Key: ${key} Bulk: ${this.bulkModeActive}`);
 
             return key;
         }
@@ -235,11 +235,16 @@
          */
         isRecentlyProcessed(messageKey, timestamp) {
             // Priority 1: Check Explicit ID Cache (Infinite Retention)
-            // If the key is an ID-based key (contains |ID|), we check the permanent set
+            // If the key is an ID-based key (contains |ID|), we check the permanent set FIRST
             if (messageKey.includes('|ID|')) {
-                if (this.processedMessageIds.has(messageKey)) {
+                const alreadyProcessed = this.processedMessageIds.has(messageKey);
+                if (alreadyProcessed) {
+                    // console.log(`[Dedupe] ID already processed: ${messageKey}`);
                     return true;
                 }
+                // If not in set yet, this is a new message with stable ID
+                // We'll add it to the set in markMessageAsProcessed
+                return false;
             }
 
             // Priority 2: Check Fingerprint Cache (Time-Limited)
@@ -422,13 +427,23 @@
 
         async handleNewNode(node) {
             if (!this.config || !this.config.parser) return;
-            if (this.processedNodes.has(node)) return;
 
-            // 1. Basic node analysis
+            // 1. Check if already processed (synchronous)
+            if (this.processedNodes.has(node)) {
+                return;
+            }
+
+            // 2. Parse FIRST. If invalid/empty, return WITHOUT marking processed.
+            // This allows the node to be retried when content arrives (e.g. Discord skeleton loading)
             const messageData = this.config.parser(node);
-            if (!messageData || !messageData.text) return;
+            if (!messageData || !messageData.text) {
+                return;
+            }
 
-            // CRITICAL FIX: Attach element to messageData so onMessage can use it (e.g. for .closest())
+            // 3. Mark processed NOW, immediately after success confirmation
+            this.processedNodes.add(node);
+
+            // Attach element reference
             messageData.element = node;
 
             // 2. Enhanced deduplication with context awareness
@@ -439,16 +454,13 @@
             // console.log(`PersonaSync AI: [Enhanced] Dedupe check. Key: ${msgKey.substring(0, 50)}... IsDup: ${isDup}`);
 
             if (isDup) {
-                // In bulk mode, we might see the same message node mutuate. 
-                // If it's the same node object, it's a re-render.
-                this.processedNodes.add(node);
+                // Already processed this message content
                 // console.log(`PersonaSync AI: [Enhanced] Skipping duplicate: "${messageData.text?.substring(0, 15)}..."`);
                 return;
             }
 
-            // 3. Update caches and mark as processed
+            // 3. Update caches and mark message as processed
             this.markMessageAsProcessed(msgKey, messageData);
-            this.processedNodes.add(node); // Critical: Mark node as processed immediately to prevent loop
 
             // 4. In bulk mode, queue for ordered processing
             if (this.bulkModeActive) {

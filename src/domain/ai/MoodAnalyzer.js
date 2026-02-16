@@ -129,7 +129,7 @@ class MoodAnalyzer {
      */
     analyzeWords(messages) {
         const scores = { happy: 0, busy: 0, serious: 0, neutral: 0 };
-        const totalWords = 0;
+        let totalWords = 0;
 
         messages.forEach(message => {
             const text = (message.message || '').toLowerCase();
@@ -175,7 +175,7 @@ class MoodAnalyzer {
      */
     analyzeEmojis(messages) {
         const scores = { happy: 0, busy: 0, serious: 0, neutral: 0 };
-        const totalEmojis = 0;
+        let totalEmojis = 0;
 
         messages.forEach(message => {
             const text = message.message || '';
@@ -213,7 +213,7 @@ class MoodAnalyzer {
      */
     analyzePatterns(messages) {
         const scores = { happy: 0, busy: 0, serious: 0, neutral: 0 };
-        const totalPatterns = 0;
+        let totalPatterns = 0;
 
         messages.forEach(message => {
             const text = message.message || '';

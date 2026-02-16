@@ -681,6 +681,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       })();
       return true;
 
+    case 'GET_PRODUCTIVITY_STATS':
+      (async () => {
+        try {
+          chrome.storage.local.get(['PersonaSyncStats'], (res) => {
+            const stats = res.PersonaSyncStats || { history: [] };
+            sendResponse({ success: true, data: stats });
+          });
+        } catch (error) {
+          sendResponse({ success: false, error: error.message });
+        }
+      })();
+      return true;
+
     case 'SET_MASTER_SWITCH':
       (async () => {
         try {
@@ -1512,7 +1525,7 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 // Keep service worker alive
 chrome.runtime.onStartup.addListener(() => {
   console.log('PersonaSync AI: Browser started, service worker active');
-  
+
   // Initialize Selector Validator for automated verification
   if (typeof PersonaSyncSelectorValidator !== 'undefined') {
     const validator = new PersonaSyncSelectorValidator();

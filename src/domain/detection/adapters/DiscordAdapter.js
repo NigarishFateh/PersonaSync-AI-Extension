@@ -112,13 +112,20 @@
             if (isSending) {
                 isOutgoing = true;
             } else {
-                // Priority 2: Check persistent identity
-                const selfIdentity = this.getSelfIdentity();
-                if (selfIdentity && sender) {
-                    // Discord names can be "Name" or "Name#1234" (legacy)
-                    // We check if sender matches self identity
-                    isOutgoing = sender === selfIdentity ||
-                        (selfIdentity.includes('#') && sender === selfIdentity.split('#')[0]); // Handle legacy discriminators logic loosely
+                // Priority 2: Check User ID (Robust against nicknames)
+                const selfUserId = this.getSelfUserId();
+                const senderUserId = this._getSenderUserId(node);
+
+                if (selfUserId && senderUserId) {
+                    isOutgoing = selfUserId === senderUserId;
+                    // console.log(`PersonaSync: ID Match? ${isOutgoing} (${selfUserId} vs ${senderUserId})`);
+                } else {
+                    // Priority 3: Fallback to Name Matching (Legacy)
+                    const selfIdentity = this.getSelfIdentity();
+                    if (selfIdentity && sender) {
+                        isOutgoing = sender === selfIdentity ||
+                            (selfIdentity.includes('#') && sender === selfIdentity.split('#')[0]);
+                    }
                 }
             }
 
@@ -136,6 +143,16 @@
                 document.querySelector('section[aria-label="User area"]');
 
             if (accountPanel) {
+                // Try to extract ID from avatar
+                const avatar = accountPanel.querySelector('img[class*="avatar_"]');
+                if (avatar && avatar.src) {
+                    const idMatch = avatar.src.match(/avatars\/(\d+)\//);
+                    if (idMatch) {
+                        this._selfUserIdCache = idMatch[1];
+                        console.log('PersonaSync AI: [DiscordAdapter] Identified Self User ID:', this._selfUserIdCache);
+                    }
+                }
+
                 const nameEl = accountPanel.querySelector('[class*="title_"]') ||
                     accountPanel.querySelector('.username') ||
                     accountPanel.querySelector('[class*="nameTag_"] span') ||
@@ -151,7 +168,6 @@
                 }
 
                 // Fallback: Check avatar alt text
-                const avatar = accountPanel.querySelector('img[class*="avatar_"]');
                 if (avatar) {
                     const alt = avatar.getAttribute('aria-label');
                     const identity = alt && alt.includes(',') ? alt.split(',')[0].trim() : (alt || '').trim();
@@ -160,6 +176,40 @@
                         this._selfIdentityCacheAt = now;
                         return identity;
                     }
+                }
+            }
+            return null;
+        }
+
+        getSelfUserId() {
+            if (!this._selfUserIdCache) {
+                this.getSelfIdentity(); // Trigger discovery
+            }
+            return this._selfUserIdCache;
+        }
+
+        _extractUserIdFromAvatar(node) {
+            const img = node.querySelector('img[class*="avatar_"]');
+            if (!img || !img.src) return null;
+            const match = img.src.match(/avatars\/(\d+)\//);
+            return match ? match[1] : null;
+        }
+
+        _getSenderUserId(node) {
+            // 1. Check direct avatar
+            const directId = this._extractUserIdFromAvatar(node);
+            if (directId) return directId;
+
+            // 2. Handle Coalesced: Traverse previous siblings to find header
+            let current = node.closest('li') || node; // Normalize to list item if possible
+            let attempts = 0;
+
+            while (current && attempts < 20) {
+                current = current.previousElementSibling;
+                attempts++;
+                if (current) {
+                    const id = this._extractUserIdFromAvatar(current);
+                    if (id) return id;
                 }
             }
             return null;

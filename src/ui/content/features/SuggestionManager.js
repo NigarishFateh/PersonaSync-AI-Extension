@@ -42,15 +42,17 @@ class SuggestionManager {
 
         chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
             if (message.type === 'SHOW_SUGGESTION') {
-                // Handle async response properly
+                // Handle async response properly with channel validation
                 this.showSuggestion(message.data).then(res => {
+                    // Check if channel is still open before sending response
                     try {
                         sendResponse({ success: true, data: res });
                     } catch (error) {
-                        // Channel might be closed, log but don't crash
+                        // Channel closed, log but don't crash
                         console.warn('PersonaSync AI: Message channel closed when sending suggestion response:', error.message);
                     }
                 }).catch(error => {
+                    // Check if channel is still open before sending error response
                     try {
                         sendResponse({ success: false, error: error.message });
                     } catch (e) {
@@ -74,35 +76,98 @@ class SuggestionManager {
             generationId: crypto.randomUUID()
         };
 
-        chrome.storage.sync.get(['uiPrefs'], (prefs) => {
-            const uiPrefs = prefs.uiPrefs || {};
-            payload.selectedModel = uiPrefs.selectedModel || null;
+        // Helper to safely execute chrome API calls with context checks
+        const safeExecute = (fn) => {
+            try {
+                if (!chrome.runtime?.id) throw new Error('Extension context invalidated');
+                fn();
+            } catch (e) {
+                this.handleRuntimeError(e);
+            }
+        };
 
-            chrome.runtime.sendMessage({ type: 'GENERATE_REPLY', data: payload }, (response) => {
-                if (chrome.runtime.lastError) {
-                    console.error('PersonaSync AI: Runtime error:', chrome.runtime.lastError.message);
-                    this.hideThinkingIndicator();
+        safeExecute(() => {
+            chrome.storage.sync.get(['uiPrefs'], (prefs) => {
+                // Check if context invalidation happened during async wait
+                if (chrome.runtime.lastError || !chrome.runtime?.id) {
+                    this.handleRuntimeError(chrome.runtime.lastError || new Error('Extension context invalidated'));
                     return;
                 }
 
-                this.hideThinkingIndicator();
+                try {
+                    const uiPrefs = prefs.uiPrefs || {};
+                    payload.selectedModel = uiPrefs.selectedModel || null;
 
-                if (response?.success && response.data?.success) {
-                    this.showSuggestion({ ...response.data, _regenerating: data._regenerating });
-                } else {
-                    const error = response?.error || response.data?.error || 'Unknown error';
-                    if (error === 'Conversation disabled') {
-                        this.showSafetyWarning();
-                    } else if (response?.type === 'skip') {
-                        console.log('PersonaSync AI: Skipping reply for realism (organic skip chance).');
-                    } else if (response?.type?.includes('limit')) {
-                        console.log(`PersonaSync AI: Reply suppressed - ${error}`);
-                    } else {
-                        console.warn('PersonaSync AI: Generation failed or returned no data', error);
-                    }
+                    chrome.runtime.sendMessage({ type: 'GENERATE_REPLY', data: payload }, (response) => {
+                        if (chrome.runtime.lastError || !chrome.runtime?.id) {
+                            this.handleRuntimeError(chrome.runtime.lastError || new Error('Extension context invalidated'));
+                            return;
+                        }
+
+                        this.hideThinkingIndicator();
+
+                        if (response?.success && response.data?.success) {
+                            this.showSuggestion({ ...response.data, _regenerating: data._regenerating });
+                        } else {
+                            const error = response?.error || response.data?.error || 'Unknown error';
+                            if (error === 'Conversation disabled') {
+                                this.showSafetyWarning();
+                            } else if (response?.type === 'skip') {
+                                console.log('PersonaSync AI: Skipping reply for realism (organic skip chance).');
+                            } else if (response?.type?.includes('limit')) {
+                                console.log(`PersonaSync AI: Reply suppressed - ${error}`);
+                            } else {
+                                console.warn('PersonaSync AI: Generation failed or returned no data', error);
+                            }
+                        }
+                    });
+                } catch (innerError) {
+                    this.handleRuntimeError(innerError);
                 }
             });
         });
+    }
+
+    handleRuntimeError(error) {
+        this.hideThinkingIndicator();
+        console.error('PersonaSync AI: Runtime Error:', error.message || error);
+
+        const msg = (error.message || '').toLowerCase();
+        if (msg.includes('invalidated') || msg.includes('context')) {
+            this.showRefreshWarning();
+        }
+    }
+
+    showRefreshWarning() {
+        const existing = document.getElementById('persona-sync-refresh-warning');
+        if (existing) return;
+
+        const warning = document.createElement('div');
+        warning.id = 'persona-sync-refresh-warning';
+        warning.style.cssText = `
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 193, 7, 0.95);
+            backdrop-filter: blur(8px);
+            color: #333;
+            padding: 12px 24px;
+            border-radius: 50px;
+            font-size: 14px;
+            font-weight: 700;
+            z-index: 10001;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+            animation: ps-slideIn 0.3s ease-out;
+            cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.4);
+        `;
+        warning.innerHTML = `<span>⚠️ Extension Updated. Click to Refresh Page.</span>`;
+        warning.onclick = () => window.location.reload();
+        document.body.appendChild(warning);
     }
 
     showThinkingIndicator() {
@@ -522,22 +587,32 @@ class SuggestionManager {
                     suggestionText.style.opacity = '0.5';
                     btn.textContent = '...';
 
-                    chrome.runtime.sendMessage({
-                        type: 'ONE_CLICK_EDIT',
-                        data: { draft: currentDraft, editType: type, platform: platform, conversationId: convId }
-                    }, (response) => {
+                    try {
+                        chrome.runtime.sendMessage({
+                            type: 'ONE_CLICK_EDIT',
+                            data: { draft: currentDraft, editType: type, platform: platform, conversationId: convId }
+                        }, (response) => {
+                            suggestionText.style.opacity = '1';
+                            // ... (existing btn text updates)
+                            if (type === 'polite') btn.textContent = '✨ Polite';
+                            if (type === 'shorter') btn.textContent = '✂️ Short';
+                            if (type === 'warmer') btn.textContent = '🔥 Warm';
+                            if (type === 'grammar') btn.textContent = '📝 Fix';
+
+                            if (response && response.success && response.suggestion) {
+                                currentDraft = response.suggestion;
+                                suggestionText.textContent = `"${currentDraft}"`;
+                            }
+                        });
+                    } catch (error) {
+                        console.warn('PersonaSync AI: Failed to send edit request:', error);
                         suggestionText.style.opacity = '1';
-                        // ... (existing btn text updates)
+                        // Restore button text
                         if (type === 'polite') btn.textContent = '✨ Polite';
                         if (type === 'shorter') btn.textContent = '✂️ Short';
                         if (type === 'warmer') btn.textContent = '🔥 Warm';
                         if (type === 'grammar') btn.textContent = '📝 Fix';
-
-                        if (response && response.success && response.suggestion) {
-                            currentDraft = response.suggestion;
-                            suggestionText.textContent = `"${currentDraft}"`;
-                        }
-                    });
+                    }
                 };
             });
 
@@ -597,29 +672,47 @@ class SuggestionManager {
     sendApprovedMessage(data) {
         // Record Productivity Stat
         if (data.message) {
-            chrome.runtime.sendMessage({
-                type: 'RECORD_PRODUCTIVITY_STAT',
-                data: {
-                    messageLength: data.message.length,
-                    timestamp: Date.now()
-                }
-            });
+            try {
+                chrome.runtime.sendMessage({
+                    type: 'RECORD_PRODUCTIVITY_STAT',
+                    data: {
+                        messageLength: data.message.length,
+                        timestamp: Date.now()
+                    }
+                });
+            } catch (error) {
+                console.warn('PersonaSync AI: Failed to record productivity stat:', error);
+            }
         }
 
         if (data.originalSuggestion && data.message) {
-            chrome.runtime.sendMessage({
-                type: 'RECORD_FEEDBACK',
-                data: {
-                    platform: data.platform,
-                    conversationId: data.conversationId,
-                    original: data.originalSuggestion,
-                    sent: data.message
+            try {
+                chrome.runtime.sendMessage({
+                    type: 'RECORD_FEEDBACK',
+                    data: {
+                        platform: data.platform,
+                        conversationId: data.conversationId,
+                        original: data.originalSuggestion,
+                        sent: data.message
+                    }
+                });
+            } catch (error) {
+                console.warn('PersonaSync AI: Failed to record feedback:', error);
+            }
+        }
+
+        // Add error handling for the final message send
+        try {
+            chrome.runtime.sendMessage({ type: 'APPROVE_MESSAGE', data }, (response) => {
+                if (chrome.runtime.lastError) {
+                    console.warn('PersonaSync AI: Error sending approval message:', chrome.runtime.lastError);
+                } else if (response?.success) {
+                    console.log('PersonaSync AI: Message delivered to platform');
                 }
             });
+        } catch (error) {
+            console.error('PersonaSync AI: Failed to send approval message:', error);
         }
-        chrome.runtime.sendMessage({ type: 'APPROVE_MESSAGE', data }, (response) => {
-            if (response?.success) console.log('PersonaSync AI: Message delivered to platform');
-        });
     }
 }
 
