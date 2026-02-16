@@ -88,6 +88,11 @@
             // Set up runtime listeners (Context binding is important)
             chrome.runtime.onMessage.addListener(this.handleRuntimeMessage.bind(this));
 
+            // Start selector health monitoring
+            if (window.PersonaSyncHealthMonitor) {
+                window.PersonaSyncHealthMonitor.monitorAdapter(this.adapter);
+            }
+
             // Set up attachment UI
             this.initAttachmentUI();
 

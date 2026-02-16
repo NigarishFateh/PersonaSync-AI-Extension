@@ -6,7 +6,7 @@ importScripts('../../infrastructure/security/InputSanitizer.js');
 importScripts('../../infrastructure/context/ContextWindowManager.js');
 importScripts('../../infrastructure/persistence/StorageLockManager.js');
 importScripts('../../infrastructure/network/AIClient.js');
-importScripts('../../domain/ai/LiteEngine.js');
+importScripts('../../domain/ai/liteEngine.js');
 importScripts('../../infrastructure/persistence/ChatDatabase.js');
 importScripts('../../shared/utils/ConversationHelpers.js');
 importScripts('../../domain/personality/PersonalityEngine.js');
@@ -29,6 +29,7 @@ importScripts('../../infrastructure/security/PrivacyManager.js');
 importScripts('../../infrastructure/security/RiskMitigation.js');
 importScripts('../../domain/analytics/SocialMetricsEngine.js');
 importScripts('../../shared/utils/RecoveryHandler.js');
+importScripts('../../shared/utils/SelectorValidator.js');
 
 // Initialize services
 const replyGenerator = new ReplyService();
@@ -1511,6 +1512,14 @@ chrome.tabs.onRemoved.addListener((tabId) => {
 // Keep service worker alive
 chrome.runtime.onStartup.addListener(() => {
   console.log('PersonaSync AI: Browser started, service worker active');
+  
+  // Initialize Selector Validator for automated verification
+  if (typeof PersonaSyncSelectorValidator !== 'undefined') {
+    const validator = new PersonaSyncSelectorValidator();
+    validator.initialize().catch(error => {
+      console.error('PersonaSync AI: Selector Validator initialization failed:', error);
+    });
+  }
 });
 
 // --- Encryption helpers for optional export/import ---
