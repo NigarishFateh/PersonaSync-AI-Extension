@@ -20,7 +20,8 @@
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/infrastructure/dom/DOMSimulator.js",
                 "src/ui/content/observers/EnhancedMessageObserverFixed.js",
-                "src/ui/content/features/AttachmentUI.js"
+                "src/ui/content/features/AttachmentUI.js",
+                "src/ui/content/css/discord-enhanced-selectors.css"
             ],
             "matches": [
                 "<all_urls>"
@@ -74,7 +75,8 @@
                 "src/domain/detection/adapters/PlatformAdapter.js",
                 "src/domain/detection/adapters/DiscordAdapter.js",
                 "src/shared/utils/HealthMonitor.js",
-                "src/domain/detection/PlatformController.js"
+                "src/domain/detection/PlatformController.js",
+                "src/ui/content/integrations/DiscordFlowManager.js"
             ],
             "run_at": "document_end"
         },

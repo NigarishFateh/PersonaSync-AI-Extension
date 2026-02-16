@@ -437,38 +437,29 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           }
 
           // 2. Check rate limits
+          // 2. Check rate limits
           const rateCheck = await riskMitigation.checkRateLimit(platform, conversationId);
+          let isBurnoutMode = false;
 
           if (!rateCheck.allowed) {
-            // Anti-Burnout Special Handling
+            // Anti-Burnout Special Handling: ALLOW generation but enforce manual approval
             if (rateCheck.type === 'burnout') {
-              console.warn(`PersonaSync AI: [ServiceWorker] Anti-Burnout active for ${conversationId}`);
+              console.warn(`PersonaSync AI: [ServiceWorker] Anti-Burnout active for ${conversationId} - Proceeding with generation (Manual Approval Enforced)`);
+              isBurnoutMode = true;
+            } else {
+              // Block other rate limits (spam, burst, etc.)
+              // Record the skip/block
+              if (rateCheck.type === 'skip') {
+                await riskMitigation.recordSkip(platform, conversationId);
+              }
+              console.warn(`PersonaSync AI: [ServiceWorker] Reply suppressed for ${conversationId}. Reason: ${rateCheck.reason}`);
               sendResponse({
-                success: true,
-                data: {
-                  success: true,
-                  suggestion: "I'll reply to you in a bit! Currently a bit tied up.",
-                  requiresApproval: true, // Always manual during burnout
-                  explanation: rateCheck.reason,
-                  isBurnout: true,
-                  platform,
-                  conversationId
-                }
+                success: false,
+                error: rateCheck.reason,
+                type: rateCheck.type
               });
               return;
             }
-
-            // Record the skip/block
-            if (rateCheck.type === 'skip') {
-              await riskMitigation.recordSkip(platform, conversationId);
-            }
-            console.warn(`PersonaSync AI: [ServiceWorker] Reply suppressed for ${conversationId}. Reason: ${rateCheck.reason}`);
-            sendResponse({
-              success: false,
-              error: rateCheck.reason,
-              type: rateCheck.type
-            });
-            return;
           }
 
           // Apply delay for human-like behavior
@@ -484,6 +475,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           const result = await replyGenerator.generateReply(generationData);
 
           if (result && result.success) {
+            // Inject Burnout flags if active (force manual approval)
+            if (isBurnoutMode) {
+              result.isBurnout = true;
+              result.requiresApproval = true;
+              result.explanation = (result.explanation || "") + " [Anti-Burnout Active]";
+            }
+
             console.log(`PersonaSync AI: [ServiceWorker] Successfully generated suggestion for ${conversationId}`);
             // Record successful reply
             await riskMitigation.recordReply(platform, conversationId, result.messageId || null);

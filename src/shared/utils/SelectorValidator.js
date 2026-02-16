@@ -116,10 +116,12 @@
                     chatContainer: '[data-testid="conversation-panel-messages"]'
                 },
                 discord: {
-                    messageItem: '[data-message-id]',
-                    input: '[data-slate-editor="true"]',
-                    sendButton: '[data-testid="send-button"]',
-                    chatContainer: '[class*="chatContent"]'
+                    // Updated 2026: More robust selectors
+                    messageItem: '[data-list-item-id^="chat-messages-"], [data-message-id], li[class*="messageListItem_"]',
+                    input: 'div[role="textbox"][contenteditable="true"], [data-slate-editor="true"], [class*="slateTextArea_"] [contenteditable="true"], [contenteditable="true"], [class*="textArea_"] textarea, [class*="chatInput_"] textarea, div[contenteditable="true"][data-testid="chat-input"], div[contenteditable="true"][aria-label*="Message"], textarea[placeholder*="Message"], form[class*="chat_"] textarea, div[class*="channelTextArea_"] textarea, div[class*="form_"] [contenteditable="true"]',
+                    // Note: Send button might be hidden until text is typed, but usually exists in DOM
+                    sendButton: 'button[aria-label="Send Message"], [role="button"][aria-label="Send Message"], [class*="sendButton_"]',
+                    chatContainer: 'main, [class*="chatContent_"], [class^="chatContent_"]'
                 },
                 google_chat: {
                     messageItem: '[role="listitem"]',

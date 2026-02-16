@@ -9,9 +9,9 @@
             super('discord', 'Discord', '#5865F2', '🎮');
             this.config = {
                 selectors: {
-                    messageItem: '[data-message-id], [data-list-item-id*="message-"], [class*="message_"], div[id^="chat-messages-"]',
-                    input: '[data-slate-editor="true"], [role="textbox"][contenteditable="true"], [class*="slateTextArea_"] [contenteditable="true"], [class*="textArea_"] textarea, [class*="chatInput_"] textarea, div[contenteditable="true"][data-testid="chat-input"]',
-                    sendBtn: '[data-testid="send-button"], [aria-label*="Send"], [class*="sendButton_"], button[class*="send_"], [data-testid="send-button"]'
+                    messageItem: '[data-list-item-id^="chat-messages-"], [data-message-id], [class*="messageListItem_"], li[class*="message_"]',
+                    input: 'div[role="textbox"][contenteditable="true"], [data-slate-editor="true"], [class*="slateTextArea_"] [contenteditable="true"], [contenteditable="true"]',
+                    sendBtn: 'button[aria-label="Send Message"], [role="button"][aria-label="Send Message"], [class*="sendButton_"]'
                 },
                 pollInterval: 1000
             };
@@ -37,12 +37,12 @@
             let attempts = 0;
 
             while (attempts < maxAttempts) {
-                // Check if Discord's main app structure is loaded
-                const appMount = document.querySelector('[class*="app_"]') ||
-                    document.querySelector('#app-mount') ||
-                    document.querySelector('[class*="appMount_"]');
+                // Check for generic Discord structure (app-mount is standard, but fallback to body check)
+                const isReady = document.getElementById('app-mount') ||
+                    document.querySelector('[class^="app_"]') ||
+                    (document.body && document.body.children.length > 0);
 
-                if (appMount) {
+                if (isReady) {
                     console.log('PersonaSync AI: [DiscordAdapter] Discord DOM ready');
                     return;
                 }
@@ -51,7 +51,7 @@
                 attempts++;
             }
 
-            console.warn('PersonaSync AI: [DiscordAdapter] Discord DOM not detected after timeout, proceeding anyway');
+            console.warn('PersonaSync AI: [DiscordAdapter] Discord DOM not detected (timeout), forcing initialization');
         }
 
         getSelectors() {
@@ -98,7 +98,8 @@
                 node.querySelector('[class*="user_"] [class*="name"]');
 
             const sender = senderNode?.textContent || 'Unknown';
-            let messageId = node.getAttribute?.('data-message-id') ||
+            let messageId = node.getAttribute?.('data-list-item-id')?.replace('chat-messages-', '') ||
+                node.getAttribute?.('data-message-id') ||
                 node.getAttribute?.('id')?.replace('chat-messages-', '') ||
                 node.closest('[id^="chat-messages-"]')?.getAttribute('id')?.replace('chat-messages-', '');
 
@@ -283,8 +284,8 @@
                 // Enhanced Discord-specific search with multiple fallback strategies
                 const inputSelectors = [
                     this.config.selectors.input,
+                    'div[role="textbox"][contenteditable="true"]',
                     '[data-slate-editor="true"]',
-                    '[role="textbox"][contenteditable="true"]',
                     '[class*="slateTextArea_"] [contenteditable="true"]',
                     '[class*="textArea_"] textarea',
                     '[class*="chatInput_"] textarea',
@@ -293,7 +294,8 @@
                     'textarea[placeholder*="Message"]',
                     'form[class*="chat_"] textarea',
                     'div[class*="channelTextArea_"] textarea',
-                    'div[class*="form_"] [contenteditable="true"]'
+                    'div[class*="form_"] [contenteditable="true"]',
+                    '[contenteditable="true"]'
                 ];
 
                 for (const sel of inputSelectors) {

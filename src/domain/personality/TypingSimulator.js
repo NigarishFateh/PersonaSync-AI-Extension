@@ -105,8 +105,14 @@
 
         updateElement(element, text, char) {
             if (window.PersonaSyncDOMSimulator) {
-                window.PersonaSyncDOMSimulator.insertText(element, text);
-                if (char) window.PersonaSyncDOMSimulator.dispatchKeyEvents(element, char);
+                if (char === 'Backspace') {
+                    window.PersonaSyncDOMSimulator.deleteCharacter(element);
+                } else if (char) {
+                    window.PersonaSyncDOMSimulator.typeCharacter(element, char);
+                } else {
+                    // Fallback for bulk insertions
+                    window.PersonaSyncDOMSimulator.insertText(element, text);
+                }
             } else {
                 if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') element.value = text;
                 else element.textContent = text;

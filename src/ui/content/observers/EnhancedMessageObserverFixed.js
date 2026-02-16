@@ -287,6 +287,7 @@
 
             // Try different selectors for message ID
             const idSelectors = [
+                '[data-list-item-id]',
                 '[data-message-id]',
                 '[data-id]',
                 '[data-msg-id]',
@@ -490,17 +491,19 @@
                 try {
                     await this.config.onMessage(enhancedData);
                 } catch (err) {
+                    if (err.message && (err.message.includes('Extension context invalidated') || err.message.includes('context invalidated'))) {
+                        console.warn('PersonaSync AI: Extension context invalidated. Stopping observer. Please refresh the page.');
+                        this.stopObserving();
+                        return;
+                    }
                     console.error('PersonaSync AI: [Enhanced] Error in onMessage handler:', err);
                     // Critical: We MUST still mark as processed to prevent infinite loops
                     // (Note: markMessageAsProcessed is called in handleNewNode before this function)
                 }
+
+                // Clean old cache entries
+                if (this.messageCache.size > 100) this.cleanMessageCache();
             }
-
-            // Clean old cache entries
-            if (this.messageCache.size > 100) this.cleanMessageCache();
-        }
-
-        stopObserving() {
             console.log(`PersonaSync AI: [Enhanced] Stopping enhanced observer for ${this.config.platform}`);
 
             if (this.pollIntervalId) {

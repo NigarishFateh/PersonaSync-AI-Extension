@@ -64,7 +64,72 @@
             }
         }
 
-        dispatchKeyEvents(element, char) {
+        typeCharacter(element, char) {
+            if (!element) return false;
+            element.focus();
+
+            // 1. Dispatch Key Events (Down/Press)
+            this.dispatchKeyEvents(element, char, ['keydown', 'keypress']);
+
+            // 2. Insert Character
+            const success = document.execCommand('insertText', false, char);
+
+            // Fallback for non-execCommand environments (though rare for contentEditable)
+            if (!success) {
+                if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') {
+                    const start = element.selectionStart;
+                    const end = element.selectionEnd;
+                    const val = element.value;
+                    element.value = val.substring(0, start) + char + val.substring(end);
+                    element.selectionStart = element.selectionEnd = start + 1;
+                } else {
+                    // Simple append as fallback
+                    element.textContent += char;
+                }
+                // Dispatch input event for fallback
+                element.dispatchEvent(new InputEvent('input', {
+                    inputType: 'insertText',
+                    data: char,
+                    bubbles: true,
+                    cancelable: true
+                }));
+            }
+
+            // 3. Dispatch Key Events (Up)
+            this.dispatchKeyEvents(element, char, ['keyup']);
+            return true;
+        }
+
+        deleteCharacter(element) {
+            if (!element) return false;
+            element.focus();
+
+            const eventOptions = { key: 'Backspace', code: 'Backspace', keyCode: 8, which: 8, bubbles: true, cancelable: true };
+            element.dispatchEvent(new KeyboardEvent('keydown', eventOptions));
+
+            const success = document.execCommand('delete');
+
+            if (!success) {
+                // Fallback
+                if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') {
+                    const val = element.value;
+                    element.value = val.slice(0, -1);
+                } else {
+                    element.textContent = element.textContent.slice(0, -1);
+                }
+                element.dispatchEvent(new InputEvent('input', {
+                    inputType: 'deleteContentBackward',
+                    bubbles: true,
+                    cancelable: true
+                }));
+            }
+
+            element.dispatchEvent(new KeyboardEvent('keyup', eventOptions));
+            return true;
+        }
+
+        // Updated Helper to support partial events
+        dispatchKeyEvents(element, char, types = ['keydown', 'keypress', 'keyup']) {
             const keyCode = char.charCodeAt(0);
             const eventOptions = {
                 key: char,
@@ -77,9 +142,9 @@
                 composed: true
             };
 
-            element.dispatchEvent(new KeyboardEvent('keydown', eventOptions));
-            element.dispatchEvent(new KeyboardEvent('keypress', eventOptions));
-            element.dispatchEvent(new KeyboardEvent('keyup', eventOptions));
+            types.forEach(type => {
+                element.dispatchEvent(new KeyboardEvent(type, eventOptions));
+            });
             return true;
         }
 

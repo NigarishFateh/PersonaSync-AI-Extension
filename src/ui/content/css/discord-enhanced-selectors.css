@@ -1,0 +1,88 @@
+/**
+ * Enhanced CSS Selectors for Discord Integration
+ * Updated 2026 to handle Discord's dynamic DOM structure
+ */
+
+/* Discord-specific selector improvements */
+.ps-attachment-discord-enhanced {
+    /* Enhanced Discord input detection */
+    .discord-chat-input {
+        position: relative !important;
+        z-index: 10 !important;
+    }
+    
+    /* Discord Slate editor styling */
+    [data-slate-editor="true"] {
+        outline: 2px solid #7c5cff !important;
+        border-radius: 8px !important;
+        background: rgba(124, 92, 255, 0.1) !important;
+    }
+    
+    /* Discord form container styling */
+    .discord-form-container {
+        position: relative;
+        z-index: 5;
+    }
+    
+    /* Discord channel text area styling */
+    .discord-channel-textarea {
+        border: 2px solid #00c3ff !important;
+        border-radius: 12px !important;
+        background: rgba(0, 195, 255, 0.05) !important;
+    }
+}
+
+/* Generic enhanced input detection */
+.contenteditable-chat-input {
+    position: relative !important;
+}
+
+/* Enhanced sidebar exclusion */
+.ps-exclude-sidebar {
+    position: relative !important;
+}
+
+/* Discord message container improvements */
+.discord-chat-container {
+    position: relative;
+    z-index: 1;
+}
+
+/* Enhanced selector visibility */
+.ps-enhanced-selector {
+    display: block !important;
+    visibility: visible !important;
+}
+
+/* Discord send button improvements */
+.discord-send-button {
+    position: relative !important;
+    z-index: 15 !important;
+}
+
+/* Form-based input styling */
+.discord-form-input {
+    border: 2px solid #5865f2 !important;
+    border-radius: 8px !important;
+    background: rgba(88, 101, 242, 0.1) !important;
+    color: #fff !important;
+}
+
+/* Channel text area styling */
+.discord-channel-area {
+    border: 2px solid #00c3ff !important;
+    border-radius: 12px !important;
+    background: rgba(0, 195, 255, 0.05) !important;
+}
+
+/* Enhanced message item detection */
+.discord-message-item {
+    position: relative;
+    z-index: 1;
+}
+
+/* Improved selector matching */
+.ps-selector-match {
+    outline: 2px solid #00ff00 !important;
+    background: rgba(0, 255, 0, 0.1) !important;
+}

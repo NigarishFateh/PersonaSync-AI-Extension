@@ -15,6 +15,18 @@ class AttachmentUI {
 
     init() {
         if (document.getElementById('ps-attachment-styles')) return;
+        
+        // Import Discord enhanced selectors
+        try {
+            const discordCssLink = document.createElement('link');
+            discordCssLink.rel = 'stylesheet';
+            discordCssLink.type = 'text/css';
+            discordCssLink.href = chrome.runtime.getURL('discord-enhanced-selectors.css');
+            document.head.appendChild(discordCssLink);
+        } catch (e) {
+            console.warn('PersonaSync AI: Failed to load Discord enhanced CSS:', e);
+        }
+        
         const style = document.createElement('style');
         style.id = 'ps-attachment-styles';
         style.textContent = `
@@ -154,8 +166,8 @@ class AttachmentUI {
     findComposeBox(selectors = [], root = document) {
         // Platform-specific enhanced selectors
         const discordSelectors = [
+            'div[role="textbox"][contenteditable="true"]',
             '[data-slate-editor="true"]',
-            '[role="textbox"][contenteditable="true"]',
             '[class*="slateTextArea_"] [contenteditable="true"]',
             '[class*="textArea_"] textarea',
             '[class*="chatInput_"] textarea',
@@ -164,9 +176,10 @@ class AttachmentUI {
             'textarea[placeholder*="Message"]',
             'form[class*="chat_"] textarea',
             'div[class*="channelTextArea_"] textarea',
-            'div[class*="form_"] [contenteditable="true"]'
+            'div[class*="form_"] [contenteditable="true"]',
+            '[contenteditable="true"]' // Fallback
         ];
-        
+
         const googleChatSelectors = [
             'div[role="textbox"][contenteditable="true"]',
             '[role="main"] [contenteditable="true"]',
@@ -179,7 +192,7 @@ class AttachmentUI {
             'div[class*="chatInput"] [contenteditable="true"]',
             'div[data-testid*="input"] [contenteditable="true"]'
         ];
-        
+
         const instagramSelectors = [
             '[placeholder="Message..."]',
             'div[role="textbox"][contenteditable="true"]',
@@ -193,11 +206,11 @@ class AttachmentUI {
             'section[role="main"] [contenteditable="true"]',
             'div[class*="compose"] [contenteditable="true"]'
         ];
-        
+
         // Detect current platform and use appropriate selectors
         const hostname = window.location.hostname;
         let platformSelectors = [];
-        
+
         if (hostname.includes('discord.com')) {
             platformSelectors = discordSelectors;
         } else if (hostname.includes('chat.google.com')) {
@@ -205,10 +218,10 @@ class AttachmentUI {
         } else if (hostname.includes('instagram.com')) {
             platformSelectors = instagramSelectors;
         }
-        
+
         // Combine provided selectors with platform-specific ones
         const allSelectors = [...platformSelectors, ...selectors];
-        
+
         // 1. Try provided specific selectors + platform selectors
         for (const sel of allSelectors) {
             const el = this.querySelectorDeep(sel, root);

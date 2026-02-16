@@ -137,8 +137,43 @@ class ReplyService {
             // 1. Unified Settings Sync
             await this.loadSettings();
 
-            // 2. Get and Validate Conversation Context
+            // 2. Enhanced Platform-Specific Context Validation
             const contextData = await this.getContextData(platform, conversationId);
+            
+            // Discord-specific selector validation
+            if (platform === 'discord') {
+                console.log('PersonaSync AI: [ReplyService] Using Discord-specific context validation');
+                // Validate Discord selectors are working
+                const discordSelectors = [
+                    'div[role="textbox"][contenteditable="true"]',
+                    '[data-slate-editor="true"]',
+                    '[class*="slateTextArea_"] [contenteditable="true"]',
+                    '[contenteditable="true"]',
+                    '[class*="textArea_"] textarea',
+                    '[class*="chatInput_"] textarea',
+                    'div[contenteditable="true"][data-testid="chat-input"]',
+                    'div[contenteditable="true"][aria-label*="Message"]',
+                    'textarea[placeholder*="Message"]',
+                    'form[class*="chat_"] textarea',
+                    'div[class*="channelTextArea_"] textarea',
+                    'div[class*="form_"] [contenteditable="true"]'
+                ];
+                
+                let validDiscordSelector = false;
+                for (const selector of discordSelectors) {
+                    const elements = document.querySelectorAll(selector);
+                    if (elements.length > 0) {
+                        validDiscordSelector = true;
+                        console.log(`PersonaSync AI: [ReplyService] Discord selector valid: ${selector} (${elements.length} elements)`);
+                        break;
+                    }
+                }
+                
+                if (!validDiscordSelector) {
+                    console.warn('PersonaSync AI: [ReplyService] No valid Discord selectors found, using fallback context');
+                }
+            }
+
             const validationResult = this.contextValidator ? this.contextValidator.validateContext(contextData) : { isValid: true, type: 'basic' };
 
             let finalContext = contextData;

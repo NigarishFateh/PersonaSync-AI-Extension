@@ -15,7 +15,7 @@ class RiskMitigation {
             burstLimit: 25,
             burstWindowMs: 2 * 60 * 1000,
             maxConsecutiveReplies: 50,
-            burnoutThreshold: 5,        // Max incoming messages per minute before "burnout"
+            burnoutThreshold: 50,       // Max incoming messages per minute before "burnout"
             burnoutWindowMs: 60 * 1000  // 1 minute window for burnout check
         };
 
@@ -35,6 +35,11 @@ class RiskMitigation {
                 // Only apply safety minimums, don't overwrite user-defined strictness
                 this.config.maxRepliesPerHour = Math.min(this.config.maxRepliesPerHour || 500, 1000);
                 this.config.burstLimit = Math.min(this.config.burstLimit || 25, 50);
+
+                // Fix: Ensure burnout threshold is reasonable for existing users
+                if (!this.config.burnoutThreshold || this.config.burnoutThreshold < 20) {
+                    this.config.burnoutThreshold = 50;
+                }
 
                 resolve();
             });
