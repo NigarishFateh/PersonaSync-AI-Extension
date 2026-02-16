@@ -152,8 +152,26 @@ class AttachmentUI {
      * Robust discovery for messaging input fields
      */
     findComposeBox(selectors = [], root = document) {
-        // 1. Try provided specific selectors
-        for (const sel of selectors) {
+        // Discord-specific enhanced selectors
+        const discordSelectors = [
+            '[data-slate-editor="true"]',
+            '[role="textbox"][contenteditable="true"]',
+            '[class*="slateTextArea_"] [contenteditable="true"]',
+            '[class*="textArea_"] textarea',
+            '[class*="chatInput_"] textarea',
+            'div[contenteditable="true"][data-testid="chat-input"]',
+            'div[contenteditable="true"][aria-label*="Message"]',
+            'textarea[placeholder*="Message"]',
+            'form[class*="chat_"] textarea',
+            'div[class*="channelTextArea_"] textarea',
+            'div[class*="form_"] [contenteditable="true"]'
+        ];
+        
+        // Combine provided selectors with Discord-specific ones
+        const allSelectors = [...discordSelectors, ...selectors];
+        
+        // 1. Try provided specific selectors + Discord selectors
+        for (const sel of allSelectors) {
             const el = this.querySelectorDeep(sel, root);
             if (el) return el;
         }
@@ -171,7 +189,10 @@ class AttachmentUI {
             const inChatArea = el.closest('footer') ||
                 el.closest('[role="main"]') ||
                 el.closest('#main') ||
-                el.closest('[class*="chat"]');
+                el.closest('[class*="chat"]') ||
+                el.closest('[class*="channel"]') ||
+                el.closest('form') ||
+                el.closest('[class*="form_"]');
 
             return !isSearch && inChatArea;
         });
@@ -226,9 +247,17 @@ class AttachmentUI {
                 return parent;
             }
 
-            // Specific platform data-testids as anchors
+            // Specific platform data-testids or classes as anchors
             const tid = parent.getAttribute('data-testid');
-            if (tid === 'compose-box' || tid === 'input-container' || tid === 'conversation-compose-box-input') {
+            const className = parent.className || '';
+            const isPlatformContainer = tid === 'compose-box' ||
+                tid === 'input-container' ||
+                tid === 'conversation-compose-box-input' ||
+                className.includes('channelTextArea') ||
+                className.includes('scrollableContainer') ||
+                className.includes('footer');
+
+            if (isPlatformContainer && !isFullWidth) {
                 return parent;
             }
 

@@ -9,9 +9,9 @@
             super('discord', 'Discord', '#5865F2', '🎮');
             this.config = {
                 selectors: {
-                    messageItem: '[data-message-id]',
-                    input: '[data-slate-editor="true"]',
-                    sendBtn: '[data-testid="send-button"]'
+                    messageItem: '[data-message-id], [data-list-item-id*="message-"], [class*="message_"], div[id^="chat-messages-"]',
+                    input: '[data-slate-editor="true"], [role="textbox"][contenteditable="true"], [class*="slateTextArea_"] [contenteditable="true"], [class*="textArea_"] textarea, [class*="chatInput_"] textarea, div[contenteditable="true"][data-testid="chat-input"]',
+                    sendBtn: '[data-testid="send-button"], [aria-label*="Send"], [class*="sendButton_"], button[class*="send_"], [data-testid="send-button"]'
                 },
                 pollInterval: 1000
             };
@@ -33,8 +33,12 @@
             const content = node.querySelector('[class*="messageContent_"]') ||
                 node.querySelector('[id^="message-content-"]') ||
                 node.querySelector('[class*="markup_"]') ||
+                node.querySelector('[class*="messageText_"]') ||
                 node.querySelector('[class*="content_"]') ||
-                node.querySelector('[data-slate-object="true"]');
+                node.querySelector('[data-slate-object="true"]') ||
+                node.querySelector('[class*="message_"] [class*="content"]') ||
+                node.querySelector('div[class*="message_"] > div[class*="container_"]') ||
+                node.querySelector('[data-message-id] div[class*="content"]');
 
             if (!content) return null;
 
@@ -52,8 +56,13 @@
 
             const senderNode = node.querySelector('[class*="username_"]') ||
                 node.querySelector('[class*="headerText_"] span') ||
+                node.querySelector('[class*="headerText_"]') ||
                 node.querySelector('[data-username]') ||
-                node.querySelector('.username');
+                node.querySelector('.username') ||
+                node.querySelector('span[class*="name_"]') ||
+                node.querySelector('[class*="message_"] [class*="username"]') ||
+                node.querySelector('div[class*="header_"] span[class*="name"]') ||
+                node.querySelector('[class*="user_"] [class*="name"]');
 
             const sender = senderNode?.textContent || 'Unknown';
             let messageId = node.getAttribute?.('data-message-id') ||
@@ -147,7 +156,8 @@
 
             // Priority 2: Compose Box ARIA Label (Extremely reliable for DMs)
             // The input field usually says "Message @FriendName" or "Message #channel"
-            const composeBox = document.querySelector('[data-slate-editor="true"]') ||
+            const composeBox = this.getComposeBox() ||
+                document.querySelector('[data-slate-editor="true"]') ||
                 document.querySelector('[role="textbox"]') ||
                 document.querySelector('[class*="textArea_"] [contenteditable="true"]');
 
@@ -183,21 +193,50 @@
             let input = await this.getComposeBox(root);
 
             if (!input) {
-                // Specialized search for Discord
+                // Enhanced Discord-specific search with multiple fallback strategies
                 const inputSelectors = [
                     this.config.selectors.input,
-                    '[role="textbox"]',
-                    '[contenteditable="true"]',
-                    '[class*="channelTextArea_"] textarea',
-                    '[class*="slateTextArea_"]'
+                    '[data-slate-editor="true"]',
+                    '[role="textbox"][contenteditable="true"]',
+                    '[class*="slateTextArea_"] [contenteditable="true"]',
+                    '[class*="textArea_"] textarea',
+                    '[class*="chatInput_"] textarea',
+                    'div[contenteditable="true"][data-testid="chat-input"]',
+                    'div[contenteditable="true"][aria-label*="Message"]',
+                    'textarea[placeholder*="Message"]',
+                    'form[class*="chat_"] textarea',
+                    'div[class*="channelTextArea_"] textarea',
+                    'div[class*="form_"] [contenteditable="true"]'
                 ];
+                
                 for (const sel of inputSelectors) {
                     const found = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
                     if (found.length > 0) {
-                        input = Array.from(found).find(el =>
-                            !el.getAttribute('aria-label')?.toLowerCase().includes('search') &&
-                            !el.closest('[class*="searchBar_"]')
-                        );
+                        // Enhanced filtering to avoid search bars and non-chat inputs
+                        input = Array.from(found).find(el => {
+                            const ariaLabel = el.getAttribute('aria-label') || '';
+                            const placeholder = el.getAttribute('placeholder') || '';
+                            const className = el.className || '';
+                            
+                            // Exclude search-related elements
+                            const isSearch = ariaLabel.toLowerCase().includes('search') ||
+                                placeholder.toLowerCase().includes('search') ||
+                                className.includes('search') ||
+                                el.closest('[role="search"]') ||
+                                el.closest('[class*="searchBar_"]') ||
+                                el.closest('header');
+                                
+                            // Include only chat-related inputs
+                            const isChatInput = ariaLabel.toLowerCase().includes('message') ||
+                                placeholder.toLowerCase().includes('message') ||
+                                className.includes('chat') ||
+                                className.includes('slate') ||
+                                el.closest('form') ||
+                                el.closest('[class*="channel"]') ||
+                                el.closest('[class*="chat"]');
+                                
+                            return !isSearch && isChatInput;
+                        });
                         if (input) break;
                     }
                 }

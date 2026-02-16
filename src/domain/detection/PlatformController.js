@@ -211,6 +211,7 @@
                         // Logic to find valid capsule (container) - could be moved to adapter if platform specific
                         const capsule = input.closest('[data-testid="compose-box"]') ||
                             input.closest('[class*="scrollableContainer"]') ||
+                            input.closest('[class*="channelTextArea"]') ||
                             input.parentElement;
 
                         if (capsule) {
