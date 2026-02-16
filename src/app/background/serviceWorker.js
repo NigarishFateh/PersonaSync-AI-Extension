@@ -492,7 +492,11 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           sendResponse({ success: true, data: result });
         } catch (error) {
           console.error('PersonaSync AI: [ServiceWorker] CRITICAL error in GENERATE_REPLY:', error);
-          sendResponse({ success: false, error: error.message });
+          try {
+            sendResponse({ success: false, error: error.message });
+          } catch (sendErr) {
+            console.warn('PersonaSync AI: Failed to send error response (context invalidated?)', sendErr);
+          }
         } finally {
           if (releaseLock) releaseLock();
         }
@@ -501,7 +505,8 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     case 'INSERT_MESSAGE':
       if (sender.tab?.id) {
-        chrome.tabs.sendMessage(sender.tab.id, message);
+        chrome.tabs.sendMessage(sender.tab.id, message)
+          .catch(err => console.debug('PersonaSync AI: Target tab context invalid or busy', err.message));
       }
       sendResponse({ success: true });
       return true;
