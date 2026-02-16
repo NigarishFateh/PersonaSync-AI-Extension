@@ -10,7 +10,8 @@
             this.config = {
                 selectors: {
                     messageItem: '[role="row"]',
-                    input: '[placeholder="Message..."]'
+                    input: '[placeholder="Message..."], div[role="textbox"][contenteditable="true"]',
+                    sendBtn: 'div[role="button"]' // refined in sendMessage
                 },
                 pollInterval: 1000
             };
@@ -70,12 +71,62 @@
             let input = await this.getComposeBox(root);
 
             if (!input) {
-                const inputSelectors = [this.config.selectors.input, '[role="textbox"][contenteditable="true"]', '[contenteditable="true"]'];
+                // Enhanced Instagram Direct-specific search with multiple fallback strategies
+                const inputSelectors = [
+                    this.config.selectors.input,
+                    '[placeholder="Message..."]',
+                    'div[role="textbox"][contenteditable="true"]',
+                    '[contenteditable="true"][aria-label*="Message"]',
+                    '[contenteditable="true"][placeholder*="Message"]',
+                    'textarea[placeholder*="Message"]',
+                    'div[contenteditable="true"]:not([aria-label*="search"])',
+                    'form[role="form"] [contenteditable="true"]',
+                    'div[class*="chatInput"] [contenteditable="true"]',
+                    'div[data-testid*="input"] [contenteditable="true"]',
+                    'section[role="main"] [contenteditable="true"]',
+                    'div[class*="compose"] [contenteditable="true"]'
+                ];
+                
                 for (const sel of inputSelectors) {
                     const found = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
                     if (found.length > 0) {
-                        input = found[0];
-                        break;
+                        // Enhanced filtering to avoid search bars and non-chat inputs
+                        input = Array.from(found).find(el => {
+                            const ariaLabel = el.getAttribute('aria-label') || '';
+                            const placeholder = el.getAttribute('placeholder') || '';
+                            const className = el.className || '';
+                            const dataTestId = el.getAttribute('data-testid') || '';
+                            
+                            // Exclude search-related elements
+                            const isSearch = ariaLabel.toLowerCase().includes('search') ||
+                                placeholder.toLowerCase().includes('search') ||
+                                className.toLowerCase().includes('search') ||
+                                dataTestId.toLowerCase().includes('search') ||
+                                el.closest('[role="search"]') ||
+                                el.closest('aside') ||
+                                el.closest('nav') ||
+                                el.closest('[data-testid*="search"]') ||
+                                el.closest('#side') ||
+                                el.closest('[class*="sidebar"]') ||
+                                el.closest('[class*="navigation"]');
+                                
+                            // Include only chat-related inputs
+                            const isChatInput = ariaLabel.toLowerCase().includes('message') ||
+                                placeholder.toLowerCase().includes('message') ||
+                                className.toLowerCase().includes('chat') ||
+                                className.toLowerCase().includes('input') ||
+                                className.toLowerCase().includes('compose') ||
+                                dataTestId.toLowerCase().includes('input') ||
+                                dataTestId.toLowerCase().includes('compose') ||
+                                dataTestId.toLowerCase().includes('message') ||
+                                el.closest('section[role="main"]') ||
+                                el.closest('[class*="chat"]') ||
+                                el.closest('form[role="form"]') ||
+                                el.closest('[class*="direct"]');
+                                
+                            return !isSearch && isChatInput;
+                        });
+                        if (input) break;
                     }
                 }
             }

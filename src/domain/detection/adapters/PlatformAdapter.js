@@ -133,10 +133,16 @@
 
                 const els = queryFn(sel, root);
                 // Filter visible/editable
-                const valid = els.filter(el =>
-                    el.offsetParent !== null && // Visible
-                    (el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'INPUT')
-                );
+                const valid = els.filter(el => {
+                    const isVisible = el.offsetParent !== null;
+                    const isEditable = el.isContentEditable || el.tagName === 'TEXTAREA' || el.tagName === 'INPUT';
+
+                    const placeholder = (el.getAttribute('placeholder') || '').toLowerCase();
+                    const ariaLabel = (el.getAttribute('aria-label') || '').toLowerCase();
+                    const isSearch = placeholder.includes('search') || ariaLabel.includes('search') || el.closest('[role="search"]');
+
+                    return isVisible && isEditable && !isSearch;
+                });
 
                 if (valid.length > 0) return valid[0];
             }

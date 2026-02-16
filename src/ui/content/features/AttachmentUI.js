@@ -152,7 +152,7 @@ class AttachmentUI {
      * Robust discovery for messaging input fields
      */
     findComposeBox(selectors = [], root = document) {
-        // Discord-specific enhanced selectors
+        // Platform-specific enhanced selectors
         const discordSelectors = [
             '[data-slate-editor="true"]',
             '[role="textbox"][contenteditable="true"]',
@@ -167,10 +167,49 @@ class AttachmentUI {
             'div[class*="form_"] [contenteditable="true"]'
         ];
         
-        // Combine provided selectors with Discord-specific ones
-        const allSelectors = [...discordSelectors, ...selectors];
+        const googleChatSelectors = [
+            'div[role="textbox"][contenteditable="true"]',
+            '[role="main"] [contenteditable="true"]',
+            'div[contenteditable="true"][data-is-input="true"]',
+            'div[contenteditable="true"][aria-label*="Message"]',
+            'div[contenteditable="true"][placeholder*="Message"]',
+            'textarea[role="textbox"]',
+            'div[contenteditable="true"]:not([aria-label*="search"])',
+            'form[role="form"] [contenteditable="true"]',
+            'div[class*="chatInput"] [contenteditable="true"]',
+            'div[data-testid*="input"] [contenteditable="true"]'
+        ];
         
-        // 1. Try provided specific selectors + Discord selectors
+        const instagramSelectors = [
+            '[placeholder="Message..."]',
+            'div[role="textbox"][contenteditable="true"]',
+            '[contenteditable="true"][aria-label*="Message"]',
+            '[contenteditable="true"][placeholder*="Message"]',
+            'textarea[placeholder*="Message"]',
+            'div[contenteditable="true"]:not([aria-label*="search"])',
+            'form[role="form"] [contenteditable="true"]',
+            'div[class*="chatInput"] [contenteditable="true"]',
+            'div[data-testid*="input"] [contenteditable="true"]',
+            'section[role="main"] [contenteditable="true"]',
+            'div[class*="compose"] [contenteditable="true"]'
+        ];
+        
+        // Detect current platform and use appropriate selectors
+        const hostname = window.location.hostname;
+        let platformSelectors = [];
+        
+        if (hostname.includes('discord.com')) {
+            platformSelectors = discordSelectors;
+        } else if (hostname.includes('chat.google.com')) {
+            platformSelectors = googleChatSelectors;
+        } else if (hostname.includes('instagram.com')) {
+            platformSelectors = instagramSelectors;
+        }
+        
+        // Combine provided selectors with platform-specific ones
+        const allSelectors = [...platformSelectors, ...selectors];
+        
+        // 1. Try provided specific selectors + platform selectors
         for (const sel of allSelectors) {
             const el = this.querySelectorDeep(sel, root);
             if (el) return el;
@@ -188,21 +227,17 @@ class AttachmentUI {
             // For chat, we usually want things in footers or main areas
             const inChatArea = el.closest('footer') ||
                 el.closest('[role="main"]') ||
-<<<<<<< HEAD
                 el.closest('#main') ||
                 el.closest('[class*="chat"]') ||
                 el.closest('[class*="channel"]') ||
                 el.closest('form') ||
                 el.closest('[class*="form_"]');
-=======
-                el.closest('#main');
 
             // Explicitly exclude sidebars
             const inSidebar = el.closest('#side') ||
                 el.closest('[data-testid="chat-list-search"]');
 
             return !isSearch && inChatArea && !inSidebar;
->>>>>>> 09db26ff899143f2a97813fa9d86d79163a45982
 
         });
     }
