@@ -14,66 +14,104 @@ class ApprovalModal {
             .ps-overlay { 
                 position: fixed; top: 0; left: 0; right: 0; bottom: 0; 
                 background: rgba(15, 23, 42, 0.4); 
-                backdrop-filter: blur(8px); 
+                backdrop-filter: blur(12px); 
                 display: flex; align-items: center; justify-content: center; 
                 z-index: 9999999; 
-                animation: ps-fade-in 0.3s ease;
+                animation: ps-fade-in 0.4s ease;
             }
             .ps-modal { 
-                background: white; 
-                padding: 24px; 
-                border-radius: 20px; 
-                width: 420px; 
-                box-shadow: 0 20px 50px rgba(0,0,0,0.25); 
-                border: 1px solid rgba(255,255,255,0.5);
-                font-family: 'Inter', sans-serif;
-                animation: ps-slide-up 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+                background: rgba(255, 255, 255, 0.95); 
+                padding: 32px; 
+                border-radius: 24px; 
+                width: 440px; 
+                box-shadow: 0 30px 60px -12px rgba(0,0,0,0.25); 
+                border: 1px solid rgba(255,255,255,0.7);
+                font-family: 'Inter', -apple-system, sans-serif;
+                animation: ps-modal-enter 0.5s cubic-bezier(0.19, 1, 0.22, 1);
+                position: relative;
+                overflow: hidden;
+            }
+            .ps-modal::before {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 4px;
+                background: linear-gradient(90deg, #6366F1, #A855F7, #EC4899);
             }
             .ps-modal h3 { 
-                margin: 0 0 16px 0; 
-                font-size: 18px; 
-                font-weight: 700; 
-                color: #1e293b;
+                margin: 0 0 20px 0; 
+                font-size: 20px; 
+                font-weight: 800; 
+                color: #0F172A;
                 display: flex;
                 align-items: center;
-                gap: 8px;
+                gap: 12px;
+                letter-spacing: -0.5px;
             }
             .ps-modal textarea { 
                 width: 100%; 
-                min-height: 120px; 
-                padding: 14px; 
-                border-radius: 12px; 
-                border: 1px solid #e2e8f0; 
-                font-size: 14px; 
-                line-height: 1.5;
+                min-height: 140px; 
+                padding: 16px; 
+                border-radius: 16px; 
+                border: 1.5px solid #E2E8F0; 
+                font-size: 15px; 
+                line-height: 1.6;
                 font-family: inherit;
                 resize: vertical;
-                background: #f8fafc;
-                transition: all 0.2s;
+                background: #F8FAFC;
+                transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                color: #1E293B;
             }
             .ps-modal textarea:focus {
                 outline: none;
-                border-color: #6366f1;
-                box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+                border-color: #6366F1;
+                box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1), 0 8px 20px rgba(0,0,0,0.05);
                 background: white;
+                transform: translateY(-2px);
             }
-            .ps-actions { display: flex; gap: 12px; margin-top: 20px; }
+            .ps-actions { display: flex; gap: 14px; margin-top: 24px; }
             .ps-btn { 
-                flex: 1; padding: 12px; border: none; border-radius: 12px; 
-                cursor: pointer; font-family: inherit; font-weight: 600; font-size: 14px;
-                transition: all 0.2s;
+                flex: 1; padding: 14px; border: none; border-radius: 16px; 
+                cursor: pointer; font-family: inherit; font-weight: 700; font-size: 15px;
+                transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                gap: 8px;
             }
+
+            .ps-btn:active {
+                transform: scale(0.96);
+            }
+
             #ps-approve { 
-                background: linear-gradient(135deg, #6366f1, #8b5cf6); 
+                background: linear-gradient(135deg, #6366F1, #4F46E5); 
                 color: white; 
-                box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+                box-shadow: 0 10px 20px rgba(99, 102, 241, 0.3);
             }
-            #ps-approve:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(99, 102, 241, 0.4); }
-            #ps-reject { background: #f1f5f9; color: #64748b; }
-            #ps-reject:hover { background: #e2e8f0; color: #475569; }
+            #ps-approve:hover { 
+                transform: translateY(-3px); 
+                box-shadow: 0 15px 30px rgba(99, 102, 241, 0.4);
+                filter: brightness(1.05);
+            }
+            #ps-reject { 
+                background: #F1F5F9; 
+                color: #475569; 
+                border: 1px solid #E2E8F0;
+            }
+            #ps-reject:hover { 
+                background: #E2E8F0; 
+                color: #1E293B;
+                transform: translateY(-2px);
+            }
 
             @keyframes ps-fade-in { from { opacity: 0; } to { opacity: 1; } }
-            @keyframes ps-slide-up { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+            @keyframes ps-modal-enter { 
+                from { opacity: 0; transform: translateY(30px) scale(0.95); } 
+                to { opacity: 1; transform: translateY(0) scale(1); } 
+            }
         `;
         document.head.appendChild(style);
     }

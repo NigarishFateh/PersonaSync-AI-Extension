@@ -30,36 +30,37 @@ class AttachmentUI {
         const style = document.createElement('style');
         style.id = 'ps-attachment-styles';
         style.textContent = `
-            @keyframes ps-shimmer-platinum {
-                0% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.2); }
-                50% { box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.4); }
-                100% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.2); }
+            @keyframes ps-shimmer-premium {
+                0% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.2), 0 0 10px rgba(99, 102, 241, 0.1); }
+                50% { box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.4), 0 0 20px rgba(99, 102, 241, 0.2); }
+                100% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.2), 0 0 10px rgba(99, 102, 241, 0.1); }
             }
             
             .ps-attached-input {
-                animation: ps-shimmer-platinum 3s infinite ease-in-out !important;
+                animation: ps-shimmer-premium 3s infinite ease-in-out !important;
                 border-radius: inherit; 
                 z-index: 10 !important;
                 position: relative !important;
-                transition: all 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+                transition: all 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.28);
             }
 
             /* Platinum Snow Input Styling */
             .ps-attached-input [contenteditable="true"],
             .ps-attached-input textarea,
             .ps-attached-input input {
-                background: #F8FAFC !important;
+                background: rgba(255, 255, 255, 0.95) !important;
                 color: #0F172A !important;
-                border: 2px solid #E2E8F0 !important;
-                border-radius: 12px !important;
+                border: 2px solid rgba(99, 102, 241, 0.1) !important;
+                border-radius: 14px !important;
                 padding: 10px 14px !important;
-                padding-right: 42px !important; /* Badge clearance */
+                padding-right: 42px !important; 
                 font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
                 font-size: 14px !important;
                 line-height: 1.5 !important;
-                transition: all 0.3s var(--ease-spring) !important;
-                box-shadow: inset 0 2px 4px rgba(0,0,0,0.02) !important;
+                transition: all 0.3s ease !important;
+                box-shadow: 0 4px 12px rgba(0,0,0,0.03), inset 0 2px 4px rgba(0,0,0,0.01) !important;
                 caret-color: #6366F1 !important;
+                backdrop-filter: blur(8px) !important;
             }
 
             .ps-attached-input [contenteditable="true"]:focus,
@@ -67,100 +68,86 @@ class AttachmentUI {
             .ps-attached-input input:focus {
                 background: #FFFFFF !important;
                 border-color: #6366F1 !important;
-                box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1), 0 4px 12px rgba(0,0,0,0.05) !important;
+                box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15), 0 8px 24px rgba(99, 102, 241, 0.1) !important;
                 outline: none !important;
-            }
-
-            /* Reset placeholder color for platinum theme */
-            .ps-attached-input [contenteditable="true"]:empty:before {
-                color: #94A3B8 !important;
-                content: attr(placeholder);
-                opacity: 0.7;
             }
 
             .ps-input-badge {
                 position: absolute;
-                top: -14px;
+                top: -16px;
                 right: 14px;
-                width: 32px;
-                height: 32px;
+                width: 36px;
+                height: 36px;
                 background: #FFFFFF;
-                border-radius: 50%;
-                box-shadow: 0 10px 25px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.05);
+                border-radius: 12px;
+                box-shadow: 0 12px 30px rgba(0,0,0,0.15), 0 0 0 1px rgba(0,0,0,0.05);
                 z-index: 1000;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                border: 2.5px solid #FFFFFF; /* White border for clean separation */
+                border: 2px solid #FFFFFF;
                 cursor: grab;
-                pointer-events: auto;
-                transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+                transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
             }
 
-            /* Tooltip Style Power Toggle */
+            .ps-input-badge::after {
+                content: '';
+                position: absolute;
+                inset: -2px;
+                border-radius: 14px;
+                background: linear-gradient(135deg, #6366F1, #A855F7);
+                z-index: -1;
+                opacity: 0.3;
+            }
+
             .ps-power-toggle {
                 position: absolute;
-                bottom: -6px;
-                right: -6px;
-                width: 22px;
-                height: 22px;
+                bottom: -8px;
+                right: -8px;
+                width: 24px;
+                height: 24px;
                 background: #fff;
-                border-radius: 50%;
-                border: none;
+                border-radius: 8px;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                font-size: 11px;
+                font-size: 12px;
                 cursor: pointer;
                 color: #6366F1; 
-                box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+                box-shadow: 0 6px 15px rgba(0,0,0,0.15);
                 transition: all 0.2s ease;
                 z-index: 1002;
-                user-select: none;
+                border: 1px solid rgba(0,0,0,0.05);
             }
 
             .ps-power-toggle:hover {
-                transform: scale(1.15);
-                box-shadow: 0 6px 14px rgba(0,0,0,0.2);
+                transform: scale(1.1) rotate(90deg);
+                box-shadow: 0 8px 18px rgba(0,0,0,0.2);
             }
 
             .ps-input-badge:hover {
-                transform: scale(1.08) translateY(-2px);
-            }
-
-            .ps-input-badge img {
-                width: 85%;
-                height: 85%;
-                object-fit: contain;
-                border-radius: 50%;
-                user-select: none;
-                pointer-events: none;
-            }
-
-            @keyframes ps-slide-down {
-                from { transform: translateY(-10px) scale(0.8); opacity: 0; }
-                to { transform: translateY(0) scale(1); opacity: 1; }
+                transform: scale(1.1) translateY(-3px);
+                box-shadow: 0 15px 35px rgba(99, 102, 241, 0.2);
             }
 
             .ps-activity-bubble {
                 position: absolute;
-                bottom: 100%;
+                bottom: calc(100% + 12px);
                 left: 50%;
-                margin-bottom: 8px;
-                background: #FFFFFF;
-                padding: 4px 10px;
-                border-radius: 12px;
+                background: rgba(255, 255, 255, 0.95);
+                backdrop-filter: blur(10px);
+                padding: 6px 12px;
+                border-radius: 20px;
                 display: flex;
                 align-items: center;
-                gap: 4px;
+                gap: 5px;
                 opacity: 0;
-                transform: translateX(-50%) translateY(5px) scale(0.8);
+                transform: translateX(-50%) translateY(10px) scale(0.9);
                 pointer-events: none;
                 transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-                box-shadow: 0 8px 20px rgba(0,0,0,0.1);
-                white-space: nowrap;
+                box-shadow: 0 10px 25px rgba(0,0,0,0.1);
                 z-index: 1005;
-                border: 1px solid rgba(0,0,0,0.03);
+                border: 1px solid rgba(99, 102, 241, 0.1);
             }
             
             .ps-activity-bubble.active {
@@ -169,8 +156,8 @@ class AttachmentUI {
             }
 
             .ps-activity-dot {
-                width: 5px;
-                height: 5px;
+                width: 6px;
+                height: 6px;
                 background: #6366F1;
                 border-radius: 50%;
                 animation: ps-bounce 1.4s infinite ease-in-out both;
@@ -180,8 +167,8 @@ class AttachmentUI {
             .ps-activity-dot:nth-child(2) { animation-delay: -0.16s; }
 
             @keyframes ps-bounce {
-                0%, 80%, 100% { transform: scale(0); }
-                40% { transform: scale(1); }
+                0%, 80%, 100% { transform: scale(0); opacity: 0.3; }
+                40% { transform: scale(1); opacity: 1; }
             }
         `;
         document.head.appendChild(style);

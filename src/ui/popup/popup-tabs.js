@@ -26,6 +26,13 @@
                     const targetEl = document.getElementById(`${targetTab}View`);
                     if (targetEl) {
                         targetEl.classList.add('active');
+
+                        // Auto-scroll main content to top
+                        const mainContent = document.querySelector('.main-content');
+                        if (mainContent) {
+                            mainContent.scrollTo({ top: 0, behavior: 'instant' });
+                        }
+
                         // Notify system of tab change (allows for lazy init)
                         this.onTabChange(targetTab);
                     }

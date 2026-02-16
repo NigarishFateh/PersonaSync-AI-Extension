@@ -72,6 +72,9 @@ document.addEventListener('DOMContentLoaded', () => {
         // Show current
         steps[stepNum].classList.add('active');
 
+        // Auto-scroll to top on step change
+        window.scrollTo({ top: 0, behavior: 'instant' });
+
         // Update Progress
         progressBar.style.width = `${(stepNum / 4) * 100}%`;
         currentStep = stepNum;

@@ -408,7 +408,13 @@ document.addEventListener('DOMContentLoaded', async () => {
 		document.addEventListener('ps-refresh-settings', () => loadSettings());
 
 		// 5. Initial Load
-		loadSettings();
+		await loadSettings();
+
+		// Auto-scroll main content to top on initial load
+		const mainContent = document.querySelector('.main-content');
+		if (mainContent) {
+			mainContent.scrollTop = 0;
+		}
 
 	} catch (err) {
 		console.error('PersonaSync AI: Critical popup failure', err);
