@@ -36,8 +36,8 @@
                     <div class="hero-glow"></div>
                 </div>
                 <h1 id="welcomeTitle">Hi, I'm PersonaSync.</h1>
-                <p class="subtitle" id="welcomeSubtitle">I learn your communication style to craft replies that actually
-                    sound like <b>you</b>.
+                <p class="subtitle" id="welcomeSubtitle">I learn your style so I can craft replies that actually sound
+                    like <b>you</b>.
                 </p>
 
                 <div class="feature-list">
@@ -45,21 +45,59 @@
                         <div class="feature-icon">🔒</div>
                         <div class="feature-text">
                             <strong>Privacy Centric</strong>
-                            <span>Your data is analyzed locally on this device.</span>
-                        </div>
-                    </div>
-                    <div class="feature-item" style="--delay: 2">
-                        <div class="feature-icon">⚡</div>
-                        <div class="feature-text">
-                            <strong>Intelligent Hooks</strong>
-                            <span>I suggest drafts, you maintain total control.</span>
+                            <span>Analyzed locally on device.</span>
                         </div>
                     </div>
                 </div>
 
-                <div class="step-actions">
-                    <button class="action-btn primary full-width" id="btnStart">
-                        Teach Me Your Style
+                <div class="step-actions centered">
+                    <button class="icon-btn primary-large pulse-hover" id="btnStart">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </button>
+                    <div class="nav-hint">Tap to Start</div>
+                </div>
+            </div>
+
+            <!-- Step 2: Tone Selection -->
+            <div class="step-content" id="step2">
+                <div class="step-badge">Phase 02 — Vibe Check</div>
+                <h2>Default Tone?</h2>
+                <p class="subtitle">Choose a baseline. My AI adapts from here.</p>
+
+                <div class="selection-grid">
+                    <div class="selection-card" data-tone="casual" style="--delay: 1">
+                        <div class="card-emoji">😌</div>
+                        <h3>Casual</h3>
+                    </div>
+                    <div class="selection-card" data-tone="semi_formal" style="--delay: 2">
+                        <div class="card-emoji">🤝</div>
+                        <h3>Polite</h3>
+                    </div>
+                    <div class="selection-card" data-tone="formal" style="--delay: 3">
+                        <div class="card-emoji">👔</div>
+                        <h3>Pro</h3>
+                    </div>
+                </div>
+
+                <div class="step-actions nav-row">
+                    <button class="icon-btn secondary small" data-back-to="1">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="19" y1="12" x2="5" y2="12"></line>
+                            <polyline points="12 19 5 12 12 5"></polyline>
+                        </svg>
+                    </button>
+                    <div class="step-dots">
+                        <div class="dot"></div>
+                        <div class="dot active"></div>
+                        <div class="dot"></div>
+                        <div class="dot"></div>
+                    </div>
+                    <button class="icon-btn primary small" id="btnStep2">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -69,123 +107,84 @@
                 </div>
             </div>
 
-            <!-- Step 2: Tone Selection -->
-            <div class="step-content" id="step2">
-                <div class="step-badge">Phase 02 — Vibe Check</div>
-                <h2>Default Tone?</h2>
-                <p class="subtitle">Choose your baseline personality. My AI adapts from here.</p>
-
-                <div class="selection-grid">
-                    <div class="selection-card" data-tone="casual" style="--delay: 1">
-                        <div class="card-glow"></div>
-                        <div class="card-emoji">😌</div>
-                        <h3>Casual</h3>
-                        <p>Natural, relaxed vocabulary.</p>
-                    </div>
-                    <div class="selection-card" data-tone="semi_formal" style="--delay: 2">
-                        <div class="card-glow"></div>
-                        <div class="card-emoji">🤝</div>
-                        <h3>Polite</h3>
-                        <p>Clear, helpful, and respectful.</p>
-                    </div>
-                    <div class="selection-card" data-tone="formal" style="--delay: 3">
-                        <div class="card-glow"></div>
-                        <div class="card-emoji">👔</div>
-                        <h3>Pro</h3>
-                        <p>Structured and precise.</p>
-                    </div>
-                </div>
-
-                <div class="step-actions">
-                    <button class="icon-btn secondary" data-back-to="1">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <line x1="19" y1="12" x2="5" y2="12"></line>
-                            <polyline points="12 19 5 12 12 5"></polyline>
-                        </svg>
-                    </button>
-                    <button class="action-btn primary flex-1" id="btnStep2">Next Phase</button>
-                </div>
-            </div>
-
             <!-- Step 3: Emoji & Length -->
             <div class="step-content" id="step3">
                 <div class="step-badge">Phase 03 — Calibration</div>
-                <h2>Fine-tune your voice</h2>
-                <p class="subtitle">Adjust the nuances of your digital twin.</p>
+                <h2>Voice Tuning</h2>
 
                 <div class="controls-container">
                     <div class="slider-group">
                         <div class="slider-header">
-                            <label>Emoji Presence</label>
-                            <span class="value-badge" id="emojiVal">Balanced</span>
+                            <label>Emoji</label>
+                            <span class="value-badge" id="emojiVal">Some</span>
                         </div>
-                        <div class="slider-wrapper">
-                            <input type="range" id="emojiRange" min="0" max="100" value="50" class="premium-range">
-                        </div>
+                        <input type="range" id="emojiRange" min="0" max="100" value="50" class="premium-range">
                     </div>
 
                     <div class="slider-group">
                         <div class="slider-header">
-                            <label>Response Length</label>
-                            <span class="value-badge" id="lengthVal">Concise</span>
+                            <label>Length</label>
+                            <span class="value-badge" id="lengthVal">Balanced</span>
                         </div>
-                        <div class="slider-wrapper">
-                            <input type="range" id="lengthRange" min="0" max="100" value="50" class="premium-range">
-                        </div>
+                        <input type="range" id="lengthRange" min="0" max="100" value="50" class="premium-range">
                     </div>
                 </div>
 
-                <div class="real-time-preview">
-                    <div class="preview-header">
-                        <span>Live Evolution Preview</span>
-                        <div class="pulse-indicator"></div>
-                    </div>
+                <div class="real-time-preview miniature">
                     <div class="preview-messages">
-                        <div class="preview-bubble incoming">"Got the files?"</div>
-                        <div class="preview-bubble outgoing" id="livePreview">Got them — I'll check soon. 👍</div>
+                        <div class="preview-bubble outgoing" id="livePreview">Got them — check soon! 👍</div>
                     </div>
                 </div>
 
-                <div class="step-actions">
-                    <button class="icon-btn secondary" data-back-to="2">
+                <div class="step-actions nav-row">
+                    <button class="icon-btn secondary small" data-back-to="2">
                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                             stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="19" y1="12" x2="5" y2="12"></line>
                             <polyline points="12 19 5 12 12 5"></polyline>
                         </svg>
                     </button>
-                    <button class="action-btn primary flex-1" id="btnStep3">Initialize Sync</button>
+                    <div class="step-dots">
+                        <div class="dot"></div>
+                        <div class="dot"></div>
+                        <div class="dot active"></div>
+                        <div class="dot"></div>
+                    </div>
+                    <button class="icon-btn primary small" id="btnStep3">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </button>
                 </div>
             </div>
 
             <!-- Step 4: Permissions & Ready -->
             <div class="step-content" id="step4">
                 <div class="step-badge">Phase 04 — Launch</div>
-                <div class="hero-icon-container">
+                <div class="hero-icon-container small">
                     <div class="hero-icon">🚀</div>
-                    <div class="hero-glow success"></div>
                 </div>
-                <h1 id="finishTitle">Ignition Sequence Ready</h1>
-                <p class="subtitle" id="finishSubtitle">PersonaSync will work in the background, learning as you
-                    communicate.
-                </p>
+                <h1>Ready for Sync?</h1>
+                <p class="subtitle">PersonaSync will now start learning as you chat.</p>
 
-                <div class="permission-card">
+                <div class="permission-card mini">
                     <div class="permission-info">
-                        <strong>Autopilot Learning</strong>
-                        <span>Real-time linguistic pattern recognition</span>
+                        <strong>Live Learning</strong>
+                        <span>Pattern recognition active</span>
                     </div>
-                    <label class="switch">
+                    <label class="switch small">
                         <input type="checkbox" id="checkLearning" checked>
                         <span class="slider"></span>
                     </label>
                 </div>
 
-                <div class="step-actions">
+                <div class="step-actions centered">
                     <button class="action-btn primary full-width heroic-btn" id="btnFinish">
-                        Start Communication Sync
+                        Launch Sync
                     </button>
+                    <button class="text-link-btn" data-back-to="3">Adjust Styling</button>
                 </div>
             </div>
         </div>
