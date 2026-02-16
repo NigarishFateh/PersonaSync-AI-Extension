@@ -30,113 +30,107 @@ class AttachmentUI {
         const style = document.createElement('style');
         style.id = 'ps-attachment-styles';
         style.textContent = `
-            @keyframes ps-shimmer-discord {
-                0% { box-shadow: 0 0 0 1px rgba(88, 101, 242, 0.4); }
-                50% { box-shadow: 0 0 0 2px rgba(88, 101, 242, 0.9); }
-                100% { box-shadow: 0 0 0 1px rgba(88, 101, 242, 0.4); }
+            @keyframes ps-shimmer-platinum {
+                0% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.2); }
+                50% { box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.4); }
+                100% { box-shadow: 0 0 0 1px rgba(99, 102, 241, 0.2); }
             }
-            @keyframes ps-shimmer-whatsapp {
-                0% { box-shadow: 0 0 0 1px rgba(37, 211, 102, 0.4); }
-                50% { box-shadow: 0 0 0 2px rgba(37, 211, 102, 0.9); }
-                100% { box-shadow: 0 0 0 1px rgba(37, 211, 102, 0.4); }
-            }
-            @keyframes ps-shimmer-instagram {
-                0% { box-shadow: 0 0 0 1px rgba(228, 64, 95, 0.4); }
-                50% { box-shadow: 0 0 0 2px rgba(228, 64, 95, 0.9); }
-                100% { box-shadow: 0 0 0 1px rgba(228, 64, 95, 0.4); }
-            }
-            @keyframes ps-shimmer-googlechat {
-                0% { box-shadow: 0 0 0 1px rgba(15, 157, 88, 0.4); }
-                50% { box-shadow: 0 0 0 2px rgba(15, 157, 88, 0.9); }
-                100% { box-shadow: 0 0 0 1px rgba(15, 157, 88, 0.4); }
-            }
-            @keyframes ps-border-shimmer {
-                0% { box-shadow: 0 0 0 1px rgba(0, 153, 255, 0.6); }
-                50% { box-shadow: 0 0 0 2px rgba(0, 195, 255, 1); }
-                100% { box-shadow: 0 0 0 1px rgba(0, 153, 255, 0.6); }
-            }
-
+            
             .ps-attached-input {
-                animation: ps-border-shimmer 2.5s infinite ease-in-out !important;
+                animation: ps-shimmer-platinum 3s infinite ease-in-out !important;
                 border-radius: inherit; 
                 z-index: 10 !important;
                 position: relative !important;
-                transition: all 0.3s ease;
+                transition: all 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28);
             }
 
-            /* Platform Specific Highlights */
-            .ps-platform-discord.ps-attached-input { animation: ps-shimmer-discord 2.5s infinite ease-in-out !important; }
-            .ps-platform-whatsapp.ps-attached-input { animation: ps-shimmer-whatsapp 2.5s infinite ease-in-out !important; }
-            .ps-platform-instagram.ps-attached-input { animation: ps-shimmer-instagram 2.5s infinite ease-in-out !important; }
-            .ps-platform-googlechat.ps-attached-input { animation: ps-shimmer-googlechat 2.5s infinite ease-in-out !important; }
+            /* Platinum Snow Input Styling */
+            .ps-attached-input [contenteditable="true"],
+            .ps-attached-input textarea,
+            .ps-attached-input input {
+                background: #F8FAFC !important;
+                color: #0F172A !important;
+                border: 2px solid #E2E8F0 !important;
+                border-radius: 12px !important;
+                padding: 10px 14px !important;
+                padding-right: 42px !important; /* Badge clearance */
+                font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+                font-size: 14px !important;
+                line-height: 1.5 !important;
+                transition: all 0.3s var(--ease-spring) !important;
+                box-shadow: inset 0 2px 4px rgba(0,0,0,0.02) !important;
+                caret-color: #6366F1 !important;
+            }
 
-            /* Badge Colors per Platform */
-            .ps-platform-discord .ps-input-badge { border-color: #5865F2 !important; }
-            .ps-platform-whatsapp .ps-input-badge { border-color: #25D366 !important; }
-            .ps-platform-instagram .ps-input-badge { border-color: #E4405F !important; }
-            .ps-platform-googlechat .ps-input-badge { border-color: #0F9D58 !important; }
+            .ps-attached-input [contenteditable="true"]:focus,
+            .ps-attached-input textarea:focus,
+            .ps-attached-input input:focus {
+                background: #FFFFFF !important;
+                border-color: #6366F1 !important;
+                box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1), 0 4px 12px rgba(0,0,0,0.05) !important;
+                outline: none !important;
+            }
+
+            /* Reset placeholder color for platinum theme */
+            .ps-attached-input [contenteditable="true"]:empty:before {
+                color: #94A3B8 !important;
+                content: attr(placeholder);
+                opacity: 0.7;
+            }
 
             .ps-input-badge {
                 position: absolute;
-                top: -12px;
-                right: 12px;
-                width: 28px;
-                height: 28px;
-                background: white;
+                top: -14px;
+                right: 14px;
+                width: 32px;
+                height: 32px;
+                background: #FFFFFF;
                 border-radius: 50%;
-                box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+                box-shadow: 0 10px 25px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.05);
                 z-index: 1000;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                border: 2px solid #00C3FF;
-                animation: ps-slide-down 0.4s ease;
+                border: 2.5px solid #FFFFFF; /* White border for clean separation */
                 cursor: grab;
                 pointer-events: auto;
+                transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
             }
 
+            /* Tooltip Style Power Toggle */
             .ps-power-toggle {
                 position: absolute;
-                bottom: -8px;
-                right: -8px;
-                width: 20px;
-                height: 20px;
+                bottom: -6px;
+                right: -6px;
+                width: 22px;
+                height: 22px;
                 background: #fff;
                 border-radius: 50%;
-                border: 1px solid #ddd;
+                border: none;
                 display: flex;
                 align-items: center;
                 justify-content: center;
-                font-size: 12px;
+                font-size: 11px;
                 cursor: pointer;
-                color: #94a3b8; /* Default Neutral */
-                box-shadow: 0 2px 6px rgba(0,0,0,0.15);
-                transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+                color: #6366F1; 
+                box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+                transition: all 0.2s ease;
                 z-index: 1002;
                 user-select: none;
             }
 
-            .ps-power-toggle:active {
-                transform: scale(0.85);
-            }
-
             .ps-power-toggle:hover {
-                transform: scale(1.1);
+                transform: scale(1.15);
+                box-shadow: 0 6px 14px rgba(0,0,0,0.2);
             }
 
             .ps-input-badge:hover {
-                transform: scale(1.1);
-            }
-
-            .ps-input-badge.ps-dragging {
-                cursor: grabbing;
-                transform: scale(1.15);
-                box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+                transform: scale(1.08) translateY(-2px);
             }
 
             .ps-input-badge img {
-                width: 100%;
-                height: 100%;
+                width: 85%;
+                height: 85%;
                 object-fit: contain;
                 border-radius: 50%;
                 user-select: none;
@@ -150,33 +144,34 @@ class AttachmentUI {
 
             .ps-activity-bubble {
                 position: absolute;
-                top: 50%;
-                left: 100%;
-                margin-left: 8px;
-                background: #f0f0f5;
-                padding: 6px 10px;
+                bottom: 100%;
+                left: 50%;
+                margin-bottom: 8px;
+                background: #FFFFFF;
+                padding: 4px 10px;
                 border-radius: 12px;
                 display: flex;
                 align-items: center;
                 gap: 4px;
                 opacity: 0;
-                transform: translateY(-50%) scale(0.8);
+                transform: translateX(-50%) translateY(5px) scale(0.8);
                 pointer-events: none;
                 transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-                box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+                box-shadow: 0 8px 20px rgba(0,0,0,0.1);
                 white-space: nowrap;
-                z-index: -1;
+                z-index: 1005;
+                border: 1px solid rgba(0,0,0,0.03);
             }
             
             .ps-activity-bubble.active {
                 opacity: 1;
-                transform: translateY(-50%) scale(1);
+                transform: translateX(-50%) translateY(0) scale(1);
             }
 
             .ps-activity-dot {
                 width: 5px;
                 height: 5px;
-                background: #8b5cf6;
+                background: #6366F1;
                 border-radius: 50%;
                 animation: ps-bounce 1.4s infinite ease-in-out both;
             }

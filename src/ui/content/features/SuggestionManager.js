@@ -176,39 +176,59 @@ class SuggestionManager {
         }
 
         if (document.getElementById('persona-sync-thinking')) return;
+
         const indicator = document.createElement('div');
         indicator.id = 'persona-sync-thinking';
 
+        // Check if we can position near the attachment badge
+        const activeBadge = document.getElementById('ps-active-badge');
+        const badgeRect = activeBadge ? activeBadge.getBoundingClientRect() : null;
+
         // Premium Glassmorphism Thinking Indicator
-        indicator.style.cssText = `
+        // If badge exists, place it above/near the badge, otherwise fallback to fixed corner
+        const baseStyle = `
             position: fixed; 
-            bottom: 30px; 
-            right: 30px; 
-            background: rgba(20, 20, 30, 0.7);
+            z-index: 10000; 
+            background: rgba(20, 20, 30, 0.8);
             backdrop-filter: blur(12px);
             -webkit-backdrop-filter: blur(12px);
             color: white; 
-            padding: 12px 24px; 
+            padding: 10px 18px; 
             border-radius: 100px; 
-            font-size: 13px; 
+            font-size: 12px; 
             font-weight: 600; 
-            z-index: 10000; 
             display: flex; 
             align-items: center; 
-            gap: 12px; 
-            border: 1px solid rgba(124, 92, 255, 0.3); 
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4), 0 0 15px rgba(124, 92, 255, 0.2);
-            animation: ps-pulse 2s infinite ease-in-out, ps-slideIn 0.4s ease-out;
-            letter-spacing: 0.5px;
+            gap: 10px; 
+            border: 1px solid rgba(124, 92, 255, 0.4); 
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            animation: ps-slideIn 0.3s ease-out;
+            pointer-events: none;
+            transition: all 0.3s ease;
         `;
 
+        if (badgeRect) {
+            // Position above the badge
+            indicator.style.cssText = baseStyle + `
+                left: ${badgeRect.left}px;
+                bottom: ${window.innerHeight - badgeRect.top + 10}px;
+                transform: translateX(-50%);
+            `;
+        } else {
+            // Fallback to fixed but avoid the extreme corner where sidebars often sit
+            indicator.style.cssText = baseStyle + `
+                bottom: 100px; 
+                right: 30px;
+            `;
+        }
+
         indicator.innerHTML = `
-            <div style="display: flex; gap: 4px;">
-                <span style="width: 5px; height: 5px; background: #7c5cff; border-radius: 50%; animation: ps-blink 1.4s infinite 0s;"></span>
-                <span style="width: 5px; height: 5px; background: #7c5cff; border-radius: 50%; animation: ps-blink 1.4s infinite 0.2s;"></span>
-                <span style="width: 5px; height: 5px; background: #7c5cff; border-radius: 50%; animation: ps-blink 1.4s infinite 0.4s;"></span>
+            <div style="display: flex; gap: 3px;">
+                <span style="width: 4px; height: 4px; background: #7c5cff; border-radius: 50%; animation: ps-blink 1.4s infinite 0s;"></span>
+                <span style="width: 4px; height: 4px; background: #7c5cff; border-radius: 50%; animation: ps-blink 1.4s infinite 0.2s;"></span>
+                <span style="width: 4px; height: 4px; background: #7c5cff; border-radius: 50%; animation: ps-blink 1.4s infinite 0.4s;"></span>
             </div>
-            <span>AI Simulation active...</span>
+            <span style="letter-spacing: 0.3px;">AI Simulation active...</span>
         `;
         document.body.appendChild(indicator);
     }
@@ -295,48 +315,49 @@ class SuggestionManager {
             position: fixed;
             bottom: 40px;
             right: 40px;
-            background: rgba(25, 25, 35, 0.85);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            color: #f0f0f5;
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            color: #1f2937;
             padding: 24px;
-            border-radius: 20px;
+            border-radius: 24px;
             z-index: 2147483647;
-            max-width: 350px;
-            box-shadow: 0 15px 45px rgba(0, 0, 0, 0.6), 0 0 20px rgba(124, 92, 255, 0.15);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            animation: ps-slideIn 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.28);
-            font-family: 'Inter', -apple-system, system-ui, sans-serif;
+            max-width: 360px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            animation: ps-slideIn 0.5s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+            font-family: 'Inter', system-ui, sans-serif;
+            overflow: hidden;
         `;
 
         const burnoutWarning = data.isBurnout ? `
             <div style="
-                background: rgba(255, 107, 107, 0.2); 
-                border: 1px solid #ff6b6b; 
-                padding: 8px; 
-                border-radius: 10px; 
+                background: #FEE2E2; 
+                border: 1px solid #FCA5A5; 
+                padding: 10px; 
+                border-radius: 12px; 
                 margin-bottom: 12px; 
                 font-size: 11px; 
-                color: #ff9e9e; 
-                font-weight: 700; 
+                color: #B91C1C; 
+                font-weight: 600; 
                 display: flex; 
                 align-items: center; 
                 gap: 8px;
             ">
                 <span style="font-size: 14px;">🔥</span>
-                <span>ANTI-BURNOUT MODE ACTIVE: Auto-replies paused due to high message volume.</span>
+                <span>Burnout Mode: Auto-replies paused.</span>
             </div>
         ` : '';
 
         const riskWarnings = (data.sentimentRisks && data.sentimentRisks.length > 0) ? `
             <div style="
-                background: rgba(255, 193, 7, 0.15); 
-                border: 1px solid rgba(255, 193, 7, 0.5); 
+                background: #FFFBEB; 
+                border: 1px solid #FCD34D; 
                 padding: 10px; 
                 border-radius: 12px; 
                 margin-bottom: 12px; 
                 font-size: 11px; 
-                color: #ffca28; 
+                color: #92400E; 
                 display: flex; 
                 flex-direction: column; 
                 gap: 6px;
@@ -350,174 +371,81 @@ class SuggestionManager {
             </div>
         ` : '';
 
-        const liteAiBadge = data.isLite ? `
-            <div style="
-                background: rgba(124, 92, 255, 0.2); 
-                border: 1px solid #7c5cff; 
-                padding: 4px 10px; 
-                border-radius: 20px; 
-                font-size: 10px; 
-                color: #bfaaff; 
-                font-weight: 700; 
-                display: flex; 
-                align-items: center; 
-                gap: 4px;
-                position: absolute;
-                top: -12px;
-                right: 20px;
-                box-shadow: 0 4px 10px rgba(0,0,0,0.3);
-            ">
-                <span>⚡</span>
-                <span>Lite AI (Offline)</span>
-            </div>
-        ` : '';
-
         suggestionBox.innerHTML = `
-            ${liteAiBadge}
             ${burnoutWarning}
             ${riskWarnings}
             <div style="margin-bottom: 16px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                        <!-- dynamic confidence ring -->
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <div style="display: flex; align-items: center; gap: 10px;">
                         <div style="
-                            width: 32px; 
-                            height: 32px; 
+                            width: 34px; 
+                            height: 34px; 
                             border-radius: 50%; 
-                            background: conic-gradient(${(data.confidence >= 80 ? '#4ADE80' : (data.confidence >= 50 ? '#FACC15' : '#F87171'))} ${(data.confidence || 0)}%, rgba(255,255,255,0.1) 0);
+                            background: conic-gradient(#6366F1 ${(data.confidence || 0)}%, #F3F4F6 0);
                             display: flex; 
                             align-items: center; 
                             justify-content: center; 
                             position: relative;
                         ">
-                            <div style="
-                                position: absolute; 
-                                inset: 3px; 
-                                background: rgba(30, 30, 40, 1); 
-                                border-radius: 50%; 
-                                z-index: 1;
-                            "></div>
-                            <span style="
-                                position: relative; 
-                                z-index: 2; 
-                                font-size: 9px; 
-                                font-weight: 800; 
-                                color: ${(data.confidence >= 80 ? '#4ADE80' : (data.confidence >= 50 ? '#FACC15' : '#F87171'))};
-                            ">${data.confidence || 0}%</span>
+                            <div style="position: absolute; inset: 3px; background: white; border-radius: 50%; z-index: 1;"></div>
+                            <span style="position: relative; z-index: 2; font-size: 10px; font-weight: 800; color: #4F46E5;">${data.confidence || 0}%</span>
                         </div>
-                        <div style="
-                            display: flex; 
-                            flex-direction: column; 
-                            gap: 0px;
-                        ">
-                            <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: #a18aff; font-weight: 800;">Persona Output</div>
-                            <div style="font-size: 9px; color: rgba(255,255,255,0.5);">Context Match Score</div>
+                        <div>
+                            <div style="font-size: 10px; text-transform: uppercase; letter-spacing: 1.5px; color: #6366F1; font-weight: 800; line-height: 1;">Persona AI</div>
+                            <div style="font-size: 9px; color: #6B7280; font-weight: 500;">Communication Match</div>
                         </div>
                     </div>
-                    
-                    <button id="ps-explain" style="
-                        background: none; 
-                        border: 1px solid rgba(161, 138, 255, 0.4); 
-                        color: #a18aff; 
-                        font-size: 11px; 
-                        padding: 0; 
-                        width: 24px;
-                        height: 24px;
-                        border-radius: 50%; 
-                        cursor: pointer;
-                        font-weight: 700;
-                        transition: all 0.2s;
-                        display: flex; 
-                        align-items: center; 
-                        justify-content: center;
-                    ">🔍</button>
                 </div>
 
-                <!-- Draft Actions Toolbar -->
-                <div style="display: flex; gap: 6px; margin-bottom: 8px; overflow-x: auto; padding-bottom: 4px;">
-                    <button class="ps-edit-btn" data-type="polite" style="font-size: 10px; padding: 4px 8px; background: rgba(255,255,255,0.1); border: none; border-radius: 4px; color: #ddd; cursor: pointer;">✨ Polite</button>
-                    <button class="ps-edit-btn" data-type="shorter" style="font-size: 10px; padding: 4px 8px; background: rgba(255,255,255,0.1); border: none; border-radius: 4px; color: #ddd; cursor: pointer;">✂️ Short</button>
-                    <button class="ps-edit-btn" data-type="warmer" style="font-size: 10px; padding: 4px 8px; background: rgba(255,255,255,0.1); border: none; border-radius: 4px; color: #ddd; cursor: pointer;">🔥 Warm</button>
-                    <button class="ps-edit-btn" data-type="grammar" style="font-size: 10px; padding: 4px 8px; background: rgba(255,255,255,0.1); border: none; border-radius: 4px; color: #ddd; cursor: pointer;">📝 Fix</button>
-                    <div style="width: 1px; background: rgba(255,255,255,0.2); margin: 0 4px;"></div>
-                    <button class="ps-regenerate-btn" style="font-size: 10px; padding: 4px 8px; background: rgba(124, 92, 255, 0.2); border: 1px solid rgba(124, 92, 255, 0.4); border-radius: 4px; color: #a18aff; cursor: pointer; display: flex; align-items: center; gap: 4px;">🔄 Retry</button>
+                <div style="display: flex; gap: 6px; margin-bottom: 12px; overflow-x: auto; padding-bottom: 2px;">
+                    <button class="ps-edit-btn" data-type="shorter" style="font-size: 10px; padding: 6px 12px; background: #F3F4F6; border: 1px solid #E5E7EB; border-radius: 8px; color: #4B5563; cursor: pointer; font-weight: 600;">Short</button>
+                    <button class="ps-edit-btn" data-type="warmer" style="font-size: 10px; padding: 6px 12px; background: #FDF2F8; border: 1px solid #FBCFE8; border-radius: 8px; color: #BE185D; cursor: pointer; font-weight: 600;">Warm</button>
+                    <button class="ps-edit-btn" data-type="polite" style="font-size: 10px; padding: 6px 12px; background: #ECFDF5; border: 1px solid #A7F3D0; border-radius: 8px; color: #047857; cursor: pointer; font-weight: 600;">Polite</button>
+                    <button class="ps-regenerate-btn" style="font-size: 10px; padding: 6px 12px; background: #EEF2FF; border: 1px solid #C7D2FE; border-radius: 8px; color: #4338CA; cursor: pointer; font-weight: 600;">Retry</button>
                 </div>
 
-                <div style="position: relative;">
-                    <div id="ps-suggestion-text" style="line-height: 1.6; font-size: 15px; color: #fff; font-weight: 500; font-style: italic;">"${suggestion}"</div>
-                    <div id="ps-regenerated-badge" style="
-                        position: absolute;
-                        top: -8px;
-                        right: 8px;
-                        background: rgba(124, 92, 255, 0.3);
-                        color: #d1c5ff;
-                        font-size: 9px;
-                        font-weight: 600;
-                        padding: 2px 6px;
-                        border-radius: 10px;
-                        border: 1px solid rgba(124, 92, 255, 0.5);
-                        opacity: 0;
-                        transition: opacity 0.3s ease;
-                        pointer-events: none;
-                        text-transform: uppercase;
-                        letter-spacing: 0.5px;
-                    ">regenerated</div>
-                </div>
-                
-                <div id="ps-explanation-box" style="
-                    display: none; 
-                    margin-top: 12px; 
-                    padding: 10px; 
-                    background: rgba(124, 92, 255, 0.1); 
-                    border-radius: 10px; 
-                    font-size: 11px; 
-                    color: #d1c5ff; 
-                    line-height: 1.5;
-                    border-left: 2px solid #7c5cff;
-                ">
-                    <strong>Transparency Report:</strong><br>
-                    • ${(data.explanation || data.detailedExplanation || "I followed your general communication style.").replace(/\. /g, '.<br>• ')}
+                <div style="position: relative; background: #f8fafc; padding: 20px; border-radius: 20px; border: 1.5px solid #f1f5f9; margin-bottom: 20px;">
+                    <div id="ps-suggestion-text" style="line-height: 1.6; font-size: 15px; color: #0F172A; font-weight: 600;">"${suggestion}"</div>
                 </div>
             </div>
-            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+            <div style="display: flex; gap: 10px;">
                 <button id="ps-accept" style="
-                    flex: 2 1 0%;
-                    background: linear-gradient(135deg, #7c5cff 0%, #5a4fcf 100%); 
+                    flex: 1.5;
+                    background: #6366F1; 
                     color: white; 
                     border: none; 
-                    padding: 10px 16px; 
-                    border-radius: 12px; 
-                    font-size: 13px; 
+                    padding: 12px; 
+                    border-radius: 14px; 
+                    font-size: 14px; 
                     font-weight: 700; 
                     cursor: pointer;
                     transition: all 0.2s;
-                    box-shadow: 0 4px 12px rgba(124, 92, 255, 0.3);
-                    white-space: nowrap;
-                ">Send Reply</button>
+                    box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+                ">Send reply</button>
                 <button id="ps-draft" style="
-                    flex: 1 1 0%;
-                    background: rgba(124, 92, 255, 0.15); 
-                    color: #bfaaff; 
-                    border: 1px solid rgba(124, 92, 255, 0.3); 
-                    padding: 10px 12px; 
-                    border-radius: 12px; 
-                    font-size: 13px; 
+                    flex: 1;
+                    background: #F3F4F6; 
+                    color: #4B5563; 
+                    border: 1px solid #E5E7EB; 
+                    padding: 12px; 
+                    border-radius: 14px; 
+                    font-size: 14px; 
                     font-weight: 600; 
                     cursor: pointer;
                     transition: all 0.2s;
-                ">Draft</button>
+                ">Edit</button>
                 <button id="ps-reject" style="
-                    flex: 1 1 0%;
-                    background: rgba(255, 255, 255, 0.05); 
-                    color: #ccc; 
-                    border: 1px solid rgba(255, 255, 255, 0.1); 
-                    padding: 10px 12px; 
-                    border-radius: 12px; 
-                    font-size: 13px; 
+                    flex: 0.8;
+                    background: transparent; 
+                    color: #9CA3AF; 
+                    border: 1px solid #E5E7EB; 
+                    padding: 12px; 
+                    border-radius: 14px; 
+                    font-size: 14px; 
                     font-weight: 600; 
                     cursor: pointer;
                     transition: all 0.2s;
-                ">Dismiss</button>
+                ">Skip</button>
             </div>
         `;
 

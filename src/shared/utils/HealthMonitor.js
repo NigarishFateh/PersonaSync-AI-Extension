@@ -54,7 +54,8 @@
         }
 
         isCriticalSelector(key) {
-            return ['input', 'messageItem', 'sendBtn'].includes(key);
+            // sendBtn is often optional/dynamic (especially on Discord)
+            return ['input', 'messageItem'].includes(key);
         }
 
         handleFailures(platformId, results, adapter) {

@@ -112,26 +112,26 @@
                 whatsapp: {
                     messageItem: '[data-testid="msg-container"]',
                     input: '[data-testid="conversation-compose-box-input"]',
-                    sendButton: '[data-testid="compose-btn-send"]',
+                    sendBtn: '[data-testid="compose-btn-send"]',
                     chatContainer: '[data-testid="conversation-panel-messages"]'
                 },
                 discord: {
                     // Updated 2026: Robust selectors matching Adapter & AttachmentUI
                     messageItem: '[data-list-item-id^="chat-messages-"], [data-message-id], [class*="messageListItem_"], li[class*="message_"], [class*="messageContent_"]',
                     input: 'div[role="textbox"][contenteditable="true"], [data-slate-editor="true"], [class*="slateTextArea_"] [contenteditable="true"], [contenteditable="true"], [class*="textArea_"] textarea, [class*="chatInput_"] textarea, div[contenteditable="true"][data-testid="chat-input"], div[contenteditable="true"][aria-label*="Message"], textarea[placeholder*="Message"], form[class*="chat_"] textarea, div[class*="channelTextArea_"] textarea, div[class*="form_"] [contenteditable="true"]',
-                    sendButton: 'button[aria-label="Send Message"], [role="button"][aria-label="Send Message"], [class*="sendButton_"], [aria-label="Send"]',
+                    sendBtn: 'button[aria-label="Send Message"], [role="button"][aria-label="Send Message"], [class*="sendButton_"], [aria-label="Send"]',
                     chatContainer: '[data-list-id="chat-messages"], main, [class*="chatContent_"], [class^="chatContent_"], [class*="messagesWrapper_"]'
                 },
                 google_chat: {
                     messageItem: '[role="listitem"]',
                     input: 'div[role="textbox"][contenteditable="true"]',
-                    sendButton: '[aria-label="Send message"]',
+                    sendBtn: '[aria-label="Send message"]',
                     chatContainer: '[role="main"]'
                 },
                 instagram: {
                     messageItem: '[role="row"]',
                     input: '[placeholder="Message..."]',
-                    sendButton: 'div[role="button"]',
+                    sendBtn: 'div[role="button"]',
                     chatContainer: 'section[role="main"]'
                 }
             };

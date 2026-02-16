@@ -1,9 +1,8 @@
 /**
  * Enhanced CSS Selectors for Discord Integration
- * Updated 2026 to handle Discord's dynamic DOM structure
+ * Updated 2026 for Platinum Snow Design System
  */
 
-/* Discord-specific selector improvements */
 /* Discord-specific selector improvements applied via Platform Class */
 .ps-platform-discord [role="textbox"][contenteditable="true"],
 .ps-platform-discord [data-slate-editor="true"],
@@ -13,19 +12,28 @@
     outline: none !important;
 }
 
-/* Discord Slate editor styling */
+/* Discord Slate editor styling - Platinum Polish */
 .ps-platform-discord [data-slate-editor="true"] {
-    outline: 2px solid #7c5cff !important;
-    border-radius: 8px !important;
-    background: rgba(124, 92, 255, 0.05) !important;
+    outline: none !important;
+    border: 2px solid #E2E8F0 !important;
+    border-radius: 12px !important;
+    background: #F8FAFC !important;
+    color: #0F172A !important;
+    transition: all 0.3s cubic-bezier(0.18, 0.89, 0.32, 1.28) !important;
+}
+
+.ps-platform-discord [data-slate-editor="true"]:focus-within {
+    border-color: #6366F1 !important;
+    background: #FFFFFF !important;
+    box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.1) !important;
 }
 
 /* Discord channel text area styling */
 .ps-platform-discord [class*="channelTextArea_"],
 .ps-platform-discord [class*="scrollableContainer_"] {
-    border: 2px solid #00c3ff !important;
-    border-radius: 12px !important;
-    background: rgba(0, 195, 255, 0.05) !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
 }
 
 /* Chat container improvements */
@@ -42,8 +50,9 @@
     z-index: 1;
 }
 
-/* Improved selector matching */
+/* Improved selector matching - Platinum Theme */
 .ps-selector-match {
-    outline: 2px solid #00ff00 !important;
-    background: rgba(0, 255, 0, 0.1) !important;
+    outline: 2px solid #6366F1 !important;
+    background: rgba(99, 102, 241, 0.05) !important;
+    border-radius: 4px;
 }
