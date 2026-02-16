@@ -118,7 +118,7 @@
                 discord: {
                     // Updated 2026: Robust selectors matching Adapter & AttachmentUI
                     messageItem: '[data-list-item-id^="chat-messages-"], [data-message-id], [class*="messageListItem_"], li[class*="message_"], [class*="messageContent_"]',
-                    input: 'div[role="textbox"][contenteditable="true"], [data-slate-editor="true"], [class*="slateTextArea_"] [contenteditable="true"], [contenteditable="true"], [class*="textArea_"] textarea, [class*="chatInput_"] textarea',
+                    input: 'div[role="textbox"][contenteditable="true"], [data-slate-editor="true"], [class*="slateTextArea_"] [contenteditable="true"], [contenteditable="true"], [class*="textArea_"] textarea, [class*="chatInput_"] textarea, div[contenteditable="true"][data-testid="chat-input"], div[contenteditable="true"][aria-label*="Message"], textarea[placeholder*="Message"], form[class*="chat_"] textarea, div[class*="channelTextArea_"] textarea, div[class*="form_"] [contenteditable="true"]',
                     sendButton: 'button[aria-label="Send Message"], [role="button"][aria-label="Send Message"], [class*="sendButton_"], [aria-label="Send"]',
                     chatContainer: '[data-list-id="chat-messages"], main, [class*="chatContent_"], [class^="chatContent_"], [class*="messagesWrapper_"]'
                 },

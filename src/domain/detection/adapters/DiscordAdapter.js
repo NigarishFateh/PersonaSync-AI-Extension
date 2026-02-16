@@ -9,9 +9,9 @@
             super('discord', 'Discord', '#5865F2', '🎮');
             this.config = {
                 selectors: {
-                    messageItem: '[data-list-item-id^="chat-messages-"], [data-message-id], [class*="messageListItem_"], li[class*="message_"]',
-                    input: 'div[role="textbox"][contenteditable="true"], [data-slate-editor="true"], [class*="slateTextArea_"] [contenteditable="true"], [contenteditable="true"]',
-                    sendBtn: 'button[aria-label="Send Message"], [role="button"][aria-label="Send Message"], [class*="sendButton_"]'
+                    messageItem: '[data-list-item-id^="chat-messages-"], [data-message-id], [class*="messageListItem_"], li[class*="message_"], [class*="messageContent_"]',
+                    input: 'div[role="textbox"][contenteditable="true"], [data-slate-editor="true"], [class*="slateTextArea_"] [contenteditable="true"], [contenteditable="true"], [class*="textArea_"] textarea, [class*="chatInput_"] textarea, div[contenteditable="true"][data-testid="chat-input"], div[contenteditable="true"][aria-label*="Message"], textarea[placeholder*="Message"], form[class*="chat_"] textarea, div[class*="channelTextArea_"] textarea, div[class*="form_"] [contenteditable="true"]',
+                    sendBtn: 'button[aria-label="Send Message"], [role="button"][aria-label="Send Message"], [class*="sendButton_"], [aria-label="Send"]'
                 },
                 pollInterval: 1000
             };
@@ -283,19 +283,7 @@
 
                 // Enhanced Discord-specific search with multiple fallback strategies
                 const inputSelectors = [
-                    this.config.selectors.input,
-                    'div[role="textbox"][contenteditable="true"]',
-                    '[data-slate-editor="true"]',
-                    '[class*="slateTextArea_"] [contenteditable="true"]',
-                    '[class*="textArea_"] textarea',
-                    '[class*="chatInput_"] textarea',
-                    'div[contenteditable="true"][data-testid="chat-input"]',
-                    'div[contenteditable="true"][aria-label*="Message"]',
-                    'textarea[placeholder*="Message"]',
-                    'form[class*="chat_"] textarea',
-                    'div[class*="channelTextArea_"] textarea',
-                    'div[class*="form_"] [contenteditable="true"]',
-                    '[contenteditable="true"]'
+                    this.config.selectors.input
                 ];
 
                 for (const sel of inputSelectors) {

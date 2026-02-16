@@ -13,18 +13,18 @@ class DiscordFlowManager {
 
     async init() {
         if (this.isInitialized) return;
-        
+
         console.log('PersonaSync AI: [DiscordFlow] Initializing Discord integration flow...');
-        
+
         // 1. Validate Discord DOM is ready
         await this.waitForDiscordDOM();
-        
+
         // 2. Validate critical selectors
         await this.validateDiscordSelectors();
-        
+
         // 3. Initialize components
         await this.initializeComponents();
-        
+
         this.isInitialized = true;
         console.log('PersonaSync AI: [DiscordFlow] Discord integration flow initialized successfully');
     }
@@ -54,7 +54,7 @@ class DiscordFlowManager {
 
     async validateDiscordSelectors() {
         console.log('PersonaSync AI: [DiscordFlow] Validating Discord selectors...');
-        
+
         const discordSelectors = [
             'div[role="textbox"][contenteditable="true"]',
             '[data-slate-editor="true"]',
@@ -86,7 +86,7 @@ class DiscordFlowManager {
 
     async initializeComponents() {
         console.log('PersonaSync AI: [DiscordFlow] Initializing Discord components...');
-        
+
         // Initialize AttachmentUI with Discord-specific config
         if (window.PersonaSyncAttachmentUI) {
             console.log('PersonaSync AI: [DiscordFlow] Initializing AttachmentUI...');
@@ -98,15 +98,15 @@ class DiscordFlowManager {
             const discordConfig = {
                 platform: 'discord',
                 selectors: {
-                    messageItem: '[data-list-item-id^="chat-messages-"], [data-message-id], li[class*="messageListItem_"]',
+                    messageItem: '[data-list-item-id^="chat-messages-"], [data-message-id], [class*="messageListItem_"], li[class*="message_"], [class*="messageContent_"]',
                     input: 'div[role="textbox"][contenteditable="true"], [data-slate-editor="true"], [class*="slateTextArea_"] [contenteditable="true"], [contenteditable="true"], [class*="textArea_"] textarea, [class*="chatInput_"] textarea, div[contenteditable="true"][data-testid="chat-input"], div[contenteditable="true"][aria-label*="Message"], textarea[placeholder*="Message"], form[class*="chat_"] textarea, div[class*="channelTextArea_"] textarea, div[class*="form_"] [contenteditable="true"]',
-                    sendBtn: 'button[aria-label="Send Message"], [role="button"][aria-label="Send Message"], [class*="sendButton_"]'
+                    sendBtn: 'button[aria-label="Send Message"], [role="button"][aria-label="Send Message"], [class*="sendButton_"], [aria-label="Send"]'
                 },
                 pollInterval: 1000,
                 parser: this.parseDiscordMessage.bind(this),
                 onMessage: this.handleDiscordMessage.bind(this)
             };
-            
+
             await window.PersonaSyncEnhancedMessageObserver.startObserving(discordConfig);
         }
 
@@ -181,7 +181,7 @@ class DiscordFlowManager {
         // Fallback to name matching
         const selfIdentity = this.getDiscordSelfIdentity();
         const sender = this.getDiscordSenderName(node);
-        
+
         if (selfIdentity && sender) {
             return sender === selfIdentity ||
                 (selfIdentity.includes('#') && sender === selfIdentity.split('#')[0]);
@@ -260,9 +260,9 @@ class DiscordFlowManager {
 
         this.retryCount++;
         console.log(`PersonaSync AI: [DiscordFlow] Retrying initialization (${this.retryCount}/${this.maxRetries})...`);
-        
+
         await new Promise(resolve => setTimeout(resolve, 2000));
-        
+
         return this.init();
     }
 
