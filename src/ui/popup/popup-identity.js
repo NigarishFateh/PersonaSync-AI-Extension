@@ -101,6 +101,45 @@
             if (els.importProfileBtn) {
                 els.importProfileBtn.addEventListener('click', () => this.importProfile());
             }
+
+            if (els.voiceConceptInfo) {
+                els.voiceConceptInfo.addEventListener('click', () => {
+                    utils.customAlert('Identity Intelligence', `
+                        <div style="text-align:left; line-height:1.6; color: var(--neutral-800);">
+                            <p><strong>PersonaSync AI</strong> continuously synthesizes your digital voice from two primary vectors:</p>
+                            <div style="margin-top:16px; display:flex; gap:12px; align-items:flex-start;">
+                                <div style="font-size:24px; background:var(--primary-50); padding:8px; border-radius:12px;">👤</div>
+                                <div>
+                                    <strong style="color:var(--primary-700);">Personal Vector</strong><br/>
+                                    <span style="font-size:11px;">Learned directly from your unique linguistic fingerprints, slang usages, and emoji patterns.</span>
+                                </div>
+                            </div>
+                            <div style="margin-top:12px; display:flex; gap:12px; align-items:flex-start;">
+                                <div style="font-size:24px; background:var(--secondary-50); padding:8px; border-radius:12px;">👥</div>
+                                <div>
+                                    <strong style="color:var(--secondary-700);">Team Vector</strong><br/>
+                                    <span style="font-size:11px;">Standardized personas designed for specific functions like Sales, Support, or shared brand voices.</span>
+                                </div>
+                            </div>
+                            <p style="margin-top:16px; font-size:10px; color:var(--neutral-500); border-top:1px solid var(--neutral-100); padding-top:12px;">
+                                Switching modes immediately updates the AI's generation baseline for the current session.
+                            </p>
+                        </div>
+                    `);
+                });
+            }
+
+            if (els.openStyleTrainingBtn) {
+                els.openStyleTrainingBtn.addEventListener('click', () => {
+                    window.location.href = "onboarding.html?mode=training";
+                });
+            }
+
+            if (els.importTeamRoleBtn) {
+                els.importTeamRoleBtn.addEventListener('click', () => {
+                    utils.showNotification("Team Role Import coming soon!", "info");
+                });
+            }
         },
 
         updateMemoryHighlights() {
