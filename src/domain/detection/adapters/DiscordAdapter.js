@@ -19,6 +19,39 @@
             this._selfIdentityCache = null;
             this._selfIdentityCacheAt = 0;
             this._SELF_IDENTITY_CACHE_TTL_MS = 30000;
+            this._initialized = false;
+        }
+
+        async init() {
+            console.log('PersonaSync AI: [DiscordAdapter] Initializing...');
+
+            // Wait for Discord to be fully loaded
+            await this._waitForDiscordReady();
+
+            this._initialized = true;
+            console.log('PersonaSync AI: [DiscordAdapter] Initialization complete');
+        }
+
+        async _waitForDiscordReady() {
+            const maxAttempts = 50;
+            let attempts = 0;
+
+            while (attempts < maxAttempts) {
+                // Check if Discord's main app structure is loaded
+                const appMount = document.querySelector('[class*="app_"]') ||
+                    document.querySelector('#app-mount') ||
+                    document.querySelector('[class*="appMount_"]');
+
+                if (appMount) {
+                    console.log('PersonaSync AI: [DiscordAdapter] Discord DOM ready');
+                    return;
+                }
+
+                await new Promise(resolve => setTimeout(resolve, 200));
+                attempts++;
+            }
+
+            console.warn('PersonaSync AI: [DiscordAdapter] Discord DOM not detected after timeout, proceeding anyway');
         }
 
         getSelectors() {
@@ -188,11 +221,15 @@
         }
 
         async sendMessage(message, options = {}) {
+            console.log('PersonaSync AI: [DiscordAdapter] sendMessage called with:', { message: message.substring(0, 50), options });
+
             // Logic from DiscordSender
             const root = document.body;
             let input = await this.getComposeBox(root);
 
             if (!input) {
+                console.log('PersonaSync AI: [DiscordAdapter] Input not found via getComposeBox, trying enhanced search...');
+
                 // Enhanced Discord-specific search with multiple fallback strategies
                 const inputSelectors = [
                     this.config.selectors.input,
@@ -208,7 +245,7 @@
                     'div[class*="channelTextArea_"] textarea',
                     'div[class*="form_"] [contenteditable="true"]'
                 ];
-                
+
                 for (const sel of inputSelectors) {
                     const found = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
                     if (found.length > 0) {
@@ -217,7 +254,7 @@
                             const ariaLabel = el.getAttribute('aria-label') || '';
                             const placeholder = el.getAttribute('placeholder') || '';
                             const className = el.className || '';
-                            
+
                             // Exclude search-related elements
                             const isSearch = ariaLabel.toLowerCase().includes('search') ||
                                 placeholder.toLowerCase().includes('search') ||
@@ -225,7 +262,7 @@
                                 el.closest('[role="search"]') ||
                                 el.closest('[class*="searchBar_"]') ||
                                 el.closest('header');
-                                
+
                             // Include only chat-related inputs
                             const isChatInput = ariaLabel.toLowerCase().includes('message') ||
                                 placeholder.toLowerCase().includes('message') ||
@@ -234,26 +271,41 @@
                                 el.closest('form') ||
                                 el.closest('[class*="channel"]') ||
                                 el.closest('[class*="chat"]');
-                                
+
                             return !isSearch && isChatInput;
                         });
-                        if (input) break;
+                        if (input) {
+                            console.log('PersonaSync AI: [DiscordAdapter] Found input with selector:', sel);
+                            break;
+                        }
                     }
                 }
             }
 
             if (!input) {
-                console.error('PersonaSync AI: [DiscordAdapter] Input not found');
+                console.error('PersonaSync AI: [DiscordAdapter] Input not found after exhaustive search');
+                console.error('PersonaSync AI: [DiscordAdapter] Available elements:', {
+                    slateEditors: document.querySelectorAll('[data-slate-editor="true"]').length,
+                    textboxes: document.querySelectorAll('[role="textbox"]').length,
+                    textareas: document.querySelectorAll('textarea').length
+                });
                 return false;
             }
 
+            console.log('PersonaSync AI: [DiscordAdapter] Input found, checking DOMSimulator...');
+
             if (window.PersonaSyncDOMSimulator) {
+                console.log('PersonaSync AI: [DiscordAdapter] Typing message...');
                 await window.PersonaSyncDOMSimulator.typeHumanLike(input, message, options);
                 await new Promise(r => setTimeout(r, 500));
+                console.log('PersonaSync AI: [DiscordAdapter] Simulating Enter key...');
                 window.PersonaSyncDOMSimulator.simulateEnter(input);
+                console.log('PersonaSync AI: [DiscordAdapter] Message sent successfully');
                 return true;
+            } else {
+                console.error('PersonaSync AI: [DiscordAdapter] DOMSimulator not available');
+                return false;
             }
-            return false;
         }
 
         async insertMessage(message, options = {}) {

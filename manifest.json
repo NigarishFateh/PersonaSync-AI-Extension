@@ -55,7 +55,8 @@
         },
         {
             "matches": [
-                "https://discord.com/channels/*"
+                "https://discord.com/*",
+                "https://*.discord.com/*"
             ],
             "js": [
                 "src/shared/utils/RecoveryHandler.js",
@@ -75,7 +76,7 @@
                 "src/shared/utils/HealthMonitor.js",
                 "src/domain/detection/PlatformController.js"
             ],
-            "run_at": "document_idle"
+            "run_at": "document_end"
         },
         {
             "matches": [

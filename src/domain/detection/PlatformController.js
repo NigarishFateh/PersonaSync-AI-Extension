@@ -21,23 +21,35 @@
                 return;
             }
 
+            console.log('PersonaSync: Dependencies loaded, detecting platform...');
+            console.log('PersonaSync: Current URL:', window.location.href);
+
             // Identify Platform and instantiate Adapter
             // Prefer registry-based detection so new platforms can be added without changing core.
             if (window.PersonaSyncPlatformAdapterRegistry?.detect) {
                 this.adapter = window.PersonaSyncPlatformAdapterRegistry.detect({ location: window.location, document, window });
+                if (this.adapter) {
+                    console.log('PersonaSync: Adapter detected via registry:', this.adapter.platformId);
+                }
             }
 
             // Backward-compatible fallback if registry isn't present / adapters haven't registered
             if (!this.adapter) {
+                console.log('PersonaSync: No adapter from registry, trying fallback detection...');
+
                 // This assumes the specific adapter script has been injected by manifest.json
                 if (window.location.hostname.includes('whatsapp.com') && window.PersonaSyncWhatsAppAdapter) {
                     this.adapter = new window.PersonaSyncWhatsAppAdapter();
+                    console.log('PersonaSync: WhatsApp adapter initialized');
                 } else if (window.location.hostname.includes('discord.com') && window.PersonaSyncDiscordAdapter) {
                     this.adapter = new window.PersonaSyncDiscordAdapter();
+                    console.log('PersonaSync: Discord adapter initialized');
                 } else if (window.location.hostname.includes('chat.google.com') && window.PersonaSyncGoogleChatAdapter) {
                     this.adapter = new window.PersonaSyncGoogleChatAdapter();
+                    console.log('PersonaSync: Google Chat adapter initialized');
                 } else if (window.location.hostname.includes('instagram.com') && window.PersonaSyncInstagramAdapter) {
                     this.adapter = new window.PersonaSyncInstagramAdapter();
+                    console.log('PersonaSync: Instagram adapter initialized');
                 }
             }
 
@@ -45,14 +57,22 @@
                 // It's possible we are on a platform but the specific adapter hasn't loaded yet
                 // or we are not on a supported platform (but the script ran?)
                 if (document.readyState !== 'complete') {
+                    console.log('PersonaSync: No adapter found, document not ready, retrying...');
                     setTimeout(() => this.init(), 500);
                 } else {
                     console.warn('PersonaSync: No matching adapter found for this page.');
+                    console.warn('PersonaSync: Available adapters:', {
+                        whatsapp: !!window.PersonaSyncWhatsAppAdapter,
+                        discord: !!window.PersonaSyncDiscordAdapter,
+                        googleChat: !!window.PersonaSyncGoogleChatAdapter,
+                        instagram: !!window.PersonaSyncInstagramAdapter
+                    });
                 }
                 return;
             }
 
             if (this.adapter.init) {
+                console.log('PersonaSync: Calling adapter init()...');
                 await this.adapter.init();
             }
 

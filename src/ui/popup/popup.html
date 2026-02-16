@@ -68,7 +68,7 @@
               <span class="status-text" id="aiStatus">Active</span>
             </div>
             <div class="learning-toggle">
-              <span class="toggle-label">Learning Mode</span>
+              <label for="toggleDataCollection" class="toggle-label">Learning Mode</label>
               <label class="switch">
                 <input type="checkbox" id="toggleDataCollection" checked>
                 <span class="slider"></span>
@@ -218,7 +218,7 @@
         <div class="section-card">
           <div class="setting-row">
             <div class="setting-meta">
-              <span class="setting-title">Autonomous Replies</span>
+              <label for="toggleAutoReply" class="setting-title">Autonomous Replies</label>
               <span class="setting-hint">AI sends messages automatically</span>
             </div>
             <label class="switch">
@@ -334,7 +334,8 @@
             <div class="setting-row"
               style="background: var(--neutral-50); padding: 8px 10px; border-radius: 8px; border: 1px solid var(--neutral-100);">
               <div class="setting-meta">
-                <span class="setting-title" style="font-size: 11px;">Personality Lock</span>
+                <label for="togglePersonalityLock" class="setting-title" style="font-size: 11px;">Personality
+                  Lock</label>
                 <span class="setting-hint" style="font-size: 9px;">Freeze behavior & prevent drift</span>
               </div>
               <label class="switch">
@@ -361,10 +362,10 @@
 
           <h2 class="section-title">Baseline Style</h2>
           <div class="form-group">
-            <div class="form-label">
+            <label for="styleOverrideSelect" class="form-label">
               <span>Conversational Tone</span>
               <span class="label-value" id="toneVal">Auto</span>
-            </div>
+            </label>
             <select class="form-select" id="styleOverrideSelect">
               <option value="auto">Auto (Context-Aware)</option>
               <option value="chill">Chill 😌</option>
@@ -375,18 +376,18 @@
           </div>
 
           <div class="form-group" style="margin-top: 20px;">
-            <div class="form-label">
+            <label for="emojiIntensity" class="form-label">
               <span>Emoji Intensity</span>
               <span class="label-value" id="emojiIntensityVal">50%</span>
-            </div>
+            </label>
             <input type="range" id="emojiIntensity" min="0" max="100" value="50" class="premium-range">
           </div>
 
           <div class="form-group" style="margin-top: 20px;">
-            <div class="form-label">
+            <label for="responseSpeed" class="form-label">
               <span>Response Speed</span>
               <span class="label-value" id="responseSpeedVal">Normal</span>
-            </div>
+            </label>
             <input type="range" id="responseSpeed" min="0" max="100" value="50" class="premium-range">
           </div>
 
@@ -456,7 +457,7 @@
           <h2 class="section-title"><span>🔌</span> Neural Bridges (API Keys)</h2>
           <div class="setting-row">
             <div class="setting-meta" style="flex:1;">
-              <span class="setting-title">Groq Cloud</span>
+              <label for="apiKeyGroq" class="setting-title">Groq Cloud</label>
               <span class="setting-hint">Llama-3 & Mixtral (Fastest)</span>
             </div>
             <div style="display:flex; gap:4px; align-items:center;">
@@ -468,7 +469,7 @@
           </div>
           <div class="setting-row">
             <div class="setting-meta" style="flex:1;">
-              <span class="setting-title">Google Gemini</span>
+              <label for="apiKeyGemini" class="setting-title">Google Gemini</label>
               <span class="setting-hint">Gemini 1.5 Flash/Pro</span>
             </div>
             <div style="display:flex; gap:4px; align-items:center;">
@@ -480,7 +481,7 @@
           </div>
           <div class="setting-row">
             <div class="setting-meta" style="flex:1;">
-              <span class="setting-title">OpenRouter</span>
+              <label for="apiKeyOpenRouter" class="setting-title">OpenRouter</label>
               <span class="setting-hint">Universal Gateway</span>
             </div>
             <div style="display:flex; gap:4px; align-items:center;">
@@ -492,7 +493,7 @@
           </div>
           <div class="setting-row">
             <div class="setting-meta" style="flex:1;">
-              <span class="setting-title">Hugging Face</span>
+              <label for="apiKeyHuggingFace" class="setting-title">Hugging Face</label>
               <span class="setting-hint">Inference API (Backup)</span>
             </div>
             <div style="display:flex; gap:4px; align-items:center;">
@@ -550,7 +551,7 @@
               <div class="mapping-container"
                 style="display: flex; flex-direction: column; gap: 12px; position: relative; z-index: 1;">
                 <div class="mapping-item">
-                  <label
+                  <label for="importSenderSelect"
                     style="font-size: 10px; color: var(--neutral-500); display: block; margin-bottom: 6px; font-weight: 600;">IDENTITY
                     (YOU)</label>
                   <div class="select-wrapper">
@@ -564,7 +565,7 @@
                 </div>
 
                 <div class="mapping-item">
-                  <label
+                  <label for="importContactSelect"
                     style="font-size: 10px; color: var(--neutral-500); display: block; margin-bottom: 6px; font-weight: 600;">TARGET
                     CONTACT</label>
                   <div class="select-wrapper">
@@ -626,7 +627,7 @@
           <h2 class="section-title">Safety & Stealth</h2>
           <div class="setting-row">
             <div class="setting-meta">
-              <span class="setting-title">Kill Switch</span>
+              <label for="toggleMasterSwitch" class="setting-title">Kill Switch</label>
               <span class="setting-hint">Stop all background tasks</span>
             </div>
             <label class="switch">
@@ -636,7 +637,7 @@
           </div>
           <div class="setting-row">
             <div class="setting-meta">
-              <span class="setting-title">Simulated Typing</span>
+              <label for="toggleSimulatedTyping" class="setting-title">Simulated Typing</label>
               <span class="setting-hint">Letters appear progressively for realism</span>
             </div>
             <label class="switch">

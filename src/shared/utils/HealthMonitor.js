@@ -127,6 +127,13 @@
         }
     }
 
-    window.PersonaSyncHealthMonitor = new HealthMonitor();
-    console.log('PersonaSync AI: Health Monitor Loaded');
+    const globalScope = (typeof self !== 'undefined' && self.constructor.name === 'ServiceWorkerGlobalScope')
+        ? self
+        : (typeof window !== 'undefined' ? window : globalThis);
+
+    if (globalScope) {
+        globalScope.PersonaSyncHealthMonitor = new HealthMonitor();
+        const context = typeof document !== 'undefined' ? 'DOM' : 'non-DOM';
+        console.log(`PersonaSync AI: Health Monitor Loaded in ${context} context`);
+    }
 })();
