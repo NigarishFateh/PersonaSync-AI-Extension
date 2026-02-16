@@ -97,10 +97,14 @@ body {
   margin: 0 !important;
   padding: 0 !important;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  background: linear-gradient(135deg, #FFFFFF 0%, var(--primary-50) 100%) !important;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%) !important;
   position: relative;
   overflow-x: hidden;
   overflow-y: auto;
+}
+
+.hidden {
+  display: none !important;
 }
 
 /* Animated Background Blobs */
@@ -118,7 +122,8 @@ body {
   position: absolute;
   border-radius: 50%;
   filter: blur(60px);
-  opacity: 0.2;
+  opacity: 0.4;
+  mix-blend-mode: multiply;
   animation: float 20s ease-in-out infinite;
 }
 
@@ -545,6 +550,27 @@ body {
   background: var(--primary-50);
   border-color: var(--primary-600);
   box-shadow: 0 0 15px rgba(79, 70, 229, 0.1);
+}
+
+/* Platform Specific Active States */
+.platform-tile[data-platform="whatsapp"].active {
+  border-color: #25D366 !important;
+  background: rgba(37, 211, 102, 0.08) !important;
+}
+
+.platform-tile[data-platform="discord"].active {
+  border-color: #5865F2 !important;
+  background: rgba(88, 101, 242, 0.08) !important;
+}
+
+.platform-tile[data-platform="google_chat"].active {
+  border-color: #0F9D58 !important;
+  background: rgba(15, 157, 88, 0.08) !important;
+}
+
+.platform-tile[data-platform="instagram"].active {
+  border-color: #E4405F !important;
+  background: rgba(228, 64, 95, 0.08) !important;
 }
 
 .tile-icon {

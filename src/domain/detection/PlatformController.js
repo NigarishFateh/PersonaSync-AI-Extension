@@ -13,16 +13,21 @@
             this.currentContact = null;
         }
 
-        async init() {
-            // Wait for dependencies
+        async init(retryCount = 0) {
+            // Wait for dependencies (timeout 10s)
             if (!window.PersonaSyncMessageObserver || !window.PersonaSyncPlatformAdapter) {
-                console.log('PersonaSync: Waiting for dependencies...');
-                setTimeout(() => this.init(), 100);
+                if (retryCount < 100) {
+                    setTimeout(() => this.init(retryCount + 1), 100);
+                } else {
+                    console.error('PersonaSync: Core dependencies failed to load after 10s');
+                }
                 return;
             }
 
-            console.log('PersonaSync: Dependencies loaded, detecting platform...');
-            console.log('PersonaSync: Current URL:', window.location.href);
+            if (retryCount === 0) {
+                console.log('PersonaSync: Dependencies loaded, detecting platform...');
+                console.log('PersonaSync: Current URL:', window.location.href);
+            }
 
             // Identify Platform and instantiate Adapter
             // Prefer registry-based detection so new platforms can be added without changing core.
@@ -35,8 +40,6 @@
 
             // Backward-compatible fallback if registry isn't present / adapters haven't registered
             if (!this.adapter) {
-                console.log('PersonaSync: No adapter from registry, trying fallback detection...');
-
                 // This assumes the specific adapter script has been injected by manifest.json
                 if (window.location.hostname.includes('whatsapp.com') && window.PersonaSyncWhatsAppAdapter) {
                     this.adapter = new window.PersonaSyncWhatsAppAdapter();
@@ -54,13 +57,11 @@
             }
 
             if (!this.adapter) {
-                // It's possible we are on a platform but the specific adapter hasn't loaded yet
-                // or we are not on a supported platform (but the script ran?)
-                if (document.readyState !== 'complete') {
-                    console.log('PersonaSync: No adapter found, document not ready, retrying...');
-                    setTimeout(() => this.init(), 500);
+                // Retry for up to 5 seconds (50 attempts * 100ms) to allow adapter scripts to load
+                if (retryCount < 50) {
+                    setTimeout(() => this.init(retryCount + 1), 100);
                 } else {
-                    console.warn('PersonaSync: No matching adapter found for this page.');
+                    console.warn('PersonaSync: No matching adapter found for this page after 5s.');
                     console.warn('PersonaSync: Available adapters:', {
                         whatsapp: !!window.PersonaSyncWhatsAppAdapter,
                         discord: !!window.PersonaSyncDiscordAdapter,

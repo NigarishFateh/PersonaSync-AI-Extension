@@ -15,21 +15,41 @@ class AttachmentUI {
 
     init() {
         if (document.getElementById('ps-attachment-styles')) return;
-        
+
         // Import Discord enhanced selectors
         try {
             const discordCssLink = document.createElement('link');
             discordCssLink.rel = 'stylesheet';
             discordCssLink.type = 'text/css';
-            discordCssLink.href = chrome.runtime.getURL('discord-enhanced-selectors.css');
+            discordCssLink.href = chrome.runtime.getURL('src/ui/content/css/discord-enhanced-selectors.css');
             document.head.appendChild(discordCssLink);
         } catch (e) {
             console.warn('PersonaSync AI: Failed to load Discord enhanced CSS:', e);
         }
-        
+
         const style = document.createElement('style');
         style.id = 'ps-attachment-styles';
         style.textContent = `
+            @keyframes ps-shimmer-discord {
+                0% { box-shadow: 0 0 0 1px rgba(88, 101, 242, 0.4); }
+                50% { box-shadow: 0 0 0 2px rgba(88, 101, 242, 0.9); }
+                100% { box-shadow: 0 0 0 1px rgba(88, 101, 242, 0.4); }
+            }
+            @keyframes ps-shimmer-whatsapp {
+                0% { box-shadow: 0 0 0 1px rgba(37, 211, 102, 0.4); }
+                50% { box-shadow: 0 0 0 2px rgba(37, 211, 102, 0.9); }
+                100% { box-shadow: 0 0 0 1px rgba(37, 211, 102, 0.4); }
+            }
+            @keyframes ps-shimmer-instagram {
+                0% { box-shadow: 0 0 0 1px rgba(228, 64, 95, 0.4); }
+                50% { box-shadow: 0 0 0 2px rgba(228, 64, 95, 0.9); }
+                100% { box-shadow: 0 0 0 1px rgba(228, 64, 95, 0.4); }
+            }
+            @keyframes ps-shimmer-googlechat {
+                0% { box-shadow: 0 0 0 1px rgba(15, 157, 88, 0.4); }
+                50% { box-shadow: 0 0 0 2px rgba(15, 157, 88, 0.9); }
+                100% { box-shadow: 0 0 0 1px rgba(15, 157, 88, 0.4); }
+            }
             @keyframes ps-border-shimmer {
                 0% { box-shadow: 0 0 0 1px rgba(0, 153, 255, 0.6); }
                 50% { box-shadow: 0 0 0 2px rgba(0, 195, 255, 1); }
@@ -41,7 +61,20 @@ class AttachmentUI {
                 border-radius: inherit; 
                 z-index: 10 !important;
                 position: relative !important;
+                transition: all 0.3s ease;
             }
+
+            /* Platform Specific Highlights */
+            .ps-platform-discord.ps-attached-input { animation: ps-shimmer-discord 2.5s infinite ease-in-out !important; }
+            .ps-platform-whatsapp.ps-attached-input { animation: ps-shimmer-whatsapp 2.5s infinite ease-in-out !important; }
+            .ps-platform-instagram.ps-attached-input { animation: ps-shimmer-instagram 2.5s infinite ease-in-out !important; }
+            .ps-platform-googlechat.ps-attached-input { animation: ps-shimmer-googlechat 2.5s infinite ease-in-out !important; }
+
+            /* Badge Colors per Platform */
+            .ps-platform-discord .ps-input-badge { border-color: #5865F2 !important; }
+            .ps-platform-whatsapp .ps-input-badge { border-color: #25D366 !important; }
+            .ps-platform-instagram .ps-input-badge { border-color: #E4405F !important; }
+            .ps-platform-googlechat .ps-input-badge { border-color: #0F9D58 !important; }
 
             .ps-input-badge {
                 position: absolute;
@@ -333,8 +366,19 @@ class AttachmentUI {
         const container = manualContainer || this.findBestContainer(inputElement);
         this.activeContainer = container;
 
-        // Apply highlight class
+        // Apply highlight class and platform specific classes for styling
         container.classList.add('ps-attached-input');
+
+        const hostname = window.location.hostname;
+        if (hostname.includes('discord.com')) {
+            container.classList.add('ps-platform-discord');
+        } else if (hostname.includes('whatsapp.com')) {
+            container.classList.add('ps-platform-whatsapp');
+        } else if (hostname.includes('instagram.com')) {
+            container.classList.add('ps-platform-instagram');
+        } else if (hostname.includes('chat.google.com') || hostname.includes('google.com')) {
+            container.classList.add('ps-platform-googlechat');
+        }
 
         // Prevent clipping: force parents to show overflow if they are narrow
         let p = container.parentElement;
