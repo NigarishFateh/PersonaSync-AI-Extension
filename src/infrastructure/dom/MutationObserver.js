@@ -1,6 +1,6 @@
 /**
- * DOM Mutation Observer Wrapper
- * Monitors DOM changes for dynamic content
+ * DOM Mutation Observer Wrapper - Performance Optimized
+ * Efficiently handles deep DOM traversal and Shadow Root monitoring
  */
 
 (function () {
@@ -10,6 +10,7 @@
         constructor() {
             this.observers = new Map();
             this.callbacks = new Map();
+            this.shadowRootsObserved = new WeakSet();
         }
 
         observe(selector, callback, options = {}) {
@@ -19,19 +20,21 @@
 
             this.waitForElement(selector, timeout)
                 .then(element => {
-                    if (this.observers.has(observerId)) this.disconnect(observerId);
+                    if (this.observers.has(observerId)) {
+                        const existing = this.observers.get(observerId);
+                        if (existing && existing.disconnect) existing.disconnect();
+                    }
 
                     const observer = new MutationObserver((mutations) => {
-                        try { callback(mutations, element); } catch (err) { console.error(`PersonaSync AI: Callback error for ${selector}:`, err); }
+                        try { callback(mutations, element); } catch (err) { console.error(`PersonaSync AI: Callback error:`, err); }
                     });
 
                     observer.observe(element, moConfig);
                     this.observers.set(observerId, observer);
                     this.callbacks.set(observerId, { selector, callback, options: moConfig });
                 })
-                .catch(err => console.debug(`PersonaSync AI: Skipping observer for ${selector} - ${err.message}`));
+                .catch(err => console.debug(`PersonaSync AI: ${selector} not found - ${err.message}`));
 
-            this.observers.set(observerId, { disconnect: () => this.observers.delete(observerId) });
             return observerId;
         }
 
@@ -44,14 +47,8 @@
             }
         }
 
-        disconnectAll() {
-            for (const id of this.observers.keys()) this.disconnect(id);
-        }
-
         waitForElement(selector, timeout = 10000) {
             return new Promise((resolve, reject) => {
-                let timeoutId = null;
-
                 const find = (root = document) => {
                     if (typeof selector === 'function') { try { return selector(); } catch (e) { return null; } }
                     const selectors = Array.isArray(selector) ? selector : [selector];
@@ -67,75 +64,58 @@
 
                 const observer = new MutationObserver(() => {
                     const el = find();
-                    if (el) { if (timeoutId) clearTimeout(timeoutId); observer.disconnect(); resolve(el); }
+                    if (el) { observer.disconnect(); resolve(el); }
                 });
 
-                const target = document.body || document.documentElement;
-                observer.observe(target, { childList: true, subtree: true });
-
-                timeoutId = setTimeout(() => {
+                observer.observe(document.body || document.documentElement, { childList: true, subtree: true });
+                setTimeout(() => {
                     observer.disconnect();
-                    const selectorStr = typeof selector === 'function' ? 'custom' : (Array.isArray(selector) ? selector.join(', ') : selector);
-                    reject(new Error(`Element "${selectorStr}" not found within ${timeout}ms`));
+                    reject(new Error(`Timeout`));
                 }, timeout);
             });
         }
 
         observeAdditions(selector, callback, target = document.body) {
             const observerId = `additions_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-            let effectiveTarget = target;
-            if (!effectiveTarget || !(effectiveTarget instanceof Node)) {
-                effectiveTarget = document.body || document.documentElement;
-            }
-            if (!effectiveTarget || !(effectiveTarget instanceof Node)) {
-                console.error('PersonaSync AI: [MutationObserver] No valid target Node for observe');
-                return observerId;
-            }
             const selectorStr = Array.isArray(selector) ? selector.join(',') : selector;
 
-            console.log('PersonaSync AI: [MutationObserver] Monitoring additions for [' + selectorStr + ']');
+            // Initial scan using requestIdleCallback to prevent UI block
+            const scan = () => {
+                const currentNodes = this.querySelectorAllDeep(selectorStr, target);
+                currentNodes.forEach(node => callback(node));
+            };
 
-            try {
-                const currentNodes = this.querySelectorAllDeep(selectorStr, effectiveTarget);
-                if (currentNodes.length > 0) {
-                    console.log(`PersonaSync AI: [MutationObserver] Found ${currentNodes.length} existing nodes`);
-                    currentNodes.forEach(node => callback(node));
-                }
-            } catch (err) {
-                console.warn('PersonaSync AI: [MutationObserver] Error during initial node search:', err);
+            if (window.requestIdleCallback) {
+                requestIdleCallback(scan);
+            } else {
+                setTimeout(scan, 100);
             }
 
             const observer = new MutationObserver((mutations) => {
-                mutations.forEach(mutation => {
-                    mutation.addedNodes.forEach(node => {
+                for (const mutation of mutations) {
+                    for (const node of mutation.addedNodes) {
                         if (node.nodeType === Node.ELEMENT_NODE) {
-                            try {
-                                const isMatch = Array.isArray(selector) ? selector.some(s => node.matches(s)) : node.matches(selector);
-                                if (isMatch) {
-                                    console.log('PersonaSync AI: [MutationObserver] Direct match found for added node');
-                                    callback(node);
-                                }
+                            if (node.matches(selectorStr)) callback(node);
+                            const matches = node.querySelectorAll(selectorStr);
+                            if (matches.length > 0) matches.forEach(m => callback(m));
 
-                                const matchesInside = node.querySelectorAll(selectorStr);
-                                if (matchesInside.length > 0) {
-                                    console.log(`PersonaSync AI: [MutationObserver] Found ${matchesInside.length} matches inside added subtree`);
-                                    matchesInside.forEach(match => callback(match));
-                                }
+                            // Check for shadow roots in added subtree
+                            if (node.shadowRoot) this.observeShadowRoot(node.shadowRoot, selectorStr, callback);
 
-                                if (node.shadowRoot) this.observeShadowRoot(node.shadowRoot, selector, callback);
-                            } catch (err) { }
+                            // Only search for potential shadow hosts in added nodes to avoid full DOM iteration
+                            const shadows = node.querySelectorAll && node.querySelectorAll('*');
+                            if (shadows) {
+                                for (const s of shadows) {
+                                    if (s.shadowRoot) this.observeShadowRoot(s.shadowRoot, selectorStr, callback);
+                                }
+                            }
                         }
-                    });
-                });
+                    }
+                }
             });
 
-            const observeTarget = (effectiveTarget && effectiveTarget.nodeType) ? effectiveTarget : document.documentElement;
-            if (observeTarget && observeTarget.nodeType) {
-                observer.observe(observeTarget, { childList: true, subtree: true });
-            }
-            // Also observe shadow roots (WhatsApp Web uses Shadow DOM for chat)
-            this._observeShadowRootsRecursive(observeTarget, selectorStr, callback);
-            setTimeout(() => this._observeShadowRootsRecursive(observeTarget, selectorStr, callback), 2000);
+            const safeTarget = (target instanceof Node) ? target : document.body;
+            observer.observe(safeTarget, { childList: true, subtree: true });
             this.observers.set(observerId, observer);
             return observerId;
         }
@@ -143,68 +123,49 @@
         querySelectorDeep(selector, root = document) {
             let element = root.querySelector(selector);
             if (element) return element;
-            for (const child of root.querySelectorAll('*')) {
-                if (child.shadowRoot) {
-                    element = this.querySelectorDeep(selector, child.shadowRoot);
-                    if (element) return element;
-                }
+
+            // TreeWalker is faster than querySelectorAll('*')
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
+                acceptNode: (node) => node.shadowRoot ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
+            });
+
+            while (walker.nextNode()) {
+                element = this.querySelectorDeep(selector, walker.currentNode.shadowRoot);
+                if (element) return element;
             }
             return null;
         }
 
         querySelectorAllDeep(selector, root = document) {
             let results = Array.from(root.querySelectorAll(selector));
-            for (const child of root.querySelectorAll('*')) {
-                if (child.shadowRoot) results = results.concat(this.querySelectorAllDeep(selector, child.shadowRoot));
+
+            const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
+                acceptNode: (node) => node.shadowRoot ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP
+            });
+
+            while (walker.nextNode()) {
+                results = results.concat(this.querySelectorAllDeep(selector, walker.currentNode.shadowRoot));
             }
             return results;
         }
 
-        _observeShadowRootsRecursive(root, selectorStr, callback) {
-            if (!root) return;
-            const walk = (node) => {
-                if (!node.querySelectorAll) return;
-                node.querySelectorAll('*').forEach((child) => {
-                    if (child.shadowRoot) {
-                        try {
-                            const sr = child.shadowRoot;
-                            const mo = new MutationObserver((mutations) => {
-                                mutations.forEach((m) => {
-                                    m.addedNodes.forEach((n) => {
-                                        if (n.nodeType === Node.ELEMENT_NODE) {
-                                            const sel = typeof selectorStr === 'string' ? selectorStr.split(',').map(s => s.trim()) : [selectorStr];
-                                            const match = sel.some(s => n.matches?.(s));
-                                            if (match) callback(n);
-                                            const inside = n.querySelectorAll?.(selectorStr);
-                                            if (inside?.length) inside.forEach((m) => callback(m));
-                                        }
-                                    });
-                                });
-                            });
-                            mo.observe(sr, { childList: true, subtree: true });
-                            walk(sr);
-                        } catch (e) { /* ignore */ }
-                    }
-                });
-            };
-            walk(root);
-        }
-
         observeShadowRoot(shadowRoot, selector, callback) {
-            const shadowObserver = new MutationObserver((mutations) => {
-                mutations.forEach(mutation => {
-                    mutation.addedNodes.forEach(node => {
+            if (this.shadowRootsObserved.has(shadowRoot)) return;
+            this.shadowRootsObserved.add(shadowRoot);
+
+            const observer = new MutationObserver((mutations) => {
+                for (const mutation of mutations) {
+                    for (const node of mutation.addedNodes) {
                         if (node.nodeType === Node.ELEMENT_NODE) {
-                            const isMatch = Array.isArray(selector) ? selector.some(s => node.matches(s)) : node.matches(selector);
-                            if (isMatch) callback(node);
-                            const selectorStr = Array.isArray(selector) ? selector.join(',') : selector;
-                            node.querySelectorAll(selectorStr).forEach(m => callback(m));
+                            if (node.matches(selector)) callback(node);
+                            node.querySelectorAll(selector).forEach(m => callback(m));
                             if (node.shadowRoot) this.observeShadowRoot(node.shadowRoot, selector, callback);
                         }
-                    });
-                });
+                    }
+                }
             });
-            shadowObserver.observe(shadowRoot, { childList: true, subtree: true });
+
+            observer.observe(shadowRoot, { childList: true, subtree: true });
         }
     }
 

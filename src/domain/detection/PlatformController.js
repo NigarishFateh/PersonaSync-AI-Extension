@@ -223,18 +223,12 @@
         }
 
         initAttachmentUI() {
-            const findAndAttach = () => {
-                if (!window.PersonaSyncAttachmentUI) return;
+            if (!window.PersonaSyncAttachmentUI) return;
 
-                // Use adapter to find the target
-                // For now, adapter.getComposeBox returns the input. 
-                // We might need a separate method for "Attachment Target Container" 
-                // but usually it's the parent of the input or similar.
-
+            const attachIfMissing = () => {
                 try {
                     const input = this.adapter.getComposeBox();
-                    if (input) {
-                        // Logic to find valid capsule (container) - could be moved to adapter if platform specific
+                    if (input && !document.getElementById('ps-active-badge')) {
                         const capsule = input.closest('[data-testid="compose-box"]') ||
                             input.closest('[class*="scrollableContainer"]') ||
                             input.closest('[class*="channelTextArea"]') ||
@@ -242,22 +236,27 @@
 
                         if (capsule) {
                             window.PersonaSyncAttachmentUI.attach(input, capsule);
-                            // Initial context sync
                             if (this.currentContact) {
                                 window.PersonaSyncAttachmentUI.updateContext(this.adapter.platformId, this.currentContact);
                             }
                         }
                     }
-                } catch (e) {
-                    // ignore
-                }
+                } catch (e) { }
             };
 
-            setInterval(findAndAttach, 2000);
-
-            if (window.PersonaSyncObserver?.on) {
-                window.PersonaSyncObserver.on('mutation', findAndAttach);
+            // Use reactive observation instead of just polling
+            if (window.PersonaSyncObserver?.observeAdditions) {
+                const selectors = this.adapter.getSelectors();
+                if (selectors.input) {
+                    window.PersonaSyncObserver.observeAdditions(selectors.input, attachIfMissing);
+                }
             }
+
+            // Fallback long-poll (10s) just for safety
+            setInterval(attachIfMissing, 10000);
+
+            // Initial attempt
+            setTimeout(attachIfMissing, 1000);
         }
     }
 
