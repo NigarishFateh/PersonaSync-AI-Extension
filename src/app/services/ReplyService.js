@@ -263,10 +263,32 @@ class ReplyService {
             const suggestion = typeof aiResult === 'object' ? aiResult.text : aiResult;
 
             // 7. Humanization & Verification
-            const humanized = PersonaSyncReplyServiceHelpers.humanizeResponse(suggestion, {
+            let humanized = PersonaSyncReplyServiceHelpers.humanizeResponse(suggestion, {
                 styleOverride: this.uiPrefs.styleOverride,
                 emojiIntensity: this.uiPrefs.emojiIntensity
             });
+
+            // 7.5 Guard against hallucination / repetition
+            const guard = this.evaluateSuggestionQuality(humanized, incomingMessage, finalContext);
+            if (!guard.ok) {
+                console.warn(`PersonaSync AI: [ReplyService] Low-quality suggestion (${guard.reason}), regenerating with strict grounding...`);
+                const strictPrompt = this.buildStrictRecoveryPrompt(prompt, incomingMessage, finalContext, guard.reason);
+                const retry = await this.generateFromAI(
+                    selectedModel || this.uiPrefs.selectedModel || 'smart',
+                    strictPrompt,
+                    { context: { platform, mood: moodAnalysis.mood }, temperature: 0.35, max_tokens: 70 },
+                    fallbackMsg
+                );
+
+                const retriedSuggestion = typeof retry === 'object' ? retry.text : retry;
+                const retriedHumanized = PersonaSyncReplyServiceHelpers.humanizeResponse(retriedSuggestion, {
+                    styleOverride: this.uiPrefs.styleOverride,
+                    emojiIntensity: this.uiPrefs.emojiIntensity
+                });
+
+                const retryGuard = this.evaluateSuggestionQuality(retriedHumanized, incomingMessage, finalContext);
+                humanized = retryGuard.ok ? retriedHumanized : fallbackMsg;
+            }
 
             // --- Sentiment Risk Detection ---
             const sentimentRisks = this.sentimentRiskDetector ? this.sentimentRiskDetector.analyze(humanized) : [];
@@ -396,6 +418,77 @@ class ReplyService {
             console.error('AI generation error:', error);
             return { text: fallback || "", isLite: true }; // Treat errors as falling back to lite
         }
+    }
+
+    normalizeText(text = '') {
+        return String(text)
+            .toLowerCase()
+            .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+    }
+
+    jaccardSimilarity(a, b) {
+        const ta = new Set(this.normalizeText(a).split(' ').filter(Boolean));
+        const tb = new Set(this.normalizeText(b).split(' ').filter(Boolean));
+        if (ta.size === 0 || tb.size === 0) return 0;
+        let intersection = 0;
+        ta.forEach(t => { if (tb.has(t)) intersection++; });
+        return intersection / (ta.size + tb.size - intersection);
+    }
+
+    getRecentMessages(contextData, limit = 8) {
+        const msgs = Array.isArray(contextData?.messages) ? contextData.messages : [];
+        return msgs.slice(-limit);
+    }
+
+    evaluateSuggestionQuality(suggestion, incomingMessage, contextData) {
+        const normalized = this.normalizeText(suggestion);
+        if (!normalized) return { ok: false, reason: 'empty' };
+
+        const botLike = ['as an ai', 'i can help', 'here is your reply', 'certainly', 'i understand your concern'];
+        if (botLike.some(p => normalized.includes(p))) {
+            return { ok: false, reason: 'meta_assistant_tone' };
+        }
+
+        const recent = this.getRecentMessages(contextData, 8);
+        const recentTexts = recent.map(m => m.message || '').filter(Boolean);
+
+        const maxSimilarity = recentTexts.reduce((max, msg) => Math.max(max, this.jaccardSimilarity(normalized, msg)), 0);
+        if (maxSimilarity > 0.9) return { ok: false, reason: 'near_duplicate_reply' };
+
+        const incomingNorm = this.normalizeText(incomingMessage);
+        const overlapWithIncoming = this.jaccardSimilarity(normalized, incomingNorm);
+        const overlapWithRecent = recentTexts.reduce((max, msg) => Math.max(max, this.jaccardSimilarity(normalized, msg)), 0);
+
+        // For short chats, force tighter grounding to avoid fabricated jumps.
+        if (incomingNorm.length > 0 && overlapWithIncoming < 0.05 && overlapWithRecent < 0.08) {
+            return { ok: false, reason: 'out_of_context' };
+        }
+
+        return { ok: true, reason: 'ok' };
+    }
+
+    buildStrictRecoveryPrompt(basePrompt, incomingMessage, contextData, reason) {
+        const recent = this.getRecentMessages(contextData, 6)
+            .map(m => `${m.isOutgoing ? 'Me' : (m.sender || 'Them')}: ${m.message || ''}`)
+            .join('\n');
+
+        return `${basePrompt}
+
+# STRICT RECOVERY MODE
+Previous draft failed quality check: ${reason}
+- Only use information present in <incoming_message> and recent conversation lines.
+- Do not introduce new facts, names, promises, timelines, prices, orders, or tasks.
+- Do not repeat prior lines verbatim.
+- Keep it short and context-bound.
+
+<recent_lines>
+${recent || 'No reliable recent lines.'}
+</recent_lines>
+
+# OUTPUT
+Return one natural message only.`;
     }
 
     /**
