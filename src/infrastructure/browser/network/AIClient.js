@@ -240,8 +240,9 @@
             try {
                 console.log(`PersonaSync AI: Invoking [${provider}] with model [${modelName}]...`);
                 const result = await this._callProvider(provider, modelName, prompt, options);
+                const cleanedText = this._cleanResponse(result);
                 return {
-                    text: result.trim(),
+                    text: cleanedText,
                     source: provider,
                     isLite: provider === 'local'
                 };
@@ -257,8 +258,9 @@
                         const fallbackModel = PROVIDER_CONFIGS[fallbackProvider]?.defaultModel;
                         console.log(`PersonaSync AI: Falling back to [${fallbackProvider}]...`);
                         const result = await this._callProvider(fallbackProvider, fallbackModel, prompt, options);
+                        const cleanedText = this._cleanResponse(result);
                         return {
-                            text: result.trim(),
+                            text: cleanedText,
                             source: fallbackProvider,
                             isLite: fallbackProvider === 'local'
                         };
@@ -272,8 +274,9 @@
                 console.log("PersonaSync AI: All remote providers failed. Switching to Lite AI (Offline Mode)...");
                 try {
                     const result = await this._callLocal("lite-v1", prompt, options);
+                    const cleanedText = this._cleanResponse(result);
                     return {
-                        text: result,
+                        text: cleanedText,
                         source: 'local',
                         isLite: true
                     };
@@ -286,6 +289,37 @@
                     };
                 }
             }
+        }
+
+        /**
+         * Cleans the AI response of bot-like artifacts and reasoning blocks
+         */
+        _cleanResponse(text) {
+            if (!text) return "";
+
+            let cleaned = text.trim();
+
+            // 1. Remove reasoning/thought blocks (XML-style)
+            cleaned = cleaned.replace(/<thought>[\s\S]*?<\/thought>/gi, '');
+            cleaned = cleaned.replace(/<thinking>[\s\S]*?<\/thinking>/gi, '');
+            cleaned = cleaned.replace(/<reasoning>[\s\S]*?<\/reasoning>/gi, '');
+
+            // 2. Remove markdown-style reasoning
+            cleaned = cleaned.replace(/^Thought:.*$/gim, '');
+            cleaned = cleaned.replace(/^Thinking:.*$/gim, '');
+
+            // 3. Remove "As an AI..." and other generic bot intros
+            cleaned = cleaned.replace(/As an AI language model,?\s+/gi, '');
+            cleaned = cleaned.replace(/I am an AI,?\s+/gi, '');
+            cleaned = cleaned.replace(/Certainly! Here is your reply:?\s*/gi, '');
+            cleaned = cleaned.replace(/Here is the reply in your style:?\s*/gi, '');
+
+            // 4. Clean up any remaining quotes if they wrap the entire message
+            if (cleaned.startsWith('"') && cleaned.endsWith('"') && (cleaned.match(/"/g) || []).length === 2) {
+                cleaned = cleaned.substring(1, cleaned.length - 1);
+            }
+
+            return cleaned.trim();
         }
 
         /**

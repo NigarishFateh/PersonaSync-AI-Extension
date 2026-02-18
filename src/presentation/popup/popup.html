@@ -706,7 +706,11 @@
     </footer>
 
     <footer class="footer-credits">
-      Synced with your digital identity
+      <div class="footer-links">
+        <a href="#" id="privacyLink">Privacy Policy</a> •
+        <a href="#" id="supportLink">Support</a>
+      </div>
+      <span>Synced with your digital identity</span>
     </footer>
   </div>
 
@@ -733,15 +737,15 @@
 
   <!-- Dependencies -->
   <script src="ErrorBoundary.js"></script>
-  <script src="../../shared/config/EnvLoader.js"></script>
-  <script src="../../infrastructure/security/InputSanitizer.js"></script>
-  <script src="../../infrastructure/network/AIClient.js"></script>
-  <script src="../../domain/ai/PromptManager.js"></script>
-  <script src="../../domain/personality/TypingSimulator.js"></script>
-  <script src="../../domain/personality/PersonalityEngine.js"></script>
-  <script src="../../infrastructure/persistence/ChatDatabase.js"></script>
-  <script src="../../domain/importers/WhatsAppTxtParser.js"></script>
-  <script src="../../domain/importers/LanguageDetector.js"></script>
+  <script src="../../infrastructure/browser/config/EnvLoader.js"></script>
+  <script src="../../core/security/InputSanitizer.js"></script>
+  <script src="../../infrastructure/browser/network/AIClient.js"></script>
+  <script src="../../core/ai/PromptManager.js"></script>
+  <script src="../../core/personality/TypingSimulator.js"></script>
+  <script src="../../core/personality/PersonalityEngine.js"></script>
+  <script src="../../infrastructure/storage/persistence/ChatDatabase.js"></script>
+  <script src="../../core/importers/WhatsAppTxtParser.js"></script>
+  <script src="../../core/importers/LanguageDetector.js"></script>
   <script src="popup-utils.js"></script>
   <script src="popup-tabs.js"></script>
   <script src="popup-dashboard.js"></script>

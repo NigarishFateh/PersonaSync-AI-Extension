@@ -1,33 +1,34 @@
-importScripts('../../shared/utils/StorageSchema.js');
-importScripts('../../shared/config/EnvLoader.js');
+importScripts('../../shared/constants/StorageSchema.js');
+importScripts('../../infrastructure/browser/config/EnvLoader.js');
 importScripts('../../shared/utils/ScrubbingUtils.js');
-importScripts('../../infrastructure/network/CircuitBreaker.js');
-importScripts('../../infrastructure/security/InputSanitizer.js');
-importScripts('../../infrastructure/context/ContextWindowManager.js');
-importScripts('../../infrastructure/persistence/StorageLockManager.js');
-importScripts('../../infrastructure/network/AIClient.js');
-importScripts('../../domain/ai/liteEngine.js');
-importScripts('../../infrastructure/persistence/ChatDatabase.js');
+importScripts('../../infrastructure/browser/network/CircuitBreaker.js');
+importScripts('../../core/security/InputSanitizer.js');
+importScripts('../../core/context/ContextWindowManager.js');
+importScripts('../../infrastructure/storage/persistence/StorageLockManager.js');
+importScripts('../../infrastructure/browser/network/AIClient.js');
+importScripts('../../core/ai/LiteEngine.js');
+importScripts('../../infrastructure/storage/persistence/ChatDatabase.js');
 importScripts('../../shared/utils/ConversationHelpers.js');
-importScripts('../../domain/personality/PersonalityEngine.js');
-importScripts('../../domain/personality/EnhancedPersonalityEngine.js');
-importScripts('../../domain/personality/StyleFeatureExtractor.js');
-importScripts('../../domain/personality/Humanizer.js');
-importScripts('../../domain/personality/ContactProfileManager.js');
-importScripts('../../domain/ai/ContextValidator.js');
-importScripts('../../domain/ai/MoodAnalyzer.js');
-importScripts('../../domain/ai/PromptManager.js'); // Moved up as dependency
-importScripts('../../infrastructure/context/BulkViewContextManager.js');
-importScripts('../../ui/shared/components/ReplyStylePresets.js');
-importScripts('../../domain/humanization/SmartDelayEngine.js');
-importScripts('../../domain/ai/ExplainableAI.js');
+importScripts('../../core/personality/PersonalityEngine.js');
+importScripts('../../core/personality/EnhancedPersonalityEngine.js');
+importScripts('../../core/personality/StyleFeatureExtractor.js');
+importScripts('../../core/personality/Humanizer.js');
+importScripts('../../core/personality/ContactProfileManager.js');
+importScripts('../../core/ai/ContextValidator.js');
+importScripts('../../core/ai/MoodAnalyzer.js');
+importScripts('../../core/ai/PromptManager.js');
+importScripts('../../core/context/BulkViewContextManager.js');
+importScripts('../../presentation/shared/components/ReplyStylePresets.js');
+importScripts('../../core/humanization/SmartDelayEngine.js');
+importScripts('../../core/ai/ExplainableAI.js');
 importScripts('../../shared/utils/ReplyServiceHelpers.js');
-importScripts('../../domain/context/CrossPlatformContextManager.js');
-importScripts('../../domain/ai/SentimentRiskDetector.js');
+importScripts('../../core/context/CrossPlatformContextManager.js');
+importScripts('../../core/ai/SentimentRiskDetector.js');
 importScripts('../services/ReplyService.js');
-importScripts('../../infrastructure/security/PrivacyManager.js');
-importScripts('../../infrastructure/security/RiskMitigation.js');
-importScripts('../../domain/analytics/SocialMetricsEngine.js');
+importScripts('../../core/security/PrivacyManager.js');
+importScripts('../../core/security/RiskMitigation.js');
+importScripts('../../core/personality/TypingSimulator.js');
+importScripts('../../core/analytics/SocialMetricsEngine.js');
 importScripts('../../shared/utils/RecoveryHandler.js');
 importScripts('../../shared/utils/SelectorValidator.js');
 
@@ -115,6 +116,8 @@ const ALLOWED_ORIGINS = [
   'https://web.whatsapp.com',
   'https://discord.com',
   'https://chat.google.com',
+  'https://mail.google.com',
+  'https://www.google.com',
   'https://www.instagram.com'
 ];
 

@@ -21,7 +21,7 @@ class AttachmentUI {
             const discordCssLink = document.createElement('link');
             discordCssLink.rel = 'stylesheet';
             discordCssLink.type = 'text/css';
-            discordCssLink.href = chrome.runtime.getURL('/src/ui/content/css/discord-enhanced-selectors.css');
+            discordCssLink.href = chrome.runtime.getURL('/src/presentation/content/css/discord-enhanced-selectors.css');
             document.head.appendChild(discordCssLink);
         } catch (e) {
             console.warn('PersonaSync AI: Failed to load Discord enhanced CSS:', e);
@@ -44,33 +44,7 @@ class AttachmentUI {
                 transition: all 0.4s cubic-bezier(0.18, 0.89, 0.32, 1.28);
             }
 
-            /* Platinum Snow Input Styling */
-            .ps-attached-input [contenteditable="true"],
-            .ps-attached-input textarea,
-            .ps-attached-input input {
-                background: rgba(255, 255, 255, 0.95) !important;
-                color: #0F172A !important;
-                border: 2px solid rgba(99, 102, 241, 0.1) !important;
-                border-radius: 14px !important;
-                padding: 10px 14px !important;
-                padding-right: 42px !important; 
-                font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
-                font-size: 14px !important;
-                line-height: 1.5 !important;
-                transition: all 0.3s ease !important;
-                box-shadow: 0 4px 12px rgba(0,0,0,0.03), inset 0 2px 4px rgba(0,0,0,0.01) !important;
-                caret-color: #6366F1 !important;
-                backdrop-filter: blur(8px) !important;
-            }
 
-            .ps-attached-input [contenteditable="true"]:focus,
-            .ps-attached-input textarea:focus,
-            .ps-attached-input input:focus {
-                background: #FFFFFF !important;
-                border-color: #6366F1 !important;
-                box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15), 0 8px 24px rgba(99, 102, 241, 0.1) !important;
-                outline: none !important;
-            }
 
             .ps-input-badge {
                 position: absolute;
@@ -227,7 +201,7 @@ class AttachmentUI {
 
         if (hostname.includes('discord.com')) {
             platformSelectors = discordSelectors;
-        } else if (hostname.includes('chat.google.com')) {
+        } else if (hostname.includes('chat.google.com') || hostname.includes('google.com')) {
             platformSelectors = googleChatSelectors;
         } else if (hostname.includes('instagram.com')) {
             platformSelectors = instagramSelectors;

@@ -47,7 +47,11 @@
                 } else if (window.location.hostname.includes('discord.com') && window.PersonaSyncDiscordAdapter) {
                     this.adapter = new window.PersonaSyncDiscordAdapter();
                     console.log('PersonaSync: Discord adapter initialized');
-                } else if (window.location.hostname.includes('chat.google.com') && window.PersonaSyncGoogleChatAdapter) {
+                } else if ((window.location.hostname.includes('chat.google.com') ||
+                    window.location.hostname.includes('mail.google.com') && window.location.pathname.includes('/chat') ||
+                    window.location.hostname.includes('google.com') && window.location.pathname.includes('/chat') ||
+                    window.location.hostname.includes('workspace.google.com')) &&
+                    window.PersonaSyncGoogleChatAdapter) {
                     this.adapter = new window.PersonaSyncGoogleChatAdapter();
                     console.log('PersonaSync: Google Chat adapter initialized');
                 } else if (window.location.hostname.includes('instagram.com') && window.PersonaSyncInstagramAdapter) {

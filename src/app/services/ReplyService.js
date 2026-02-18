@@ -6,10 +6,12 @@
 class ReplyService {
     constructor() {
         this.approvalMode = 'manual';
-        this.contextCache = new Map(); // Cache context to reduce DB calls
-        this.contextCacheExpiry = 5000; // 5 seconds cache
+        this.safetyPolicy = 'standard';
+        this.uiPrefs = this._getSharedDefaults().uiPrefs;
+        this.contextCache = new Map();
+        this.contextCacheExpiry = 5000;
 
-        // Lazy-load dependencies to avoid errors in content script context
+        // Lazy-load dependencies
         this._contextValidator = null;
         this._bulkViewManager = null;
         this._moodAnalyzer = null;
@@ -24,6 +26,11 @@ class ReplyService {
         this.settingsCacheExpiry = 0;
 
         this.loadSettings();
+    }
+
+    _getSharedDefaults() {
+        const schema = typeof PersonaSyncStorage !== 'undefined' ? PersonaSyncStorage : { SYNC_DEFAULTS: { uiPrefs: {} } };
+        return schema.SYNC_DEFAULTS;
     }
 
     // Lazy getters for dependencies
@@ -110,12 +117,17 @@ class ReplyService {
         const schema = typeof PersonaSyncStorage !== 'undefined' ? PersonaSyncStorage : { SYNC_DEFAULTS: {} };
         return new Promise((resolve) => {
             chrome.storage.sync.get(['approvalMode', 'safetyPolicy', 'uiPrefs'], (data) => {
-                this.approvalMode = data.approvalMode || schema.SYNC_DEFAULTS.approvalMode || 'manual';
-                this.safetyPolicy = data.safetyPolicy || schema.SYNC_DEFAULTS.safetyPolicy || 'standard';
-                this.uiPrefs = data.uiPrefs || schema.SYNC_DEFAULTS.uiPrefs || {};
+                const defaults = this._getSharedDefaults();
+                this.approvalMode = data.approvalMode || defaults.approvalMode || 'manual';
+                this.safetyPolicy = data.safetyPolicy || defaults.safetyPolicy || 'standard';
+                this.uiPrefs = data.uiPrefs || defaults.uiPrefs || {};
 
-                // Update Cache (30 seconds TTL)
-                this.settingsCache = data;
+                // Update Cache (30 seconds TTL) - Save the PROCESSED values
+                this.settingsCache = {
+                    approvalMode: this.approvalMode,
+                    safetyPolicy: this.safetyPolicy,
+                    uiPrefs: this.uiPrefs
+                };
                 this.settingsCacheExpiry = Date.now() + 30000;
 
                 resolve(data);
@@ -139,39 +151,11 @@ class ReplyService {
 
             // 2. Enhanced Platform-Specific Context Validation
             const contextData = await this.getContextData(platform, conversationId);
-            
+
             // Discord-specific selector validation
             if (platform === 'discord') {
-                console.log('PersonaSync AI: [ReplyService] Using Discord-specific context validation');
-                // Validate Discord selectors are working
-                const discordSelectors = [
-                    'div[role="textbox"][contenteditable="true"]',
-                    '[data-slate-editor="true"]',
-                    '[class*="slateTextArea_"] [contenteditable="true"]',
-                    '[contenteditable="true"]',
-                    '[class*="textArea_"] textarea',
-                    '[class*="chatInput_"] textarea',
-                    'div[contenteditable="true"][data-testid="chat-input"]',
-                    'div[contenteditable="true"][aria-label*="Message"]',
-                    'textarea[placeholder*="Message"]',
-                    'form[class*="chat_"] textarea',
-                    'div[class*="channelTextArea_"] textarea',
-                    'div[class*="form_"] [contenteditable="true"]'
-                ];
-                
-                let validDiscordSelector = false;
-                for (const selector of discordSelectors) {
-                    const elements = document.querySelectorAll(selector);
-                    if (elements.length > 0) {
-                        validDiscordSelector = true;
-                        console.log(`PersonaSync AI: [ReplyService] Discord selector valid: ${selector} (${elements.length} elements)`);
-                        break;
-                    }
-                }
-                
-                if (!validDiscordSelector) {
-                    console.warn('PersonaSync AI: [ReplyService] No valid Discord selectors found, using fallback context');
-                }
+                // In Service Worker we cannot access DOM
+                // Validation should happen in Content Script via SelectorValidator
             }
 
             const validationResult = this.contextValidator ? this.contextValidator.validateContext(contextData) : { isValid: true, type: 'basic' };
@@ -317,7 +301,7 @@ class ReplyService {
             });
 
             // 8. Generate Explanation
-            const explanation = `Matched ${activeProfile?.traits?.tone || 'casual'} tone with ${Math.round((activeProfile?.traits?.emojiUsage || 0.3) * 100)}% emoji density. Preferred ${activeProfile?.traits?.lengthPreference || 'medium'} length and ${activeProfile?.traits?.punctuationHabit || 'normal'} punctuation. Detected mood: ${moodAnalysis.mood}.`;
+            const explanation = `Matched your communication patterns (tone, length, and emoji habits). Currently in ${moodAnalysis.mood} mode.`;
 
             return {
                 success: true,

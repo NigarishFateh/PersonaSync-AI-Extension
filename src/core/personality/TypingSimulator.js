@@ -4,6 +4,16 @@
 (function () {
     'use strict';
 
+    // Robust global scope detection for both window and service worker contexts
+    const getGlobalScope = () => {
+        if (typeof self !== 'undefined') return self;
+        if (typeof window !== 'undefined') return window;
+        if (typeof globalThis !== 'undefined') return globalThis;
+        return {};
+    };
+
+    const globalScope = getGlobalScope();
+
     const TypingSimulator = {
         defaults: {
             wpm: 60,
@@ -39,8 +49,8 @@
         async type(element, text, options = {}) {
             const config = { ...this.defaults, ...options };
             if (config.instant) {
-                if (window.PersonaSyncDOMSimulator) {
-                    window.PersonaSyncDOMSimulator.insertText(element, text);
+                if (globalScope.PersonaSyncDOMSimulator) {
+                    globalScope.PersonaSyncDOMSimulator.insertText(element, text);
                 } else {
                     if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') element.value = text;
                     else element.textContent = text;
@@ -104,14 +114,14 @@
         },
 
         updateElement(element, text, char) {
-            if (window.PersonaSyncDOMSimulator) {
+            if (globalScope.PersonaSyncDOMSimulator) {
                 if (char === 'Backspace') {
-                    window.PersonaSyncDOMSimulator.deleteCharacter(element);
+                    globalScope.PersonaSyncDOMSimulator.deleteCharacter(element);
                 } else if (char) {
-                    window.PersonaSyncDOMSimulator.typeCharacter(element, char);
+                    globalScope.PersonaSyncDOMSimulator.typeCharacter(element, char);
                 } else {
                     // Fallback for bulk insertions
-                    window.PersonaSyncDOMSimulator.insertText(element, text);
+                    globalScope.PersonaSyncDOMSimulator.insertText(element, text);
                 }
             } else {
                 if (element.tagName === 'INPUT' || element.tagName === 'TEXTAREA') element.value = text;
@@ -138,5 +148,8 @@
         }
     };
 
-    window.PersonaSyncTypingSimulator = TypingSimulator;
+    // Export the simulator
+    if (globalScope) {
+        globalScope.PersonaSyncTypingSimulator = TypingSimulator;
+    }
 })();

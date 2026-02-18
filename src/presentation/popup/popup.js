@@ -23,7 +23,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 		'importProgressBar', 'importPercentage', 'importCount', 'importProgress',
 		'participantMapping', 'importSenderSelect', 'importContactSelect',
 		'viewWeeklyReportBtn', 'shareProfileBtn', 'importProfileBtn',
-		'apiKeyGroq', 'apiKeyGemini', 'apiKeyOpenRouter', 'apiKeyHuggingFace', 'saveApiKeysBtn'
+		'apiKeyGroq', 'apiKeyGemini', 'apiKeyOpenRouter', 'apiKeyHuggingFace', 'saveApiKeysBtn',
+		'privacyLink', 'supportLink'
 	];
 
 	const els = {};
@@ -98,6 +99,21 @@ document.addEventListener('DOMContentLoaded', async () => {
 				saveSettings();
 				utils.showNotification('Settings saved', 'success');
 			}, 1000);
+		}
+
+		// 4. Compliance Link Handlers
+		if (els.privacyLink) {
+			els.privacyLink.addEventListener('click', (e) => {
+				e.preventDefault();
+				utils.showNotification('Please see PRIVACY_POLICY.md in the extension folder.', 'info');
+			});
+		}
+
+		if (els.supportLink) {
+			els.supportLink.addEventListener('click', (e) => {
+				e.preventDefault();
+				utils.showNotification('Support available at support@personasync.ai', 'info');
+			});
 		}
 
 		// Identity Linking and Tuning UI (moved from a module or intended for main scope)

@@ -11,17 +11,19 @@
         "https://web.whatsapp.com/*",
         "https://discord.com/*",
         "https://chat.google.com/*",
+        "https://mail.google.com/chat/*",
+        "https://www.google.com/chat/*",
         "https://www.instagram.com/*"
     ],
     "web_accessible_resources": [
         {
             "resources": [
                 "logo.png",
-                "src/infrastructure/dom/MutationObserver.js",
-                "src/infrastructure/dom/DOMSimulator.js",
-                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
-                "src/ui/content/features/AttachmentUI.js",
-                "src/ui/content/css/discord-enhanced-selectors.css"
+                "src/infrastructure/browser/dom/MutationObserver.js",
+                "src/infrastructure/browser/dom/DOMSimulator.js",
+                "src/infrastructure/platform/observers/EnhancedMessageObserverFixed.js",
+                "src/presentation/content/features/AttachmentUI.js",
+                "src/presentation/content/css/discord-enhanced-selectors.css"
             ],
             "matches": [
                 "<all_urls>"
@@ -39,18 +41,18 @@
             "js": [
                 "src/shared/utils/RecoveryHandler.js",
                 "src/shared/utils/BaseErrorBoundary.js",
-                "src/infrastructure/dom/MutationObserver.js",
-                "src/domain/personality/TypingSimulator.js",
-                "src/infrastructure/dom/DOMSimulator.js",
-                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
-                "src/ui/content/features/ApprovalModal.js",
-                "src/ui/content/features/ApprovalService.js",
-                "src/ui/content/features/SuggestionManager.js",
-                "src/ui/content/features/AttachmentUI.js",
-                "src/domain/detection/adapters/PlatformAdapter.js",
-                "src/domain/detection/adapters/WhatsAppAdapter.js",
+                "src/infrastructure/browser/dom/MutationObserver.js",
+                "src/core/personality/TypingSimulator.js",
+                "src/infrastructure/browser/dom/DOMSimulator.js",
+                "src/infrastructure/platform/observers/EnhancedMessageObserverFixed.js",
+                "src/presentation/content/features/ApprovalModal.js",
+                "src/presentation/content/features/ApprovalService.js",
+                "src/presentation/content/features/SuggestionManager.js",
+                "src/presentation/content/features/AttachmentUI.js",
+                "src/infrastructure/platform/adapters/PlatformAdapter.js",
+                "src/infrastructure/platform/adapters/WhatsAppAdapter.js",
                 "src/shared/utils/HealthMonitor.js",
-                "src/domain/detection/PlatformController.js"
+                "src/infrastructure/platform/PlatformController.js"
             ],
             "run_at": "document_end"
         },
@@ -62,45 +64,47 @@
             "js": [
                 "src/shared/utils/RecoveryHandler.js",
                 "src/shared/utils/BaseErrorBoundary.js",
-                "src/shared/config/EnvLoader.js",
+                "src/infrastructure/browser/config/EnvLoader.js",
                 "src/shared/utils/ConversationHelpers.js",
-                "src/infrastructure/dom/MutationObserver.js",
-                "src/domain/personality/TypingSimulator.js",
-                "src/infrastructure/dom/DOMSimulator.js",
-                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
-                "src/ui/content/features/ApprovalModal.js",
-                "src/ui/content/features/ApprovalService.js",
-                "src/ui/content/features/SuggestionManager.js",
-                "src/ui/content/features/AttachmentUI.js",
-                "src/domain/detection/adapters/PlatformAdapter.js",
-                "src/domain/detection/adapters/DiscordAdapter.js",
+                "src/infrastructure/browser/dom/MutationObserver.js",
+                "src/core/personality/TypingSimulator.js",
+                "src/infrastructure/browser/dom/DOMSimulator.js",
+                "src/infrastructure/platform/observers/EnhancedMessageObserverFixed.js",
+                "src/presentation/content/features/ApprovalModal.js",
+                "src/presentation/content/features/ApprovalService.js",
+                "src/presentation/content/features/SuggestionManager.js",
+                "src/presentation/content/features/AttachmentUI.js",
+                "src/infrastructure/platform/adapters/PlatformAdapter.js",
+                "src/infrastructure/platform/adapters/DiscordAdapter.js",
                 "src/shared/utils/HealthMonitor.js",
-                "src/domain/detection/PlatformController.js",
-                "src/ui/content/integrations/DiscordFlowManager.js"
+                "src/infrastructure/platform/PlatformController.js",
+                "src/presentation/content/integrations/DiscordFlowManager.js"
             ],
             "run_at": "document_end"
         },
         {
             "matches": [
-                "https://chat.google.com/*"
+                "https://chat.google.com/*",
+                "https://mail.google.com/chat/*",
+                "https://www.google.com/chat/*"
             ],
             "js": [
                 "src/shared/utils/RecoveryHandler.js",
                 "src/shared/utils/BaseErrorBoundary.js",
-                "src/shared/config/EnvLoader.js",
+                "src/infrastructure/browser/config/EnvLoader.js",
                 "src/shared/utils/ConversationHelpers.js",
-                "src/infrastructure/dom/MutationObserver.js",
-                "src/domain/personality/TypingSimulator.js",
-                "src/infrastructure/dom/DOMSimulator.js",
-                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
-                "src/ui/content/features/ApprovalModal.js",
-                "src/ui/content/features/ApprovalService.js",
-                "src/ui/content/features/SuggestionManager.js",
-                "src/ui/content/features/AttachmentUI.js",
-                "src/domain/detection/adapters/PlatformAdapter.js",
-                "src/domain/detection/adapters/GoogleChatAdapter.js",
+                "src/infrastructure/browser/dom/MutationObserver.js",
+                "src/core/personality/TypingSimulator.js",
+                "src/infrastructure/browser/dom/DOMSimulator.js",
+                "src/infrastructure/platform/observers/EnhancedMessageObserverFixed.js",
+                "src/presentation/content/features/ApprovalModal.js",
+                "src/presentation/content/features/ApprovalService.js",
+                "src/presentation/content/features/SuggestionManager.js",
+                "src/presentation/content/features/AttachmentUI.js",
+                "src/infrastructure/platform/adapters/PlatformAdapter.js",
+                "src/infrastructure/platform/adapters/GoogleChatAdapter.js",
                 "src/shared/utils/HealthMonitor.js",
-                "src/domain/detection/PlatformController.js"
+                "src/infrastructure/platform/PlatformController.js"
             ],
             "run_at": "document_idle"
         },
@@ -111,24 +115,24 @@
             "js": [
                 "src/shared/utils/RecoveryHandler.js",
                 "src/shared/utils/BaseErrorBoundary.js",
-                "src/infrastructure/dom/MutationObserver.js",
-                "src/domain/personality/TypingSimulator.js",
-                "src/infrastructure/dom/DOMSimulator.js",
-                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
-                "src/ui/content/features/ApprovalModal.js",
-                "src/ui/content/features/ApprovalService.js",
-                "src/ui/content/features/SuggestionManager.js",
-                "src/ui/content/features/AttachmentUI.js",
-                "src/domain/detection/adapters/PlatformAdapter.js",
-                "src/domain/detection/adapters/InstagramAdapter.js",
+                "src/infrastructure/browser/dom/MutationObserver.js",
+                "src/core/personality/TypingSimulator.js",
+                "src/infrastructure/browser/dom/DOMSimulator.js",
+                "src/infrastructure/platform/observers/EnhancedMessageObserverFixed.js",
+                "src/presentation/content/features/ApprovalModal.js",
+                "src/presentation/content/features/ApprovalService.js",
+                "src/presentation/content/features/SuggestionManager.js",
+                "src/presentation/content/features/AttachmentUI.js",
+                "src/infrastructure/platform/adapters/PlatformAdapter.js",
+                "src/infrastructure/platform/adapters/InstagramAdapter.js",
                 "src/shared/utils/HealthMonitor.js",
-                "src/domain/detection/PlatformController.js"
+                "src/infrastructure/platform/PlatformController.js"
             ],
             "run_at": "document_idle"
         }
     ],
     "action": {
-        "default_popup": "src/ui/popup/popup.html",
+        "default_popup": "src/presentation/popup/popup.html",
         "default_title": "PersonaSync AI",
         "default_icon": "logo.png"
     },

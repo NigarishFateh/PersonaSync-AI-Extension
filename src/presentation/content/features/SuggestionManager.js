@@ -228,7 +228,7 @@ class SuggestionManager {
                 <span style="width: 4px; height: 4px; background: #7c5cff; border-radius: 50%; animation: ps-blink 1.4s infinite 0.2s;"></span>
                 <span style="width: 4px; height: 4px; background: #7c5cff; border-radius: 50%; animation: ps-blink 1.4s infinite 0.4s;"></span>
             </div>
-            <span style="letter-spacing: 0.3px;">AI Simulation active...</span>
+            <span style="letter-spacing: 0.3px; color: #6366F1; font-weight: 600;">Syncing...</span>
         `;
         document.body.appendChild(indicator);
     }

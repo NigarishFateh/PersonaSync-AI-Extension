@@ -85,13 +85,23 @@
             this.isScanning = true;
 
             try {
-                // Optimization: Dynamic narrower root search
+                // Optimization: Dynamic narrower root search for Google Chat
                 if (!this.chatContainer || !this.chatContainer.isConnected) {
-                    this.chatContainer = document.querySelector('[data-list-id="chat-messages"]') ||
-                        document.querySelector('[data-testid="conversation-panel-messages"]') ||
-                        document.querySelector('[role="main"]') ||
-                        document.querySelector('[class*="chat"]') ||
-                        document.body;
+                    if (this.config.platform === 'google_chat') {
+                        this.chatContainer = document.querySelector('[data-test-id="chat-messages"]') ||
+                            document.querySelector('[data-test-id="conversation-panel"]') ||
+                            document.querySelector('div[jsname="a3kYub"]') ||
+                            document.querySelector('[role="main"]') ||
+                            document.querySelector('[class*="chat-messages"]') ||
+                            document.querySelector('[class*="conversation"]') ||
+                            document.body;
+                    } else {
+                        this.chatContainer = document.querySelector('[data-list-id="chat-messages"]') ||
+                            document.querySelector('[data-testid="conversation-panel-messages"]') ||
+                            document.querySelector('[role="main"]') ||
+                            document.querySelector('[class*="chat"]') ||
+                            document.body;
+                    }
                 }
 
                 const root = this.chatContainer;
