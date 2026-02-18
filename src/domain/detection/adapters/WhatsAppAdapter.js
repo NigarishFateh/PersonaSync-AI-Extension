@@ -179,14 +179,21 @@
                 header.querySelector('[title]');
 
             if (titleNode) {
-                const title = titleNode.getAttribute('title') || titleNode.textContent;
+                const title = (titleNode.getAttribute('title') || titleNode.textContent || '').trim();
+                const normalizedTitle = title.toLowerCase();
                 const ignoredTitles = [
-                    'WhatsApp', 'Status', 'Chats', 'Contact info',
-                    'click here for contact info', 'Profile photo', 'Search'
+                    'whatsapp', 'status', 'chats', 'contact info',
+                    'click here for contact info', 'profile photo', 'search',
+                    'profile details', 'recording audio', 'media, links and docs',
+                    'starred messages', 'disappearing messages', 'notifications',
+                    'mute notifications', 'encryption', 'group info'
                 ];
 
-                if (title && title.trim() && !ignoredTitles.some(t => title.trim().toLowerCase().includes(t.toLowerCase()))) {
-                    this.lastKnownContact = title.trim();
+                const looksLikeUiPanel = ignoredTitles.some(t => normalizedTitle.includes(t));
+                const tooGeneric = normalizedTitle.length < 2 || normalizedTitle === 'you';
+
+                if (title && !looksLikeUiPanel && !tooGeneric) {
+                    this.lastKnownContact = title;
                     return this.lastKnownContact;
                 }
             }

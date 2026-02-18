@@ -13,8 +13,6 @@ out/
 *.tsbuildinfo
 
 # ===== Environment & Secrets =====
-.env
-.env.local
 .env.*.local
 *.env
 
@@ -32,7 +30,6 @@ desktop.ini
 *.lnk
 
 # ===== VS Code =====
-.vscode/
 .history/
 
 # ===== Chrome Extension =====
@@ -133,3 +130,4 @@ VERIFICATION_REPORT.md
 !manifest.json
 !package.json
 !.gitignore
+config.bat

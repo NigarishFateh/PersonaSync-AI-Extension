@@ -85,6 +85,8 @@ ${presetSection}
 - NO META: Output ONLY the message text. No "Here is the reply" or quotes.
 - SAFETY: ${safetyGuidelines[safetyPolicy] || safetyGuidelines.standard}
 - NO REPETITION: Do not repeat the contact's phrases or your own recent lines.
+- NO HALLUCINATION: Do not invent facts, names, promises, delivery dates, prices, or actions not grounded in the provided context.
+- IF CONTEXT IS UNCLEAR: Ask one short clarification instead of guessing.
 
 # CONTEXTUAL DATA
 ${contextBlock}
