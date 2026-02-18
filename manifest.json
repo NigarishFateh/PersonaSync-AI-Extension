@@ -21,7 +21,7 @@
                 "logo.png",
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/infrastructure/dom/DOMSimulator.js",
-                "src/infrastructure/platform/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
                 "src/ui/content/features/AttachmentUI.js",
                 "src/ui/content/css/discord-enhanced-selectors.css"
             ],
@@ -44,15 +44,15 @@
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/domain/personality/TypingSimulator.js",
                 "src/infrastructure/dom/DOMSimulator.js",
-                "src/infrastructure/platform/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
                 "src/ui/content/features/ApprovalModal.js",
                 "src/ui/content/features/ApprovalService.js",
                 "src/ui/content/features/SuggestionManager.js",
                 "src/ui/content/features/AttachmentUI.js",
-                "src/infrastructure/platform/adapters/PlatformAdapter.js",
-                "src/infrastructure/platform/adapters/WhatsAppAdapter.js",
+                "src/domain/detection/adapters/PlatformAdapter.js",
+                "src/domain/detection/adapters/WhatsAppAdapter.js",
                 "src/shared/utils/HealthMonitor.js",
-                "src/infrastructure/platform/PlatformController.js"
+                "src/domain/detection/PlatformController.js"
             ],
             "run_at": "document_end"
         },
@@ -69,15 +69,15 @@
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/domain/personality/TypingSimulator.js",
                 "src/infrastructure/dom/DOMSimulator.js",
-                "src/infrastructure/platform/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
                 "src/ui/content/features/ApprovalModal.js",
                 "src/ui/content/features/ApprovalService.js",
                 "src/ui/content/features/SuggestionManager.js",
                 "src/ui/content/features/AttachmentUI.js",
-                "src/infrastructure/platform/adapters/PlatformAdapter.js",
-                "src/infrastructure/platform/adapters/DiscordAdapter.js",
+                "src/domain/detection/adapters/PlatformAdapter.js",
+                "src/domain/detection/adapters/DiscordAdapter.js",
                 "src/shared/utils/HealthMonitor.js",
-                "src/infrastructure/platform/PlatformController.js",
+                "src/domain/detection/PlatformController.js",
                 "src/ui/content/integrations/DiscordFlowManager.js"
             ],
             "run_at": "document_end"
@@ -96,15 +96,15 @@
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/domain/personality/TypingSimulator.js",
                 "src/infrastructure/dom/DOMSimulator.js",
-                "src/infrastructure/platform/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
                 "src/ui/content/features/ApprovalModal.js",
                 "src/ui/content/features/ApprovalService.js",
                 "src/ui/content/features/SuggestionManager.js",
                 "src/ui/content/features/AttachmentUI.js",
-                "src/infrastructure/platform/adapters/PlatformAdapter.js",
-                "src/infrastructure/platform/adapters/GoogleChatAdapter.js",
+                "src/domain/detection/adapters/PlatformAdapter.js",
+                "src/domain/detection/adapters/GoogleChatAdapter.js",
                 "src/shared/utils/HealthMonitor.js",
-                "src/infrastructure/platform/PlatformController.js"
+                "src/domain/detection/PlatformController.js"
             ],
             "run_at": "document_idle"
         },
@@ -118,15 +118,15 @@
                 "src/infrastructure/dom/MutationObserver.js",
                 "src/domain/personality/TypingSimulator.js",
                 "src/infrastructure/dom/DOMSimulator.js",
-                "src/infrastructure/platform/observers/EnhancedMessageObserverFixed.js",
+                "src/ui/content/observers/EnhancedMessageObserverFixed.js",
                 "src/ui/content/features/ApprovalModal.js",
                 "src/ui/content/features/ApprovalService.js",
                 "src/ui/content/features/SuggestionManager.js",
                 "src/ui/content/features/AttachmentUI.js",
-                "src/infrastructure/platform/adapters/PlatformAdapter.js",
-                "src/infrastructure/platform/adapters/InstagramAdapter.js",
+                "src/domain/detection/adapters/PlatformAdapter.js",
+                "src/domain/detection/adapters/InstagramAdapter.js",
                 "src/shared/utils/HealthMonitor.js",
-                "src/infrastructure/platform/PlatformController.js"
+                "src/domain/detection/PlatformController.js"
             ],
             "run_at": "document_idle"
         }
