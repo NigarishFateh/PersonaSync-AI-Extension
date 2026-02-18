@@ -1,5 +1,6 @@
 importScripts('../../shared/constants/StorageSchema.js');
 importScripts('../../shared/config/EnvLoader.js');
+
 importScripts('../../shared/utils/ScrubbingUtils.js');
 importScripts('../../infrastructure/network/CircuitBreaker.js');
 importScripts('../../infrastructure/security/InputSanitizer.js');
@@ -9,6 +10,7 @@ importScripts('../../infrastructure/network/AIClient.js');
 importScripts('../../domain/ai/LiteEngine.js');
 importScripts('../../infrastructure/persistence/ChatDatabase.js');
 importScripts('../../shared/utils/ConversationHelpers.js');
+importScripts('../../domain/importers/LanguageDetector.js');
 importScripts('../../domain/personality/PersonalityEngine.js');
 importScripts('../../domain/personality/EnhancedPersonalityEngine.js');
 importScripts('../../domain/personality/StyleFeatureExtractor.js');

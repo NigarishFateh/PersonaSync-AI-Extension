@@ -19,7 +19,13 @@ class Humanizer {
             'thanks': 'thx',
             'nothing': 'nothin',
             'going': 'goin',
-            'doing': 'doin'
+            'doing': 'doin',
+            'nahi': 'nai',
+            'thik': 'theek',
+            'acha': 'achha',
+            'mein': 'main',
+            'rha': 'raha',
+            'kr': 'kar'
         };
     }
 

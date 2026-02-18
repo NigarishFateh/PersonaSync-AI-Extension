@@ -1,15 +1,9 @@
 /**
  * PersonaSync AI - Language Detector for Roman Urdu
  * Detects and analyzes language patterns in messages
- * 
- * Features:
- * - Roman Urdu detection ≥90% accuracy
- * - Language ratio calculation (English, Roman Urdu, Mixed)
- * - Code-switching detection
- * - Prompt recommendations for AI
  */
 
-class LanguageDetector {
+class PersonaSyncLangUtility {
     constructor() {
         // Common Roman Urdu words (high-frequency, unambiguous)
         this.romanUrduKeywords = [
@@ -85,18 +79,15 @@ class LanguageDetector {
 
     /**
      * Detect language of a single message
-     * @param {string} text 
-     * @returns {Object} { language: 'roman_urdu'|'english'|'mixed', confidence: 0-1 }
      */
     detectLanguage(text) {
         if (!text || typeof text !== 'string' || text.trim().length === 0) {
             return { language: 'unknown', confidence: 0 };
         }
 
-        // Normalize text
         const normalized = text.toLowerCase()
-            .replace(/[^\w\s]/g, ' ')  // Remove punctuation
-            .replace(/\s+/g, ' ')       // Normalize spaces
+            .replace(/[^\w\s]/g, ' ')
+            .replace(/\s+/g, ' ')
             .trim();
 
         const words = normalized.split(' ').filter(w => w.length > 0);
@@ -105,66 +96,38 @@ class LanguageDetector {
             return { language: 'unknown', confidence: 0 };
         }
 
-        // Count Roman Urdu and English words
         let romanUrduCount = 0;
         let englishCount = 0;
 
         words.forEach(word => {
-            if (this.romanUrduKeywords.includes(word)) {
-                romanUrduCount++;
-            }
-            if (this.englishIndicators.includes(word)) {
-                englishCount++;
-            }
+            if (this.romanUrduKeywords.includes(word)) romanUrduCount++;
+            if (this.englishIndicators.includes(word)) englishCount++;
         });
 
         const romanUrduRatio = romanUrduCount / words.length;
         const englishRatio = englishCount / words.length;
 
-        // Classification logic
-        // High Roman Urdu presence
         if (romanUrduRatio > 0.25) {
-            return {
-                language: 'roman_urdu',
-                confidence: Math.min(romanUrduRatio * 2.5, 1)
-            };
+            return { language: 'roman_urdu', confidence: Math.min(romanUrduRatio * 2.5, 1) };
         }
 
-        // Mixed language (both present)
         if (romanUrduRatio > 0.1 && englishRatio > 0.1) {
-            return {
-                language: 'mixed',
-                confidence: (romanUrduRatio + englishRatio) / 2
-            };
+            return { language: 'mixed', confidence: (romanUrduRatio + englishRatio) / 2 };
         }
 
-        // Moderate Roman Urdu
         if (romanUrduRatio > 0.08) {
-            return {
-                language: 'mixed',
-                confidence: romanUrduRatio * 3
-            };
+            return { language: 'mixed', confidence: romanUrduRatio * 3 };
         }
 
-        // High English presence
         if (englishRatio > 0.2) {
-            return {
-                language: 'english',
-                confidence: Math.min(englishRatio * 2, 1)
-            };
+            return { language: 'english', confidence: Math.min(englishRatio * 2, 1) };
         }
 
-        // Default to English if no clear indicators
-        return {
-            language: 'english',
-            confidence: 0.5
-        };
+        return { language: 'english', confidence: 0.5 };
     }
 
     /**
      * Analyze language profile across multiple messages
-     * @param {Array<Object>} messages - Array of message objects with 'message' or 'content' field
-     * @returns {Object} Language profile statistics
      */
     analyzeLanguageProfile(messages) {
         if (!Array.isArray(messages) || messages.length === 0) {
@@ -184,7 +147,7 @@ class LanguageDetector {
         let mixedCount = 0;
 
         messages.forEach(msg => {
-            const text = msg.message || msg.content || '';
+            const text = msg.message || msg.content || msg.text || '';
             const detection = this.detectLanguage(text);
 
             if (detection.language === 'english') englishCount++;
@@ -197,7 +160,6 @@ class LanguageDetector {
         const romanUrduRatio = romanUrduCount / total;
         const mixedRatio = mixedCount / total;
 
-        // Determine dominant language
         let dominant = 'english';
         let maxRatio = englishRatio;
 
@@ -210,97 +172,55 @@ class LanguageDetector {
             maxRatio = mixedRatio;
         }
 
-        // Calculate overall confidence
-        const confidence = maxRatio;
-
         return {
             dominant,
             englishRatio: parseFloat(englishRatio.toFixed(3)),
             romanUrduRatio: parseFloat(romanUrduRatio.toFixed(3)),
             mixedRatio: parseFloat(mixedRatio.toFixed(3)),
-            confidence: parseFloat(confidence.toFixed(3)),
+            confidence: parseFloat(maxRatio.toFixed(3)),
             sampleSize: total,
-            recommendation: this.getLanguageRecommendation(dominant, confidence, romanUrduRatio, mixedRatio)
+            recommendation: this.getLanguageRecommendation(dominant, maxRatio, romanUrduRatio, mixedRatio)
         };
     }
 
-    /**
-     * Get recommendation for prompt injection
-     * @param {string} dominant - Dominant language
-     * @param {number} confidence - Confidence score
-     * @param {number} romanUrduRatio - Roman Urdu ratio
-     * @param {number} mixedRatio - Mixed language ratio
-     * @returns {string} Prompt recommendation
-     */
     getLanguageRecommendation(dominant, confidence, romanUrduRatio, mixedRatio) {
-        // High Roman Urdu usage
         if (dominant === 'roman_urdu' && confidence > 0.6) {
             return 'User primarily writes in Roman Urdu. AI MUST respond in Roman Urdu, NOT English or Urdu script.';
         }
-
-        // Moderate Roman Urdu with high mixed
         if (dominant === 'roman_urdu' && romanUrduRatio > 0.3) {
             return 'User frequently uses Roman Urdu. AI should prefer Roman Urdu responses and match user\'s language style.';
         }
-
-        // High code-switching
         if (dominant === 'mixed' && confidence > 0.4) {
             return 'User code-switches between English and Roman Urdu. AI should match the language of the incoming message.';
         }
-
-        // Some Roman Urdu presence
         if (romanUrduRatio > 0.15 || mixedRatio > 0.2) {
             return 'User occasionally uses Roman Urdu. AI should detect and respond in Roman Urdu when user writes in Roman Urdu.';
         }
-
-        // Primarily English
         return 'User primarily writes in English. AI should respond in English unless message is in Roman Urdu.';
     }
 
-    /**
-     * Extract common Roman Urdu phrases from messages
-     * @param {Array<Object>} messages 
-     * @param {number} minFrequency - Minimum frequency (default: 2)
-     * @returns {Array<string>} Top Roman Urdu phrases
-     */
     extractRomanUrduPhrases(messages, minFrequency = 2) {
-        if (!Array.isArray(messages) || messages.length === 0) {
-            return [];
-        }
-
+        if (!Array.isArray(messages) || messages.length === 0) return [];
         const phraseFreq = {};
 
         messages.forEach(msg => {
-            const text = (msg.message || msg.content || '').toLowerCase();
+            const text = (msg.message || msg.content || msg.text || '').toLowerCase();
             const words = text.replace(/[^\w\s]/g, ' ').split(/\s+/).filter(w => w.length > 0);
 
-            // Extract 2-word and 3-word phrases containing Roman Urdu
             for (let i = 0; i < words.length - 1; i++) {
-                // 2-word phrases
                 const phrase2 = `${words[i]} ${words[i + 1]}`;
-                const hasRomanUrdu2 = this.romanUrduKeywords.some(kw =>
-                    phrase2.includes(kw)
-                );
-
-                if (hasRomanUrdu2) {
+                if (this.romanUrduKeywords.some(kw => phrase2.includes(kw))) {
                     phraseFreq[phrase2] = (phraseFreq[phrase2] || 0) + 1;
                 }
-
-                // 3-word phrases
                 if (i < words.length - 2) {
                     const phrase3 = `${words[i]} ${words[i + 1]} ${words[i + 2]}`;
-                    const hasRomanUrdu3 = this.romanUrduKeywords.some(kw =>
-                        phrase3.includes(kw)
-                    );
-
-                    if (hasRomanUrdu3) {
+                    if (this.romanUrduKeywords.some(kw => phrase3.includes(kw))) {
                         phraseFreq[phrase3] = (phraseFreq[phrase3] || 0) + 1;
                     }
                 }
             }
         });
 
-        // Filter by frequency and sort
         return Object.entries(phraseFreq)
             .filter(([phrase, count]) => count >= minFrequency)
             .sort((a, b) => b[1] - a[1])
@@ -308,18 +228,13 @@ class LanguageDetector {
             .map(entry => entry[0]);
     }
 
-    /**
-     * Get detailed language breakdown for debugging
-     * @param {Array<Object>} messages 
-     * @returns {Object} Detailed breakdown
-     */
     getDetailedBreakdown(messages) {
         if (!Array.isArray(messages) || messages.length === 0) {
             return { samples: [], totalWords: 0, romanUrduWords: 0, englishWords: 0 };
         }
 
         const samples = messages.slice(0, 10).map(msg => {
-            const text = msg.message || msg.content || '';
+            const text = msg.message || msg.content || msg.text || '';
             const detection = this.detectLanguage(text);
             return {
                 text: text.substring(0, 50) + (text.length > 50 ? '...' : ''),
@@ -333,7 +248,7 @@ class LanguageDetector {
         let englishWords = 0;
 
         messages.forEach(msg => {
-            const text = (msg.message || msg.content || '').toLowerCase();
+            const text = (msg.message || msg.content || msg.text || '').toLowerCase();
             const words = text.replace(/[^\w\s]/g, ' ').split(/\s+/).filter(w => w.length > 0);
             totalWords += words.length;
 
@@ -348,8 +263,8 @@ class LanguageDetector {
             totalWords,
             romanUrduWords,
             englishWords,
-            romanUrduPercentage: ((romanUrduWords / totalWords) * 100).toFixed(2),
-            englishPercentage: ((englishWords / totalWords) * 100).toFixed(2)
+            romanUrduPercentage: ((romanUrduWords / (totalWords || 1)) * 100).toFixed(2),
+            englishPercentage: ((englishWords / (totalWords || 1)) * 100).toFixed(2)
         };
     }
 }
@@ -357,15 +272,15 @@ class LanguageDetector {
 // Export for service worker and popup
 (function () {
     const globalScope = (typeof self !== 'undefined' &&
-        (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window'))
+        (self.constructor.name === 'ServiceWorkerGlobalScope' || self.constructor.name === 'Window' || !!self.importScripts))
         ? self : (typeof window !== 'undefined' ? window : globalThis);
 
     if (globalScope) {
-        globalScope.LanguageDetector = LanguageDetector;
-        console.log('PersonaSync AI: Language Detector loaded');
+        globalScope.PersonaSyncLangUtility = PersonaSyncLangUtility;
+        console.log('PersonaSync AI: Language Utility loaded');
     }
 
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = LanguageDetector;
+        module.exports = PersonaSyncLangUtility;
     }
 })();

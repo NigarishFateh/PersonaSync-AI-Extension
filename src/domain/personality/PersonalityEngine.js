@@ -5,8 +5,20 @@
 
 class PersonalityEngine {
     constructor() {
-        this.slangList = ['lol', 'lmao', 'brb', 'idk', 'omw', 'nvm', 'tbh', 'imo', 'btw', 'rn', 'afaik', 'fyi', 'haha', 'hmm', 'uh', 'ah', 'ok', 'okay', 'yep', 'yeah', 'nah', 'pk', 'k', 'sry', 'plz', 'pls'];
-        this.formalMarkers = ['sincere', 'sincerely', 'regard', 'regards', 'kindly', 'please', 'thank', 'thanks', 'apologies', 'furthermore', 'nevertheless', 'dear', 'respected', 'appreciate', 'confirmed'];
+        this.slangList = ['lol', 'lmao', 'brb', 'idk', 'omw', 'nvm', 'tbh', 'imo', 'btw', 'rn', 'afaik', 'fyi', 'haha', 'hmm', 'uh', 'ah', 'ok', 'okay', 'yep', 'yeah', 'nah', 'pk', 'k', 'sry', 'plz', 'pls',
+            'yaar', 'bhai', 'hey', 'hi', 'chal', 'abe', 'oye', 'kya', 'nai', 'thik', 'sahi', 'bas', 'abi', 'kr', 'rha'];
+        this.formalMarkers = ['sincere', 'sincerely', 'regard', 'regards', 'kindly', 'please', 'thank', 'thanks', 'apologies', 'furthermore', 'nevertheless', 'dear', 'respected', 'appreciate', 'confirmed',
+            'shukriya', 'ji', 'jee', 'janab', 'sahib', 'request', 'regards'];
+
+        // Lazy-load LanguageDetector
+        this._languageDetector = null;
+    }
+
+    get languageDetector() {
+        if (!this._languageDetector && typeof PersonaSyncLangUtility !== 'undefined') {
+            this._languageDetector = new PersonaSyncLangUtility();
+        }
+        return this._languageDetector;
     }
 
     /**
@@ -121,6 +133,12 @@ class PersonalityEngine {
             .slice(0, 15)
             .map(entry => entry[0]);
 
+        // Language Detection Integration
+        let languageProfile = null;
+        if (this.languageDetector) {
+            languageProfile = this.languageDetector.analyzeLanguageProfile(outgoingMessages);
+        }
+
         const profileData = {
             stats: {
                 msgCount,
@@ -133,7 +151,7 @@ class PersonalityEngine {
             traits: {
                 lengthPreference: this.getLenPref(totalLength / msgCount),
                 emojiUsage: this.getEmojiUsageLevel(emojiCount / msgCount),
-                tone: this.calculateTone(formalCount, slangCount, totalWords),
+                tone: this.calculateTone(formalCount, slangCount, totalWords, languageProfile),
                 punctuationHabit: this.getPunctuationHabit(exclamationCount / msgCount, dotDotDotCount / msgCount),
                 caseStyle: (lowercaseStartCount / msgCount) > 0.6 ? 'relaxed' : 'standard',
                 grammarStyle: this.getGrammarStyle(outgoingMessages),
@@ -141,9 +159,11 @@ class PersonalityEngine {
                 voiceImitation: this.detectVoicePattern(outgoingMessages)
             },
             commonPhrases,
+            language: languageProfile,
             emotionalTone: this.estimateTone(outgoingMessages),
             timing: timingStats,
             category: profile?.category || 'other',
+            examples: this.extractExamples(outgoingMessages),
             feedbackNote,
             lastAnalyzed: Date.now()
         };
@@ -242,8 +262,15 @@ class PersonalityEngine {
         return habits.length > 0 ? habits.join(', ') : 'standard';
     }
 
-    calculateTone(formal, slang, total) {
-        const score = 0.5 + (formal * 2 / (total || 1)) - (slang * 2 / (total || 1));
+    calculateTone(formal, slang, total, languageProfile = null) {
+        // Boost informal score if language is Roman Urdu or has high mixed ratio
+        // Many Roman Urdu informalities don't match the English list
+        let slangBoost = 0;
+        if (languageProfile && (languageProfile.dominant === 'roman_urdu' || languageProfile.romanUrduRatio > 0.3)) {
+            slangBoost = 0.2; // Significant informal boost for Roman Urdu users
+        }
+
+        const score = 0.5 + (formal * 2 / (total || 1)) - (slang * 2 / (total || 1)) - slangBoost;
         if (score > 0.6) return 'formal/professional';
         if (score < 0.4) return 'casual/informal';
         return 'neutral/balanced';
@@ -306,8 +333,15 @@ class PersonalityEngine {
      * Generate a human-readable style summary for the LLM injection
      */
     generateSummary(profile) {
-        const { traits, commonPhrases, feedbackNote, category } = profile;
+        const { traits, commonPhrases, feedbackNote, category, language } = profile;
         const prefix = feedbackNote ? `${feedbackNote} ` : "";
+
+        // Language Hint
+        let languageHeader = "";
+        if (language && language.dominant !== 'english' && language.confidence > 0.3) {
+            languageHeader = `[LANGUAGE: ${language.dominant.toUpperCase()}] ${language.recommendation}\n`;
+        }
+
         const phrasesText = commonPhrases.length > 0 ? `Commonly uses phrases like: "${commonPhrases.slice(0, 3).join('", "')}".` : '';
         const emojisText = (traits.preferredEmojis && traits.preferredEmojis.length > 0) ? `Regularly uses these emojis: ${traits.preferredEmojis.join(' ')}.` : '';
 
@@ -328,6 +362,7 @@ class PersonalityEngine {
         }
 
         return prefix +
+            languageHeader +
             `RELATIONSHIP CONTEXT: ${categoryHint}\n` +
             `User style: ${traits.tone} and ${traits.lengthPreference}. ` +
             `Grammar: ${traits.grammarStyle}. ` +
@@ -336,6 +371,21 @@ class PersonalityEngine {
             `Sentence casing: ${traits.caseStyle}. ` +
             voiceHint + " " +
             phrasesText;
+    }
+
+    /**
+     * Extract 3-5 representative outgoing messages as style examples
+     * Priority: Messages with emojis, medium length, or characteristic slang
+     */
+    extractExamples(messages) {
+        if (!messages || messages.length === 0) return [];
+
+        // Pick unique-ish messages
+        const unique = Array.from(new Set(messages.map(m => (m.message || m.text || '').trim())))
+            .filter(t => t.length > 5 && t.length < 100);
+
+        // Return 5 random but decent ones
+        return unique.slice(-5);
     }
 
     /**

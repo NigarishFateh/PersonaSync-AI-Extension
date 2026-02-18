@@ -32,12 +32,17 @@ class MoodAnalyzer {
             },
             // Neutral indicators
             neutral: {
-                words: ['ok', 'okay', 'alright', 'sure', 'yes', 'no', 'maybe', 'hmm', 'interesting', 'cool', 'nice', 'fine', 'good', 'bad'],
+                words: ['ok', 'okay', 'alright', 'sure', 'yes', 'no', 'maybe', 'hmm', 'interesting', 'cool', 'nice', 'fine', 'good', 'bad', 'sahi', 'ji', 'haan', 'theek', 'acha'],
                 emojis: ['👍', '👎', '🤔', '🙂', '😐', '🤷'],
                 patterns: [],
                 weight: 1.0
             }
         };
+
+        // Add Roman Urdu equivalents to existing categories
+        this.MOOD_WEIGHTS.happy.words.push('khush', 'mazay', 'maza', 'zabar', 'wah', 'shakal', 'pyara', 'jaan', 'haye');
+        this.MOOD_WEIGHTS.busy.words.push('masroof', 'kaam', 'baad', 'busy', 'meeting', 'bahar');
+        this.MOOD_WEIGHTS.serious.words.push('zaruri', 'import', 'masla', 'pareshan', 'urgent', 'kaam');
     }
 
     /**

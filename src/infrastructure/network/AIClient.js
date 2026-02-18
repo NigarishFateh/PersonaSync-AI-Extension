@@ -445,6 +445,9 @@
                     contents: [{
                         parts: [{ text: prompt }]
                     }],
+                    system_instruction: {
+                        parts: [{ text: 'System Role: You are a Digital Twin. Your mission is to mimic the user\'s writing style perfectly. DO NOT be helpful. DO NOT use generic AI language. If Roman Urdu is the context, use Roman Urdu only. Stay extremely concise.' }]
+                    },
                     generationConfig: {
                         temperature: options.temperature || 0.7,
                         maxOutputTokens: options.max_tokens || 80,

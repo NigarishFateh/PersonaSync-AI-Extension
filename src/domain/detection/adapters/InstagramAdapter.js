@@ -21,6 +21,10 @@
             return this.config.selectors;
         }
 
+        isAppPage() {
+            return window.location.pathname.startsWith('/direct/t/');
+        }
+
         getPollInterval() {
             return this.config.pollInterval;
         }
@@ -86,7 +90,7 @@
                     'section[role="main"] [contenteditable="true"]',
                     'div[class*="compose"] [contenteditable="true"]'
                 ];
-                
+
                 for (const sel of inputSelectors) {
                     const found = window.PersonaSyncObserver?.querySelectorAllDeep?.(sel, root) || [];
                     if (found.length > 0) {
@@ -96,7 +100,7 @@
                             const placeholder = el.getAttribute('placeholder') || '';
                             const className = el.className || '';
                             const dataTestId = el.getAttribute('data-testid') || '';
-                            
+
                             // Exclude search-related elements
                             const isSearch = ariaLabel.toLowerCase().includes('search') ||
                                 placeholder.toLowerCase().includes('search') ||
@@ -109,7 +113,7 @@
                                 el.closest('#side') ||
                                 el.closest('[class*="sidebar"]') ||
                                 el.closest('[class*="navigation"]');
-                                
+
                             // Include only chat-related inputs
                             const isChatInput = ariaLabel.toLowerCase().includes('message') ||
                                 placeholder.toLowerCase().includes('message') ||
@@ -123,7 +127,7 @@
                                 el.closest('[class*="chat"]') ||
                                 el.closest('form[role="form"]') ||
                                 el.closest('[class*="direct"]');
-                                
+
                             return !isSearch && isChatInput;
                         });
                         if (input) break;

@@ -23,6 +23,11 @@
             console.log(`[HealthMonitor] Initializing for ${platformId}`);
 
             const runCheck = () => {
+                // Only monitor if we're on what looks like an application page
+                if (typeof adapter.isAppPage === 'function' && !adapter.isAppPage()) {
+                    return;
+                }
+
                 const selectors = adapter.getSelectors();
                 const results = {};
                 let failures = 0;

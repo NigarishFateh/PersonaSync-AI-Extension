@@ -39,6 +39,10 @@
             return this.config.selectors;
         }
 
+        isAppPage() {
+            return !!document.getElementById('app') || !!document.getElementById('main');
+        }
+
         getPollInterval() {
             return this.config.pollInterval;
         }
@@ -209,7 +213,9 @@
                     }
                 }
 
-                if (!input) return false;
+                if (!input) {
+                    throw new Error('WhatsApp input field not found after exhaustive search.');
+                }
 
                 input.focus();
 
@@ -234,6 +240,10 @@
                         input.textContent = message;
                         input.dispatchEvent(new InputEvent('input', { inputType: 'insertText', data: message, bubbles: true }));
                     }
+                }
+
+                if (!injectSuccess) {
+                    throw new Error('Failed to inject text into WhatsApp input field.');
                 }
 
                 await new Promise(r => setTimeout(r, 600));
@@ -273,7 +283,7 @@
                 return true;
             } catch (error) {
                 console.error('PersonaSync AI: [WhatsAppAdapter] Send failed:', error);
-                return false;
+                throw error;
             }
         }
 

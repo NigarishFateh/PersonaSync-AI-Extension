@@ -21,6 +21,12 @@
             return this.config.selectors;
         }
 
+        isAppPage() {
+            const path = window.location.pathname;
+            const hash = window.location.hash;
+            return path.includes('/chat') || hash.includes('#chat') || !!document.querySelector('[data-test-id="chat-messages"]');
+        }
+
         getPollInterval() {
             return this.config.pollInterval;
         }
@@ -164,8 +170,7 @@
             }
 
             if (!input) {
-                console.error('PersonaSync AI: Google Chat input not found');
-                return false;
+                throw new Error('Google Chat input field not found.');
             }
 
             input.focus();
@@ -182,8 +187,9 @@
                     window.PersonaSyncDOMSimulator.simulateEnter(input);
                 }
                 return true;
+            } else {
+                throw new Error('DOMSimulator not available in content script');
             }
-            return false;
         }
 
         async insertMessage(message, options = {}) {

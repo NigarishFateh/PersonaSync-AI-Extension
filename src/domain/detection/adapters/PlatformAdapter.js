@@ -157,6 +157,14 @@
         }
 
         /**
+         * Check if current page is the actual messaging interface
+         * @returns {boolean}
+         */
+        isAppPage() {
+            return true; // Default to true, child classes should override
+        }
+
+        /**
          * Helper to wait
          */
         async _wait(ms) {

@@ -58,6 +58,10 @@
             return this.config.selectors;
         }
 
+        isAppPage() {
+            return window.location.pathname.startsWith('/channels/');
+        }
+
         getPollInterval() {
             return this.config.pollInterval;
         }
@@ -323,13 +327,12 @@
             }
 
             if (!input) {
-                console.error('PersonaSync AI: [DiscordAdapter] Input not found after exhaustive search');
-                console.error('PersonaSync AI: [DiscordAdapter] Available elements:', {
+                const available = {
                     slateEditors: document.querySelectorAll('[data-slate-editor="true"]').length,
                     textboxes: document.querySelectorAll('[role="textbox"]').length,
                     textareas: document.querySelectorAll('textarea').length
-                });
-                return false;
+                };
+                throw new Error(`Discord Input not found. Status: ${JSON.stringify(available)}`);
             }
 
             console.log('PersonaSync AI: [DiscordAdapter] Input found, checking DOMSimulator...');
@@ -343,8 +346,7 @@
                 console.log('PersonaSync AI: [DiscordAdapter] Message sent successfully');
                 return true;
             } else {
-                console.error('PersonaSync AI: [DiscordAdapter] DOMSimulator not available');
-                return false;
+                throw new Error('DOMSimulator not available in content script');
             }
         }
 

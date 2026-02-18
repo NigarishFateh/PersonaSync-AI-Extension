@@ -303,6 +303,14 @@ class ReplyService {
             // 8. Generate Explanation
             const explanation = `Matched your communication patterns (tone, length, and emoji habits). Currently in ${moodAnalysis.mood} mode.`;
 
+            // 9. Intelligent Match Score Calculation
+            // Blend factors: Personality Confidence, Mood Confidence, History Depth, and Language Match
+            const historyScore = Math.min((finalContext.messages || []).length / 10, 1.0); // Max at 10 messages
+            const languageMatch = (activeProfile?.language?.confidence || 0.5);
+
+            const rawConfidence = (moodAnalysis.confidence * 0.4) + (historyScore * 0.3) + (languageMatch * 0.3);
+            const finalConfidence = Math.round(rawConfidence * 100);
+
             return {
                 success: true,
                 suggestion: humanized,
@@ -313,7 +321,7 @@ class ReplyService {
                 isLite: aiResult.isLite || false,
                 incomingMessage, // Echo back for regeneration context
                 explanation, // Valid reasoning for the UI
-                confidence: Math.round((moodAnalysis.confidence || 0.8) * 100) // Normalized 0-100
+                confidence: finalConfidence // Normalized 0-100
             };
         } catch (error) {
             console.error('PersonaSync AI: [ReplyService] Critical generation failure', error);

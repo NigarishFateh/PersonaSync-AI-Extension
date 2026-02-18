@@ -73,7 +73,7 @@ ${contactSection}
 ${presetSection}
 
 # REPLICA CONSTRAINTS
-- LANGUAGE: Match incoming language. If Roman Urdu is used, reply in Roman Urdu ONLY.
+- LANGUAGE: STRICTLY MATCH the language of the <incoming_message>. If Roman Urdu is used, you MUST respond in Roman Urdu only. NEVER use English or Urdu script if the input is Roman Urdu. NEVER use professional corporate English for a casual Roman Urdu chat.
 - GRAMMAR: ${grammarHint}
 - EMOJIS: ${emojiHint}
 - STYLE: ${styleHint}

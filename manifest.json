@@ -58,8 +58,15 @@
         },
         {
             "matches": [
-                "https://discord.com/*",
-                "https://*.discord.com/*"
+                "https://discord.com/channels/*",
+                "https://discord.com/login",
+                "https://discord.com/app",
+                "https://discord.com/guild-discovery"
+            ],
+            "exclude_matches": [
+                "https://support.discord.com/*",
+                "https://feedback.discord.com/*",
+                "https://blog.discord.com/*"
             ],
             "js": [
                 "src/shared/utils/RecoveryHandler.js",

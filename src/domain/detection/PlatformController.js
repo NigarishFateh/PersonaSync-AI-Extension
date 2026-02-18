@@ -179,7 +179,27 @@
             }
         }
 
-        async handleRuntimeMessage(message, sender, sendResponse) {
+        handleRuntimeMessage(message, sender, sendResponse) {
+            // Only respond to messages we handle
+            const handledTypes = ['SEND_MESSAGE', 'INSERT_MESSAGE', 'GET_VISIBLE_CONTACTS'];
+            if (!handledTypes.includes(message.type)) return false;
+
+            // Only respond to messages if we are on an active application page
+            if (this.adapter && typeof this.adapter.isAppPage === 'function' && !this.adapter.isAppPage()) {
+                return false;
+            }
+
+            // For platform-specific messages, ensure platform matches
+            if ((message.type === 'SEND_MESSAGE' || message.type === 'INSERT_MESSAGE') &&
+                message.data?.platform !== this.adapter.platformId) {
+                return false;
+            }
+
+            this._handleRuntimeMessageAsync(message, sender, sendResponse);
+            return true; // Keep channel open
+        }
+
+        async _handleRuntimeMessageAsync(message, sender, sendResponse) {
             if (message.type === 'SEND_MESSAGE' && message.data.platform === this.adapter.platformId) {
                 try {
                     const prefs = await new Promise(resolve => chrome.storage.sync.get(['uiPrefs'], res => resolve(res.uiPrefs || {})));
@@ -187,9 +207,10 @@
                     const success = await this.adapter.sendMessage(message.data.message, { instant });
                     sendResponse({ success });
                 } catch (error) {
+                    console.error('PersonaSync AI: [PlatformController] SEND_MESSAGE failed', error);
                     sendResponse({ success: false, error: error.message });
                 }
-                return true; // Async response
+                return;
             }
 
             if (message.type === 'INSERT_MESSAGE' && message.data.platform === this.adapter.platformId) {
@@ -199,9 +220,10 @@
                     const success = await this.adapter.insertMessage(message.data.message, { instant });
                     sendResponse({ success });
                 } catch (error) {
+                    console.error('PersonaSync AI: [PlatformController] INSERT_MESSAGE failed', error);
                     sendResponse({ success: false, error: error.message });
                 }
-                return true;
+                return;
             }
 
             if (message.type === 'GET_VISIBLE_CONTACTS') {
