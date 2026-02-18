@@ -21,7 +21,7 @@ class AttachmentUI {
             const discordCssLink = document.createElement('link');
             discordCssLink.rel = 'stylesheet';
             discordCssLink.type = 'text/css';
-            discordCssLink.href = chrome.runtime.getURL('/src/presentation/content/css/discord-enhanced-selectors.css');
+            discordCssLink.href = chrome.runtime.getURL('/src/ui/content/css/discord-enhanced-selectors.css');
             document.head.appendChild(discordCssLink);
         } catch (e) {
             console.warn('PersonaSync AI: Failed to load Discord enhanced CSS:', e);

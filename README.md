@@ -517,7 +517,7 @@ PersonaSync-AI-Extension/
 │   ├── background/
 │   │   └── serviceWorker.js  # Background service worker
 │   │
-│   ├── core/
+│   ├── domain/
 │   │   ├── ai/               # AI integration
 │   │   │   ├── AIClient.js
 │   │   │   ├── PromptManager.js
@@ -528,21 +528,24 @@ PersonaSync-AI-Extension/
 │   │   │   ├── Humanizer.js
 │   │   │   └── TypingSimulator.js
 │   │   │
-│   │   └── content/          # Content script utilities
-│   │       └── MessageObserver.js
+│   │   └── importers/        # Data Import Logic
+│   │       ├── WhatsAppTxtParser.js
+│   │       └── LanguageDetector.js
 │   │
-│   ├── features/
-│   │   └── chat/             # Chat features
-│   │       ├── platforms/    # Platform integrations
-│   │       │   ├── WhatsApp.js
-│   │       │   ├── Discord.js
-│   │       │   ├── GoogleChat.js
-│   │       │   └── Instagram.js
-│   │       │
-│   │       ├── ApprovalService.js
-│   │       ├── ApprovalModal.js
-│   │       ├── SuggestionManager.js
-│   │       └── PlatformDetector.js
+│   ├── ui/
+│   │   ├── content/          # Content script utilities
+│   │   │   ├── features/
+│   │   │   │   ├── ApprovalService.js
+│   │   │   │   ├── ApprovalModal.js
+│   │   │   │   ├── SuggestionManager.js
+│   │   │   │   └── AttachmentUI.js
+│   │   │   └── observers/
+│   │   │       └── EnhancedMessageObserverFixed.js
+│   │   │
+│   │   └── popup/            # Extension popup UI
+│   │       ├── popup.html
+│   │       ├── popup.css
+│   │       └── popup.js
 │   │
 │   ├── infrastructure/
 │   │   ├── dom/              # DOM utilities
@@ -555,15 +558,14 @@ PersonaSync-AI-Extension/
 │   │   └── security/         # Security utilities
 │   │       └── CSPManager.js
 │   │
-│   ├── shared/               # Shared utilities
-│   │   ├── EnvLoader.js
-│   │   ├── RecoveryHandler.js
-│   │   └── BaseErrorBoundary.js
-│   │
-│   └── popup/                # Extension popup UI
-│       ├── popup.html
-│       ├── popup.css
-│       └── popup.js
+│   └── shared/               # Shared utilities
+│       ├── config/
+│       │   └── EnvLoader.js
+│       ├── utils/
+│       │   ├── RecoveryHandler.js
+│       │   └── BaseErrorBoundary.js
+│       └── constants/
+│           └── StorageSchema.js
 │
 └── _metadata/                # Extension metadata
 ```
